@@ -4,6 +4,8 @@ import '../../../../core/services/barcode_scanner_service.dart';
 import '../../../../core/widgets/app_error_view.dart';
 import '../../../authentication/domain/entities/auth_session.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
+import '../../../product/domain/entities/product.dart';
+import '../../../product/presentation/pages/product_picker_page.dart';
 import '../../../product/presentation/providers/product_providers.dart';
 import '../../domain/entities/stock_count_line.dart';
 import '../providers/stock_count_providers.dart';
@@ -200,6 +202,7 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> {
             BarcodeScanLineEntry(
               lines: _lines,
               onScanPressed: () => _scanAndAddLine(session.companyId),
+              onSearchPressed: () => _openProductPicker(session.companyId),
               onQtyChanged: (index, qty) => setState(() {
                 final line = _lines[index];
                 _lines[index] = StockCountLine(
@@ -247,37 +250,59 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> {
         return;
       }
 
-      final product = result.items.first;
-      setState(() {
-        _errorMessage = null;
-        final existingIndex = _lines.indexWhere(
-          (line) => line.productTypeCode == product.productTypeCode && line.productCode == product.productCode,
-        );
-        if (existingIndex != -1) {
-          final existing = _lines[existingIndex];
-          _lines[existingIndex] = StockCountLine(
-            productCode: existing.productCode,
-            productTypeCode: existing.productTypeCode,
-            productTitle: existing.productTitle,
-            priceWithGst: existing.priceWithGst,
-            cost: existing.cost,
-            countQty: existing.countQty + 1,
-          );
-        } else {
-          _lines.add(StockCountLine(
-            productCode: product.productCode,
-            productTypeCode: product.productTypeCode,
-            productTitle: product.productTitle,
-            priceWithGst: product.priceWithGst,
-            cost: product.cost,
-            countQty: 1,
-          ));
-        }
-      });
+      setState(() => _errorMessage = null);
+      _addOrMergeProduct(result.items.first);
     } catch (error) {
       if (!mounted) return;
       setState(() => _errorMessage = 'Failed to look up product: $error');
     }
+  }
+
+  void _openProductPicker(String companyId) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ProductPickerPage(companyId: companyId, onProductSelected: _addOrMergeProduct),
+      ),
+    );
+  }
+
+  /// A product is uniquely identified by (productTypeCode, productCode) —
+  /// the same composite key `BarcodeScanLineEntry` uses for its list item
+  /// `ValueKey`s. If this product is already in `_lines`, bump its qty
+  /// instead of appending a second line: appending would create two
+  /// `StockCountLine`s with an identical `ValueKey`, which Flutter's list
+  /// reconciliation (used by the `Column` `BarcodeScanLineEntry` renders
+  /// into) rejects as a duplicate sibling key. Merging also matches real
+  /// usage — rescanning or re-picking the same item expects the qty to go
+  /// up, not a second row for the same product. Shared by both the barcode
+  /// scan path and the product picker's `onProductSelected` callback, so
+  /// both drive identical behavior.
+  void _addOrMergeProduct(Product product) {
+    setState(() {
+      final existingIndex = _lines.indexWhere(
+        (line) => line.productTypeCode == product.productTypeCode && line.productCode == product.productCode,
+      );
+      if (existingIndex != -1) {
+        final existing = _lines[existingIndex];
+        _lines[existingIndex] = StockCountLine(
+          productCode: existing.productCode,
+          productTypeCode: existing.productTypeCode,
+          productTitle: existing.productTitle,
+          priceWithGst: existing.priceWithGst,
+          cost: existing.cost,
+          countQty: existing.countQty + 1,
+        );
+      } else {
+        _lines.add(StockCountLine(
+          productCode: product.productCode,
+          productTypeCode: product.productTypeCode,
+          productTitle: product.productTitle,
+          priceWithGst: product.priceWithGst,
+          cost: product.cost,
+          countQty: 1,
+        ));
+      }
+    });
   }
 
   Future<void> _submit(AuthSession session) async {
