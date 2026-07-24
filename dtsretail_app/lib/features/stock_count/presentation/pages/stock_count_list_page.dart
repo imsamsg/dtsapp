@@ -135,7 +135,7 @@ class _StockCountListPageState extends ConsumerState<StockCountListPage> {
       builder: (_) => WarehousePickerSheet(
         companyId: session.companyId,
         branchId: session.branchId,
-        onWarehouseSelected: (code) => context.go('/stock-counts/new?whseCode=$code'),
+        onWarehouseSelected: (code) => context.push('/stock-counts/new?whseCode=$code'),
       ),
     );
   }

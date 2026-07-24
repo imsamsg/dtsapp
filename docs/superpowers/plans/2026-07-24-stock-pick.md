@@ -1903,7 +1903,7 @@ class _StockPickListPageState extends ConsumerState<StockPickListPage> {
       builder: (_) => WarehousePickerSheet(
         companyId: session.companyId,
         branchId: session.branchId,
-        onWarehouseSelected: (code) => context.go('/stock-picks/new?whseCode=$code'),
+        onWarehouseSelected: (code) => context.push('/stock-picks/new?whseCode=$code'),
       ),
     );
   }
