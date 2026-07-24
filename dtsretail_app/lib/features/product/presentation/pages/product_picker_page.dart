@@ -67,7 +67,7 @@ class _ProductPickerPageState extends ConsumerState<ProductPickerPage> {
     widget.onProductSelected(product);
     setState(() => _addedCount++);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Added to list'), duration: Duration(seconds: 1)),
+      SnackBar(content: Text('Added: ${product.productTitle}'), duration: const Duration(seconds: 1)),
     );
   }
 

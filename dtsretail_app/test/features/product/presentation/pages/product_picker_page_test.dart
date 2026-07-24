@@ -119,8 +119,8 @@ void main() {
 
     expect(selected, hasLength(1));
     expect(selected.single.productCode, 'P001');
-    // Still on the picker — the results are still visible, nothing popped.
-    expect(find.textContaining('Widget P001'), findsOneWidget);
+    // Still on the picker — the result card is still visible, nothing popped.
+    expect(find.byType(ProductPickerCard), findsOneWidget);
   });
 
   testWidgets('the app bar counter increments with each selection', (tester) async {
