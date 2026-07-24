@@ -92,36 +92,22 @@ class _DrawerItem extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
-    this.enabled = true,
   });
 
   final IconData icon;
   final String label;
   final bool selected;
-  final bool enabled;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final color = !enabled ? Colors.white38 : (selected ? Colors.white : Colors.white70);
+    final color = selected ? Colors.white : Colors.white70;
     return ListTile(
       leading: Icon(icon, color: color),
-      title: Row(
-        children: [
-          Text(label, style: TextStyle(color: color)),
-          if (!enabled) ...[
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(4)),
-              child: const Text('Coming soon', style: TextStyle(color: Colors.white70, fontSize: 10)),
-            ),
-          ],
-        ],
-      ),
+      title: Text(label, style: TextStyle(color: color)),
       selected: selected,
       selectedTileColor: Colors.white12,
-      onTap: enabled ? onTap : null,
+      onTap: onTap,
     );
   }
 }
