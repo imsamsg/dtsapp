@@ -29,6 +29,7 @@ void main() {
     expect(find.text('P001'), findsOneWidget);
     expect(find.text('9991234567'), findsOneWidget);
     expect(find.textContaining('42'), findsOneWidget);
+    expect(find.byType(Text), findsNWidgets(4));
   });
 
   testWidgets('calls onTap when tapped', (tester) async {
@@ -64,5 +65,6 @@ void main() {
 
     expect(find.text('No Barcode Product'), findsOneWidget);
     expect(find.text('P002'), findsOneWidget);
+    expect(find.byType(Text), findsNWidgets(3));
   });
 }
