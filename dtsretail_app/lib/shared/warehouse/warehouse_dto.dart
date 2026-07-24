@@ -1,4 +1,5 @@
 import 'package:json_annotation/json_annotation.dart';
+import 'warehouse.dart';
 
 part 'warehouse_dto.g.dart';
 
@@ -22,4 +23,8 @@ class WarehouseDto {
   final String? branchCode;
 
   factory WarehouseDto.fromJson(Map<String, dynamic> json) => _$WarehouseDtoFromJson(json);
+}
+
+extension WarehouseDtoMapper on WarehouseDto {
+  Warehouse toDomain() => Warehouse(code: whse, description: description ?? whse, branchCode: branchCode ?? '');
 }

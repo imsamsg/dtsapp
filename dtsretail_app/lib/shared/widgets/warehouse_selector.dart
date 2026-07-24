@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../domain/entities/warehouse.dart';
+import '../warehouse/warehouse.dart';
 
 class WarehouseSelector extends StatelessWidget {
   const WarehouseSelector({

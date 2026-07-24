@@ -1,9 +1,7 @@
 import '../models/stock_count_dto.dart';
 import '../models/stock_count_line_dto.dart';
-import '../models/warehouse_dto.dart';
 import '../../domain/entities/stock_count.dart';
 import '../../domain/entities/stock_count_line.dart';
-import '../../domain/entities/warehouse.dart';
 
 extension StockCountLineDtoMapper on StockCountLineDto {
   StockCountLine toDomain() {
@@ -55,12 +53,6 @@ extension StockCountSearchResponseDtoMapper on StockCountSearchResponseDto {
       totalElements: totalElements,
       totalPages: totalPages,
     );
-  }
-}
-
-extension WarehouseDtoMapper on WarehouseDto {
-  Warehouse toDomain() {
-    return Warehouse(code: whse, description: description ?? whse, branchCode: branchCode ?? '');
   }
 }
 

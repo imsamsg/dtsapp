@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import '../../../../core/storage/remembered_warehouse_storage.dart';
-import '../../domain/entities/warehouse.dart';
-import '../providers/stock_count_providers.dart';
+import '../../core/storage/remembered_warehouse_storage.dart';
+import '../warehouse/warehouse.dart';
+import '../warehouse/warehouse_providers.dart';
 import 'warehouse_selector.dart';
 
 class WarehousePickerSheet extends ConsumerStatefulWidget {
-  const WarehousePickerSheet({super.key, required this.companyId, required this.branchId});
+  const WarehousePickerSheet({super.key, required this.companyId, required this.branchId, required this.onWarehouseSelected});
 
   final String companyId;
   final String branchId;
+  final void Function(String whseCode) onWarehouseSelected;
 
   @override
   ConsumerState<WarehousePickerSheet> createState() => _WarehousePickerSheetState();
@@ -61,7 +61,7 @@ class _WarehousePickerSheetState extends ConsumerState<WarehousePickerSheet> {
               const SizedBox(width: 12),
               Expanded(
                 child: FilledButton(
-                  onPressed: _selected == null ? null : _startCount,
+                  onPressed: _selected == null ? null : _confirm,
                   child: const Text('Start Count'),
                 ),
               ),
@@ -85,14 +85,13 @@ class _WarehousePickerSheetState extends ConsumerState<WarehousePickerSheet> {
     return warehouses.first;
   }
 
-  Future<void> _startCount() async {
+  Future<void> _confirm() async {
     final selected = _selected!;
     final storage = await ref.read(rememberedWarehouseStorageProvider.future);
     await storage.save(selected.code);
     if (!mounted) return;
     final navigator = Navigator.of(context);
-    final router = GoRouter.of(context);
     navigator.pop();
-    router.push('/stock-counts/new?whseCode=${selected.code}');
+    widget.onWarehouseSelected(selected.code);
   }
 }

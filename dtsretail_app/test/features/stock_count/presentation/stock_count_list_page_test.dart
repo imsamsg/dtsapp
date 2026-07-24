@@ -5,10 +5,11 @@ import 'package:dtsretail_app/features/authentication/domain/entities/auth_sessi
 import 'package:dtsretail_app/features/authentication/presentation/providers/auth_providers.dart';
 import 'package:dtsretail_app/features/stock_count/domain/entities/stock_count.dart';
 import 'package:dtsretail_app/features/stock_count/domain/entities/stock_count_line.dart';
-import 'package:dtsretail_app/features/stock_count/domain/entities/warehouse.dart';
 import 'package:dtsretail_app/features/stock_count/domain/repository/stock_count_repository.dart';
 import 'package:dtsretail_app/features/stock_count/presentation/pages/stock_count_list_page.dart';
 import 'package:dtsretail_app/features/stock_count/presentation/providers/stock_count_providers.dart';
+import 'package:dtsretail_app/shared/warehouse/warehouse.dart';
+import 'package:dtsretail_app/shared/warehouse/warehouse_providers.dart';
 
 const _warehouses = [
   Warehouse(code: 'BBPOS', description: 'Main Warehouse', branchCode: 'BAS1'),
@@ -67,9 +68,6 @@ class _FakeStockCountRepository implements StockCountRepository {
   }) {
     throw UnimplementedError();
   }
-
-  @override
-  Future<List<Warehouse>> getWarehouses({required String companyId}) async => _warehouses;
 }
 
 const _sampleCount = StockCount(
@@ -97,6 +95,7 @@ void main() {
         overrides: [
           stockCountRepositoryProvider.overrideWithValue(_FakeStockCountRepository(items: const [_sampleCount])),
           authStateProvider.overrideWith((ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container))),
+          warehousesProvider('BAS').overrideWith((ref) async => _warehouses),
         ],
         child: const MaterialApp(home: StockCountListPage()),
       ),
@@ -115,6 +114,7 @@ void main() {
         overrides: [
           stockCountRepositoryProvider.overrideWithValue(_FakeStockCountRepository()),
           authStateProvider.overrideWith((ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container))),
+          warehousesProvider('BAS').overrideWith((ref) async => _warehouses),
         ],
         child: const MaterialApp(home: StockCountListPage()),
       ),
@@ -139,6 +139,7 @@ void main() {
         overrides: [
           stockCountRepositoryProvider.overrideWithValue(_FakeStockCountRepository(items: const [_sampleCount])),
           authStateProvider.overrideWith((ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container))),
+          warehousesProvider('BAS').overrideWith((ref) async => _warehouses),
         ],
         child: const MaterialApp(home: StockCountListPage()),
       ),
@@ -161,6 +162,7 @@ void main() {
         overrides: [
           stockCountRepositoryProvider.overrideWithValue(repo),
           authStateProvider.overrideWith((ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container))),
+          warehousesProvider('BAS').overrideWith((ref) async => _warehouses),
         ],
         child: const MaterialApp(home: StockCountListPage()),
       ),
@@ -186,6 +188,7 @@ void main() {
         overrides: [
           stockCountRepositoryProvider.overrideWithValue(repo),
           authStateProvider.overrideWith((ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container))),
+          warehousesProvider('BAS').overrideWith((ref) async => _warehouses),
         ],
         child: const MaterialApp(home: StockCountListPage()),
       ),
@@ -211,6 +214,7 @@ void main() {
         overrides: [
           stockCountRepositoryProvider.overrideWithValue(repo),
           authStateProvider.overrideWith((ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container))),
+          warehousesProvider('BAS').overrideWith((ref) async => _warehouses),
         ],
         child: const MaterialApp(home: StockCountListPage()),
       ),

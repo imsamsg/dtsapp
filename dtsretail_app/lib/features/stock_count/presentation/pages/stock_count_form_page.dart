@@ -9,6 +9,7 @@ import '../../../product/presentation/pages/product_picker_page.dart';
 import '../../../product/presentation/providers/product_providers.dart';
 import '../../domain/entities/stock_count_line.dart';
 import '../providers/stock_count_providers.dart';
+import '../../../../shared/warehouse/warehouse_providers.dart';
 import '../widgets/barcode_scan_line_entry.dart';
 
 class StockCountFormPage extends ConsumerStatefulWidget {

@@ -9,10 +9,16 @@ import 'package:dtsretail_app/features/product/domain/repository/product_reposit
 import 'package:dtsretail_app/features/product/presentation/providers/product_providers.dart';
 import 'package:dtsretail_app/features/stock_count/domain/entities/stock_count.dart';
 import 'package:dtsretail_app/features/stock_count/domain/entities/stock_count_line.dart';
-import 'package:dtsretail_app/features/stock_count/domain/entities/warehouse.dart';
 import 'package:dtsretail_app/features/stock_count/domain/repository/stock_count_repository.dart';
 import 'package:dtsretail_app/features/stock_count/presentation/pages/stock_count_form_page.dart';
 import 'package:dtsretail_app/features/stock_count/presentation/providers/stock_count_providers.dart';
+import 'package:dtsretail_app/shared/warehouse/warehouse.dart';
+import 'package:dtsretail_app/shared/warehouse/warehouse_providers.dart';
+
+const _warehouses = [
+  Warehouse(code: 'BBPOS', description: 'Main Warehouse', branchCode: 'BAS1'),
+  Warehouse(code: 'BBPOS2', description: 'Overflow Warehouse', branchCode: 'BAS2'),
+];
 
 /// Fake repository whose `getDetail` responses are keyed by `stockcntId`, so
 /// individual tests can point at an OPEN or a non-OPEN fixture, and whose
@@ -109,14 +115,6 @@ class _FakeStockCountRepository implements StockCountRepository {
       dateUpdated: '2026-07-20T00:00:00',
       lines: lines,
     );
-  }
-
-  @override
-  Future<List<Warehouse>> getWarehouses({required String companyId}) async {
-    return const [
-      Warehouse(code: 'BBPOS', description: 'Main Warehouse', branchCode: 'BAS1'),
-      Warehouse(code: 'BBPOS2', description: 'Overflow Warehouse', branchCode: 'BAS2'),
-    ];
   }
 }
 
@@ -246,6 +244,7 @@ void main() {
           overrides: [
             stockCountRepositoryProvider.overrideWithValue(fakeRepo),
             authStateProvider.overrideWith((ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container))),
+            warehousesProvider('BAS').overrideWith((ref) async => _warehouses),
           ],
           child: const MaterialApp(home: StockCountFormPage(whseCode: 'BBPOS')),
         ),
@@ -272,6 +271,7 @@ void main() {
           overrides: [
             stockCountRepositoryProvider.overrideWithValue(fakeRepo),
             authStateProvider.overrideWith((ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container))),
+            warehousesProvider('BAS').overrideWith((ref) async => _warehouses),
           ],
           child: MaterialApp(
             home: Builder(
@@ -352,6 +352,7 @@ void main() {
             productRepositoryProvider.overrideWithValue(fakeProductRepo),
             barcodeScannerServiceProvider.overrideWithValue(_FakeBarcodeScannerService('1234567890')),
             authStateProvider.overrideWith((ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container))),
+            warehousesProvider('BAS').overrideWith((ref) async => _warehouses),
           ],
           child: const MaterialApp(home: StockCountFormPage(whseCode: 'BBPOS')),
         ),
@@ -388,6 +389,7 @@ void main() {
             stockCountRepositoryProvider.overrideWithValue(fakeRepo),
             productRepositoryProvider.overrideWithValue(fakeProductRepo),
             authStateProvider.overrideWith((ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container))),
+            warehousesProvider('BAS').overrideWith((ref) async => _warehouses),
           ],
           child: const MaterialApp(home: StockCountFormPage(whseCode: 'BBPOS')),
         ),

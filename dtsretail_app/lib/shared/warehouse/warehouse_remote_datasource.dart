@@ -1,6 +1,6 @@
 import 'package:dio/dio.dart';
-import '../../../../../core/api/api_call_guard.dart';
-import '../../models/warehouse_dto.dart';
+import '../../core/api/api_call_guard.dart';
+import 'warehouse_dto.dart';
 
 class WarehouseRemoteDatasource {
   WarehouseRemoteDatasource(this._dio);

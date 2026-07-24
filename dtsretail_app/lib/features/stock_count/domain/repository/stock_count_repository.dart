@@ -1,6 +1,5 @@
 import '../entities/stock_count.dart';
 import '../entities/stock_count_line.dart';
-import '../entities/warehouse.dart';
 
 abstract interface class StockCountRepository {
   Future<StockCountSearchResult> search({
@@ -32,6 +31,4 @@ abstract interface class StockCountRepository {
     required List<StockCountLine> lines,
     required String userId,
   });
-
-  Future<List<Warehouse>> getWarehouses({required String companyId});
 }

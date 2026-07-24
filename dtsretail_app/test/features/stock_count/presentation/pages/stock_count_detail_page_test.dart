@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:dtsretail_app/core/api/api_exception.dart';
 import 'package:dtsretail_app/features/stock_count/domain/entities/stock_count.dart';
 import 'package:dtsretail_app/features/stock_count/domain/entities/stock_count_line.dart';
-import 'package:dtsretail_app/features/stock_count/domain/entities/warehouse.dart';
 import 'package:dtsretail_app/features/stock_count/domain/repository/stock_count_repository.dart';
 import 'package:dtsretail_app/features/stock_count/presentation/pages/stock_count_detail_page.dart';
 import 'package:dtsretail_app/features/stock_count/presentation/providers/stock_count_providers.dart';
@@ -79,9 +78,6 @@ class _FakeStockCountRepository implements StockCountRepository {
   }) {
     throw UnimplementedError();
   }
-
-  @override
-  Future<List<Warehouse>> getWarehouses({required String companyId}) async => const [];
 }
 
 void main() {

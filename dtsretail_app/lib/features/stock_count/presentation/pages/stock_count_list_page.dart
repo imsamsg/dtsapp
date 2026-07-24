@@ -7,10 +7,11 @@ import '../../../../core/widgets/app_error_view.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
 import '../../../authentication/domain/entities/auth_session.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
-import '../../domain/entities/warehouse.dart';
+import '../../../../shared/warehouse/warehouse.dart';
+import '../../../../shared/warehouse/warehouse_providers.dart';
+import '../../../../shared/widgets/warehouse_picker_sheet.dart';
 import '../providers/stock_count_providers.dart';
 import '../widgets/stock_count_card.dart';
-import '../widgets/warehouse_picker_sheet.dart';
 
 class StockCountListPage extends ConsumerStatefulWidget {
   const StockCountListPage({super.key});
@@ -131,7 +132,11 @@ class _StockCountListPageState extends ConsumerState<StockCountListPage> {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => WarehousePickerSheet(companyId: session.companyId, branchId: session.branchId),
+      builder: (_) => WarehousePickerSheet(
+        companyId: session.companyId,
+        branchId: session.branchId,
+        onWarehouseSelected: (code) => context.go('/stock-counts/new?whseCode=$code'),
+      ),
     );
   }
 }
