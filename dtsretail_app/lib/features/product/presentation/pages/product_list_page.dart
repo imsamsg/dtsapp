@@ -2,12 +2,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../../../app/theme/app_theme.dart';
 import '../../../../core/api/api_exception.dart';
 import '../../../../core/services/barcode_scanner_service.dart';
 import '../../../../core/storage/recent_searches_storage.dart';
 import '../../../../core/widgets/app_error_view.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
+import '../../../../shared/widgets/empty_results_view.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
 import '../providers/product_list_notifier.dart';
 import '../widgets/product_card.dart';
@@ -234,7 +234,7 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
     }
 
     if (state.items.isEmpty) {
-      return const _EmptyResults();
+      return const EmptyResultsView(message: 'No products found.');
     }
 
     return RefreshIndicator(
@@ -284,23 +284,5 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
       _searchController.text = barcode;
       _submitSearch(barcode, companyId);
     }
-  }
-}
-
-class _EmptyResults extends StatelessWidget {
-  const _EmptyResults();
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.inventory_2_outlined, size: 48, color: AppColors.neutral.withValues(alpha: 0.6)),
-          const SizedBox(height: 12),
-          const Text('No products found.'),
-        ],
-      ),
-    );
   }
 }
