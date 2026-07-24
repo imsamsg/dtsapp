@@ -6,12 +6,14 @@ class BarcodeScanLineEntry extends StatelessWidget {
     super.key,
     required this.lines,
     required this.onScanPressed,
+    required this.onSearchPressed,
     required this.onQtyChanged,
     required this.onRemove,
   });
 
   final List<StockCountLine> lines;
   final VoidCallback onScanPressed;
+  final VoidCallback onSearchPressed;
   final void Function(int index, double qty) onQtyChanged;
   final void Function(int index) onRemove;
 
@@ -21,10 +23,24 @@ class BarcodeScanLineEntry extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.all(12),
-          child: OutlinedButton.icon(
-            onPressed: onScanPressed,
-            icon: const Icon(Icons.qr_code_scanner),
-            label: const Text('Scan barcode to add line'),
+          child: Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: onScanPressed,
+                  icon: const Icon(Icons.qr_code_scanner),
+                  label: const Text('Scan barcode'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: onSearchPressed,
+                  icon: const Icon(Icons.search),
+                  label: const Text('Search product'),
+                ),
+              ),
+            ],
           ),
         ),
         ...lines.asMap().entries.map((entry) {

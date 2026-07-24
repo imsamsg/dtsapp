@@ -335,7 +335,7 @@ void main() {
       );
       // No form controls or Save button are rendered while blocked.
       expect(find.text('Save'), findsNothing);
-      expect(find.text('Scan barcode to add line'), findsNothing);
+      expect(find.text('Scan barcode'), findsNothing);
       expect(fakeRepo.updateCalls, isEmpty);
     });
 
@@ -359,7 +359,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // First scan adds a new line with qty 1.
-      await tester.tap(find.text('Scan barcode to add line'));
+      await tester.tap(find.text('Scan barcode'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('Scanned Product'), findsOneWidget);
@@ -369,9 +369,55 @@ void main() {
       // line (qty -> 2) rather than adding a second ListTile with the same
       // ValueKey (productTypeCode_productCode), which would otherwise throw
       // a duplicate GlobalKey/duplicate-key FlutterError during reconciliation.
-      await tester.tap(find.text('Scan barcode to add line'));
+      await tester.tap(find.text('Scan barcode'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      expect(find.text('Scanned Product'), findsOneWidget);
+      expect(find.text('2.0'), findsOneWidget);
+    });
+
+    testWidgets('picking the same product twice via the picker merges into one line', (tester) async {
+      final fakeRepo = _FakeStockCountRepository({});
+      final fakeProductRepo = _FakeProductRepository(_scannedProduct);
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            stockCountRepositoryProvider.overrideWithValue(fakeRepo),
+            productRepositoryProvider.overrideWithValue(fakeProductRepo),
+            authStateProvider.overrideWith((ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container))),
+          ],
+          child: const MaterialApp(home: StockCountFormPage(whseCode: 'BBPOS')),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Search product'));
+      await tester.pumpAndSettle();
+
+      // The picker's search resolves to the same fixed product regardless
+      // of search string (see _FakeProductRepository above), so any text
+      // is enough to bring up a result to tap.
+      await tester.enterText(find.byType(TextField), 'anything');
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Scanned Product').first);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+
+      // Tap the same result again — merges into the same line (qty -> 2)
+      // instead of duplicating it, exercising the shared _addOrMergeProduct
+      // path from the picker side rather than the scan side.
+      await tester.tap(find.text('Scanned Product').first);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
       expect(find.text('Scanned Product'), findsOneWidget);
       expect(find.text('2.0'), findsOneWidget);
     });
