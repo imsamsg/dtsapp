@@ -13,6 +13,9 @@ import '../features/settings/presentation/pages/settings_page.dart';
 import '../features/stock_count/presentation/pages/stock_count_detail_page.dart';
 import '../features/stock_count/presentation/pages/stock_count_form_page.dart';
 import '../features/stock_count/presentation/pages/stock_count_list_page.dart';
+import '../features/stock_pick/presentation/pages/stock_pick_detail_page.dart';
+import '../features/stock_pick/presentation/pages/stock_pick_form_page.dart';
+import '../features/stock_pick/presentation/pages/stock_pick_list_page.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
@@ -64,6 +67,29 @@ final routerProvider = Provider<GoRouter>((ref) {
               companyId: state.pathParameters['companyId']!,
               branchId: state.pathParameters['branchId']!,
               stockcntId: state.pathParameters['stockcntId']!,
+            ),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/stock-picks',
+        builder: (context, state) => const StockPickListPage(),
+        routes: [
+          GoRoute(
+            path: 'new',
+            builder: (context, state) => StockPickFormPage(
+              companyId: state.uri.queryParameters['companyId'],
+              branchId: state.uri.queryParameters['branchId'],
+              stockPickId: state.uri.queryParameters['stockPickId'],
+              whseCode: state.uri.queryParameters['whseCode'],
+            ),
+          ),
+          GoRoute(
+            path: ':companyId/:branchId/:stockPickId',
+            builder: (context, state) => StockPickDetailPage(
+              companyId: state.pathParameters['companyId']!,
+              branchId: state.pathParameters['branchId']!,
+              stockPickId: state.pathParameters['stockPickId']!,
             ),
           ),
         ],

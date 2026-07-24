@@ -41,9 +41,8 @@ class AppDrawer extends ConsumerWidget {
             _DrawerItem(
               icon: Icons.assignment_turned_in_outlined,
               label: 'Stock Pick',
-              selected: false,
-              enabled: false,
-              onTap: () {},
+              selected: currentPath.startsWith('/stock-picks'),
+              onTap: () => _navigate(context, '/stock-picks'),
             ),
             _DrawerItem(
               icon: Icons.fact_check_outlined,
