@@ -250,7 +250,6 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> {
         return;
       }
 
-      setState(() => _errorMessage = null);
       _addOrMergeProduct(result.items.first);
     } catch (error) {
       if (!mounted) return;
@@ -279,6 +278,7 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> {
   /// both drive identical behavior.
   void _addOrMergeProduct(Product product) {
     setState(() {
+      _errorMessage = null;
       final existingIndex = _lines.indexWhere(
         (line) => line.productTypeCode == product.productTypeCode && line.productCode == product.productCode,
       );
