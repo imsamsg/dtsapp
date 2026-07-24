@@ -12,7 +12,7 @@ class StockPickDto {
     this.type,
     this.stockPickDate,
     required this.status,
-    required this.whseCode,
+    this.whseCode,
     this.totalItems,
     this.totalQty,
     this.totalNettPrice,
@@ -27,7 +27,7 @@ class StockPickDto {
   final String? type;
   final String? stockPickDate;
   final String status;
-  final String whseCode;
+  final String? whseCode;
   final int? totalItems;
   final double? totalQty;
   final double? totalNettPrice;

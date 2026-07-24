@@ -91,8 +91,15 @@ class StockPickDetailPage extends ConsumerWidget {
     );
     if (confirmed != true) return;
 
-    await ref.read(deleteStockPickUsecaseProvider)(companyId: companyId, branchId: branchId, stockPickId: stockPickId);
-    if (context.mounted) Navigator.of(context).pop();
+    try {
+      await ref.read(deleteStockPickUsecaseProvider)(companyId: companyId, branchId: branchId, stockPickId: stockPickId);
+      ref.invalidate(stockPickSearchProvider);
+      if (context.mounted) Navigator.of(context).pop();
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed to delete: $error')));
+      }
+    }
   }
 }
 

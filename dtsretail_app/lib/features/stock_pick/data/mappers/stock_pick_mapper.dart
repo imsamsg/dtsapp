@@ -34,7 +34,7 @@ extension StockPickDtoMapper on StockPickDto {
       branchId: branchId,
       stockPickId: stockPickId ?? '',
       status: status,
-      whseCode: whseCode,
+      whseCode: whseCode ?? '',
       stockPickDate: stockPickDate ?? '',
       totalItems: totalItems ?? (details?.length ?? 0),
       totalQty: totalQty ?? 0,

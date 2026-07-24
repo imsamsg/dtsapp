@@ -61,4 +61,20 @@ void main() {
     expect(dto.details, hasLength(1));
     expect(dto.details!.first.productCode, '2007786553');
   });
+
+  test('StockPickDto.fromJson tolerates a null whseCode from the real backend and maps it to empty string', () {
+    final json = {
+      'companyId': 'BAS', 'branchId': 'BAS1', 'stockPickId': 'IP0004',
+      'type': null, 'stockPickDate': null, 'status': 'APPROVED',
+      'whseCode': null, 'totalItems': 34, 'totalQty': 101.0,
+      'totalNettPrice': 6269.1, 'totalNettCost': 2846.15,
+      'dateUpdated': '2026-04-11T06:24:55', 'details': null,
+    };
+
+    final domain = StockPickDto.fromJson(json).toDomain();
+
+    expect(domain.whseCode, '');
+    expect(domain.stockPickId, 'IP0004');
+    expect(domain.isOpen, isFalse);
+  });
 }

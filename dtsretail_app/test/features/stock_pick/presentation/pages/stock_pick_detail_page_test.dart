@@ -49,9 +49,10 @@ const _closedPick = StockPick(
 );
 
 class _FakeStockPickRepository implements StockPickRepository {
-  _FakeStockPickRepository({this.detail, this.error});
+  _FakeStockPickRepository({this.detail, this.error, this.deleteError});
   final StockPick? detail;
   final ApiException? error;
+  final Object? deleteError;
   final List<String> deletedIds = [];
 
   @override
@@ -95,6 +96,7 @@ class _FakeStockPickRepository implements StockPickRepository {
 
   @override
   Future<void> delete({required String companyId, required String branchId, required String stockPickId}) async {
+    if (deleteError != null) throw deleteError!;
     deletedIds.add(stockPickId);
   }
 }
@@ -185,6 +187,25 @@ void main() {
 
     expect(repo.deletedIds, ['IP0001']);
     expect(find.text('Open Detail'), findsOneWidget);
+  });
+
+  testWidgets('Delete shows an error snackbar and stays on the page when delete fails', (tester) async {
+    final repo = _FakeStockPickRepository(detail: _openPick, deleteError: Exception('server exploded'));
+
+    await tester.pumpWidget(buildPage(repo));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete this stock pick?'), findsOneWidget);
+
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+
+    expect(repo.deletedIds, isEmpty);
+    expect(find.textContaining('Failed to delete'), findsOneWidget);
+    // still on the detail page, not popped
+    expect(find.text('Existing Product'), findsOneWidget);
   });
 
   testWidgets('Cancel on the delete confirmation does not delete', (tester) async {

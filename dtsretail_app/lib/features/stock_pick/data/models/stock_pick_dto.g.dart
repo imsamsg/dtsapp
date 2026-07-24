@@ -13,7 +13,7 @@ StockPickDto _$StockPickDtoFromJson(Map<String, dynamic> json) => StockPickDto(
   type: json['type'] as String?,
   stockPickDate: json['stockPickDate'] as String?,
   status: json['status'] as String,
-  whseCode: json['whseCode'] as String,
+  whseCode: json['whseCode'] as String?,
   totalItems: (json['totalItems'] as num?)?.toInt(),
   totalQty: (json['totalQty'] as num?)?.toDouble(),
   totalNettPrice: (json['totalNettPrice'] as num?)?.toDouble(),
