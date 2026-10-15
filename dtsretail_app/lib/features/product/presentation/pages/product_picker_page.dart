@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../core/api/api_exception.dart';
 import '../../../../core/widgets/app_error_view.dart';
+import '../../../../shared/widgets/app_components.dart';
+import '../../../../shared/widgets/app_page_scaffold.dart';
 import '../../../../shared/widgets/empty_results_view.dart';
 import '../../domain/entities/product.dart';
 import '../providers/product_list_notifier.dart';
@@ -73,34 +76,43 @@ class _ProductPickerPageState extends ConsumerState<ProductPickerPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Add Product'),
-        actions: [
-          if (_addedCount > 0)
-            Padding(
-              padding: const EdgeInsets.only(right: 16),
-              child: Center(child: Text('$_addedCount added', style: const TextStyle(fontWeight: FontWeight.w600))),
-            ),
-        ],
-      ),
+    final t = context.tokens;
+    return AppPageScaffold(
+      currentPath: '/stock-counts',
+      eyebrow: 'Add product',
+      title: 'Choose products',
+      showBack: true,
+      bottomBar: _addedCount > 0
+          ? Text(
+              '$_addedCount added',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: t.primary, fontWeight: FontWeight.w700),
+            )
+          : null,
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-            child: TextField(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+            child: BannerCard(
+              tone: AppTone.info,
+              icon: Icons.info_outline_rounded,
+              title: 'Products from your warehouse',
+              message: 'Tap a product to add it to your document. You can adjust quantities on the form.',
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+            child: AppSearchField(
               controller: _searchController,
-              decoration: InputDecoration(
-                labelText: 'Search products',
-                prefixIcon: const Icon(Icons.search),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              ),
+              hint: 'Search products',
               onChanged: _onSearchChanged,
               onSubmitted: _submitSearch,
             ),
           ),
-          Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: _searchKeyDropdown()),
-          const SizedBox(height: 4),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: _searchKeyDropdown(),
+          ),
           Expanded(child: _buildResults()),
         ],
       ),
@@ -111,11 +123,7 @@ class _ProductPickerPageState extends ConsumerState<ProductPickerPage> {
     return DropdownButtonFormField<int>(
       initialValue: _searchKey,
       isExpanded: true,
-      decoration: InputDecoration(
-        isDense: true,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      ),
+      decoration: const InputDecoration(labelText: 'Search by'),
       items: _searchKeyLabels.entries
           .map((entry) => DropdownMenuItem(value: entry.key, child: Text(entry.value, overflow: TextOverflow.ellipsis)))
           .toList(),
@@ -129,11 +137,9 @@ class _ProductPickerPageState extends ConsumerState<ProductPickerPage> {
 
   Widget _buildResults() {
     if (_submittedQuery.isEmpty) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text('Search by code, barcode, or title to find a product.', textAlign: TextAlign.center),
-        ),
+      return const EmptyResultsView(
+        icon: Icons.search_rounded,
+        message: 'Search by code, barcode, or title to find a product.',
       );
     }
 

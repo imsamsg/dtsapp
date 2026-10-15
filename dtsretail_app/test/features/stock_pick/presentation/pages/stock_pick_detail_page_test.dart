@@ -139,7 +139,7 @@ void main() {
     await tester.pumpWidget(buildPage(_FakeStockPickRepository(detail: _openPick)));
     await tester.pumpAndSettle();
 
-    expect(find.widgetWithText(FloatingActionButton, 'Edit'), findsOneWidget);
+    expect(find.text('Edit'), findsOneWidget);
     expect(find.byIcon(Icons.delete_outline), findsOneWidget);
   });
 
@@ -147,7 +147,7 @@ void main() {
     await tester.pumpWidget(buildPage(_FakeStockPickRepository(detail: _closedPick), stockPickId: 'IP0002'));
     await tester.pumpAndSettle();
 
-    expect(find.widgetWithText(FloatingActionButton, 'Edit'), findsNothing);
+    expect(find.text('Edit'), findsNothing);
     expect(find.byIcon(Icons.delete_outline), findsNothing);
   });
 
@@ -182,7 +182,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Delete this stock pick?'), findsOneWidget);
 
-    await tester.tap(find.text('Delete'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
     await tester.pumpAndSettle();
 
     expect(repo.deletedIds, ['IP0001']);
@@ -199,7 +199,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Delete this stock pick?'), findsOneWidget);
 
-    await tester.tap(find.text('Delete'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
     await tester.pumpAndSettle();
 
     expect(repo.deletedIds, isEmpty);

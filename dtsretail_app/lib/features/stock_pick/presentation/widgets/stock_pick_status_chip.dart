@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../shared/widgets/app_components.dart';
 
 Color stockPickStatusColor(String status) {
   switch (status) {
@@ -14,22 +15,19 @@ Color stockPickStatusColor(String status) {
   }
 }
 
+AppTone stockPickStatusTone(String status) => switch (status) {
+  'OPEN' => AppTone.info,
+  'APPROVED' => AppTone.warning,
+  'CLOSED' => AppTone.success,
+  _ => AppTone.neutral,
+};
+
 class StockPickStatusChip extends StatelessWidget {
   const StockPickStatusChip({super.key, required this.status});
 
   final String status;
 
   @override
-  Widget build(BuildContext context) {
-    final color = stockPickStatusColor(status);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withValues(alpha: 0.4)),
-      ),
-      child: Text(status, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w600)),
-    );
-  }
+  Widget build(BuildContext context) =>
+      StatusPill(label: status, tone: stockPickStatusTone(status));
 }

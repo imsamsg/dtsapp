@@ -2,12 +2,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../../../app/theme/app_theme.dart';
 import '../../../../core/api/api_exception.dart';
 import '../../../../core/widgets/app_error_view.dart';
-import '../../../../shared/warehouse/warehouse.dart';
-import '../../../../shared/warehouse/warehouse_providers.dart';
+import '../../../../shared/warehouse/current_warehouse.dart';
+import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
+import '../../../../shared/widgets/empty_results_view.dart';
 import '../../../../shared/widgets/warehouse_picker_sheet.dart';
 import '../../../authentication/domain/entities/auth_session.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
@@ -22,10 +22,14 @@ class StockPickListPage extends ConsumerStatefulWidget {
 }
 
 class _StockPickListPageState extends ConsumerState<StockPickListPage> {
-  String? _status;
-  String? _warehouse;
+  int _tab = 0;
 
-  static const _statusLabels = {null: 'All', 'OPEN': 'Open', 'APPROVED': 'Approved', 'CLOSED': 'Closed'};
+  static const _tabs = [
+    (null, 'All'),
+    ('OPEN', 'Open'),
+    ('APPROVED', 'Approved'),
+    ('CLOSED', 'Closed'),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -36,51 +40,76 @@ class _StockPickListPageState extends ConsumerState<StockPickListPage> {
     final query = StockPickSearchQuery(
       companyId: session.companyId,
       branchId: session.branchId,
-      status: _status,
-      warehouse: _warehouse,
+      status: _tabs[_tab].$1,
+      warehouse: ref.watch(currentWarehouseProvider),
     );
     final resultAsync = ref.watch(stockPickSearchProvider(query));
-    final warehousesAsync = ref.watch(warehousesProvider(session.companyId));
 
     return AppPageScaffold(
       currentPath: '/stock-picks',
-      title: 'Stock Picks',
-      actions: [IconButton(icon: const Icon(Icons.add), onPressed: () => _openWarehousePicker(session))],
+      eyebrow: 'Fulfilment',
+      title: 'Stock picks',
+      trailing: [
+        AppHeaderAction(
+          icon: Icons.add_rounded,
+          label: 'Create',
+          onPressed: () => _openWarehousePicker(session),
+        ),
+      ],
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-            child: Row(
-              children: [
-                Expanded(child: _statusDropdown()),
-                const SizedBox(width: 8),
-                Expanded(child: _warehouseDropdown(warehousesAsync)),
-              ],
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+            child: SegmentedTabs(
+              labels: [for (final tab in _tabs) tab.$2],
+              selected: _tab,
+              onChanged: (i) => setState(() => _tab = i),
             ),
           ),
           Expanded(
             child: resultAsync.when(
               data: (result) {
                 if (result.items.isEmpty) {
-                  return _EmptyResults(onCreate: () => _openWarehousePicker(session));
+                  return EmptyResultsView(
+                    icon: Icons.local_shipping_outlined,
+                    message: 'No stock picks found.',
+                    actions: [
+                      FilledButton.icon(
+                        onPressed: () => _openWarehousePicker(session),
+                        icon: const Icon(Icons.add_rounded),
+                        label: const Text('Create Stock Pick'),
+                      ),
+                    ],
+                  );
                 }
                 return RefreshIndicator(
                   onRefresh: () => ref.refresh(stockPickSearchProvider(query).future),
-                  child: ListView.builder(
-                    itemCount: result.items.length,
-                    itemBuilder: (context, index) {
-                      final stockPick = result.items[index];
-                      return StockPickCard(
-                        stockPick: stockPick,
-                        onTap: () =>
-                            context.push('/stock-picks/${stockPick.companyId}/${stockPick.branchId}/${stockPick.stockPickId}'),
-                      );
-                    },
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.only(bottom: 20),
+                    children: [
+                      for (final stockPick in result.items)
+                        StockPickCard(
+                          stockPick: stockPick,
+                          onTap: () => context.push(
+                            '/stock-picks/${stockPick.companyId}/${stockPick.branchId}/${stockPick.stockPickId}',
+                          ),
+                        ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                        child: FilledButton.icon(
+                          onPressed: () => _openWarehousePicker(session),
+                          icon: const Icon(Icons.add_rounded),
+                          label: const Text('Create stock pick'),
+                        ),
+                      ),
+                    ],
                   ),
                 );
               },
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, _) => AppErrorView(
+                title: "Couldn't load picks",
                 message: error is ApiException ? error.message : 'An unexpected error occurred.',
                 onRetry: () => ref.invalidate(stockPickSearchProvider(query)),
               ),
@@ -91,44 +120,6 @@ class _StockPickListPageState extends ConsumerState<StockPickListPage> {
     );
   }
 
-  Widget _statusDropdown() {
-    final codes = _statusLabels.keys.toList();
-    return DropdownButtonFormField<String?>(
-      initialValue: _status,
-      isExpanded: true,
-      decoration: InputDecoration(
-        isDense: true,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      ),
-      items: codes
-          .map((code) => DropdownMenuItem(value: code, child: Text(_statusLabels[code]!, overflow: TextOverflow.ellipsis)))
-          .toList(),
-      onChanged: (value) => setState(() => _status = value),
-    );
-  }
-
-  Widget _warehouseDropdown(AsyncValue<List<Warehouse>> warehousesAsync) {
-    return warehousesAsync.when(
-      data: (warehouses) => DropdownButtonFormField<String?>(
-        initialValue: _warehouse,
-        isExpanded: true,
-        decoration: InputDecoration(
-          isDense: true,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        ),
-        items: [
-          const DropdownMenuItem(value: null, child: Text('All Warehouses', overflow: TextOverflow.ellipsis)),
-          for (final w in warehouses) DropdownMenuItem(value: w.code, child: Text(w.code, overflow: TextOverflow.ellipsis)),
-        ],
-        onChanged: (value) => setState(() => _warehouse = value),
-      ),
-      loading: () => const SizedBox(height: 48),
-      error: (_, __) => const SizedBox.shrink(),
-    );
-  }
-
   Future<void> _openWarehousePicker(AuthSession session) {
     return showModalBottomSheet<void>(
       context: context,
@@ -136,29 +127,9 @@ class _StockPickListPageState extends ConsumerState<StockPickListPage> {
       builder: (_) => WarehousePickerSheet(
         companyId: session.companyId,
         branchId: session.branchId,
+        title: 'Select Warehouse',
+        confirmLabel: 'Start Pick',
         onWarehouseSelected: (code) => context.push('/stock-picks/new?whseCode=$code'),
-      ),
-    );
-  }
-}
-
-class _EmptyResults extends StatelessWidget {
-  const _EmptyResults({required this.onCreate});
-
-  final VoidCallback onCreate;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.checklist_outlined, size: 48, color: AppColors.neutral.withValues(alpha: 0.6)),
-          const SizedBox(height: 12),
-          const Text('No stock picks found.'),
-          const SizedBox(height: 16),
-          FilledButton.icon(onPressed: onCreate, icon: const Icon(Icons.add), label: const Text('Create Stock Pick')),
-        ],
       ),
     );
   }

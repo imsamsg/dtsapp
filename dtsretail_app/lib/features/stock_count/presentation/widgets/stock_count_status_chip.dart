@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../shared/widgets/app_components.dart';
 
 /// The real stock-count lifecycle is OPEN -> APPROVED -> POSTED (confirmed
 /// against StockCountServiceImpl.java) — no "Closed" state; that belongs to
@@ -18,22 +19,19 @@ Color stockCountStatusColor(String status) {
   }
 }
 
+AppTone stockCountStatusTone(String status) => switch (status) {
+  'OPEN' => AppTone.info,
+  'APPROVED' => AppTone.warning,
+  'POSTED' => AppTone.success,
+  _ => AppTone.neutral,
+};
+
 class StockCountStatusChip extends StatelessWidget {
   const StockCountStatusChip({super.key, required this.status});
 
   final String status;
 
   @override
-  Widget build(BuildContext context) {
-    final color = stockCountStatusColor(status);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withValues(alpha: 0.4)),
-      ),
-      child: Text(status, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w600)),
-    );
-  }
+  Widget build(BuildContext context) =>
+      StatusPill(label: status, tone: stockCountStatusTone(status));
 }

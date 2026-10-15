@@ -417,7 +417,7 @@ void main() {
       await tester.pump();
       expect(tester.takeException(), isNull);
 
-      await tester.pageBack();
+      await tester.tap(find.text('Back'));
       await tester.pumpAndSettle();
 
       expect(find.text('Scanned Product'), findsOneWidget);

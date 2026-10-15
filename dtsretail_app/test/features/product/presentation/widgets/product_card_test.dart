@@ -20,12 +20,12 @@ const _product = Product(
 );
 
 void main() {
-  testWidgets('shows title, brand, and price', (tester) async {
+  testWidgets('shows title, code, unit and availability', (tester) async {
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: SizedBox(width: 300, height: 400, child: ProductCard(product: _product, onTap: () {})))));
 
     expect(find.text('Test Product'), findsOneWidget);
-    expect(find.text('Acme'), findsOneWidget);
-    expect(find.text('\$29.90'), findsOneWidget);
+    expect(find.text('X · CPY'), findsOneWidget);
+    expect(find.text('10 available'), findsOneWidget);
   });
 
   testWidgets('calls onTap when tapped', (tester) async {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:dtsretail_app/features/authentication/domain/entities/auth_session.dart';
 import 'package:dtsretail_app/features/authentication/presentation/providers/auth_providers.dart';
 import 'package:dtsretail_app/features/stock_count/domain/entities/stock_count.dart';
@@ -146,7 +147,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.tap(find.byIcon(Icons.add_rounded).first);
     await tester.pumpAndSettle();
 
     expect(find.text('Select Warehouse'), findsOneWidget);
@@ -170,15 +171,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.lastStatus, isNull);
 
-    await tester.tap(find.byType(DropdownButtonFormField<String?>).first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Open').last);
+    await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
 
     expect(repo.lastStatus, 'OPEN');
   });
 
   testWidgets('changing the warehouse filter re-queries with the selected warehouse', (tester) async {
+    SharedPreferences.setMockInitialValues({});
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final repo = _FakeStockCountRepository(items: const [_sampleCount]);
@@ -196,9 +196,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.lastWarehouse, isNull);
 
-    await tester.tap(find.byType(DropdownButtonFormField<String?>).last);
+    await tester.tap(find.byKey(const Key('warehouse_switcher')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('BBPOS2').last);
+    await tester.tap(find.text('BBPOS2'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Use warehouse'));
     await tester.pumpAndSettle();
 
     expect(repo.lastWarehouse, 'BBPOS2');

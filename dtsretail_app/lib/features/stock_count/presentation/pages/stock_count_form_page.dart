@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../core/services/barcode_scanner_service.dart';
 import '../../../../core/widgets/app_error_view.dart';
+import '../../../../shared/widgets/app_components.dart';
+import '../../../../shared/widgets/app_page_scaffold.dart';
+import '../../../../shared/widgets/empty_results_view.dart';
 import '../../../authentication/domain/entities/auth_session.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
 import '../../../product/domain/entities/product.dart';
@@ -119,87 +123,78 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> {
     final session = authState.session;
 
     if (widget.isEditing && _loadingExisting) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Edit Stock Count')),
-        body: const Center(child: CircularProgressIndicator()),
-      );
+      return _shell(const Center(child: CircularProgressIndicator()));
     }
 
     if (widget.isEditing && _loadErrorMessage != null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Edit Stock Count')),
-        body: AppErrorView(message: _loadErrorMessage!, onRetry: _loadExisting),
-      );
+      return _shell(AppErrorView(message: _loadErrorMessage!, onRetry: _loadExisting));
     }
 
     if (widget.isEditing && _blockedNotOpen) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Edit Stock Count')),
-        body: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.lock, size: 48, color: Theme.of(context).colorScheme.outline),
-                const SizedBox(height: 16),
-                Text(
-                  'This count has already been ${_existingStatus ?? 'closed'} and can no longer be edited.',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ],
-            ),
-          ),
+      return _shell(
+        EmptyResultsView(
+          icon: Icons.lock_outline_rounded,
+          tone: AppTone.warning,
+          title: 'Count is locked',
+          message: 'This count has already been ${_existingStatus ?? 'closed'} and can no longer be edited.',
         ),
       );
     }
 
     if (!widget.isEditing && widget.whseCode == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('New Stock Count')),
-        body: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.warehouse_outlined, size: 48, color: Theme.of(context).colorScheme.outline),
-                const SizedBox(height: 16),
-                Text(
-                  'No warehouse was selected. Please start again from Stock Counts.',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 16),
-                OutlinedButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Go Back')),
-              ],
-            ),
-          ),
+      return _shell(
+        EmptyResultsView(
+          icon: Icons.warehouse_outlined,
+          message: 'No warehouse was selected. Please start again from Stock Counts.',
+          actions: [
+            OutlinedButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Go Back')),
+          ],
         ),
       );
     }
 
     final warehousesAsync = ref.watch(warehousesProvider(session.companyId));
+    final totalUnits = _lines.fold<double>(0, (sum, line) => sum + line.countQty);
 
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.isEditing ? 'Edit Stock Count' : 'New Stock Count')),
-      body: Form(
+    return _shell(
+      Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(20),
           children: [
             warehousesAsync.when(
               data: (warehouses) {
                 final code = _warehouseCode;
                 final match = warehouses.where((w) => w.code == code);
                 final label = match.isNotEmpty ? '${match.first.code} · ${match.first.description}' : (code ?? '');
-                return Text('Warehouse: $label', style: Theme.of(context).textTheme.titleMedium);
+                return AppCard(
+                  child: Row(
+                    children: [
+                      Icon(Icons.warehouse_outlined, color: context.tokens.primary),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Warehouse', style: TextStyle(color: context.tokens.muted, fontSize: 12)),
+                            const SizedBox(height: 2),
+                            Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
               },
               loading: () => const LinearProgressIndicator(),
               error: (error, _) => Text('Could not load warehouse info: $error'),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
+            SectionHeading(
+              'Product lines (${_lines.length})',
+              trailing: '${totalUnits.toStringAsFixed(totalUnits % 1 == 0 ? 0 : 1)} units',
+            ),
+            const SizedBox(height: 12),
             BarcodeScanLineEntry(
               lines: _lines,
               onScanPressed: () => _scanAndAddLine(session.companyId),
@@ -219,18 +214,28 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> {
             ),
             if (_errorMessage != null) ...[
               const SizedBox(height: 12),
-              Text(_errorMessage!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              BannerCard(tone: AppTone.danger, icon: Icons.error_outline_rounded, title: _errorMessage!),
             ],
-            const SizedBox(height: 24),
-            FilledButton(
-              onPressed: _isSaving ? null : () => _submit(session),
-              child: _isSaving
-                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Text('Save'),
-            ),
           ],
         ),
       ),
+      bottomBar: FilledButton(
+        onPressed: _isSaving ? null : () => _submit(session),
+        child: _isSaving
+            ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+            : const Text('Save'),
+      ),
+    );
+  }
+
+  Widget _shell(Widget body, {Widget? bottomBar}) {
+    return AppPageScaffold(
+      currentPath: '/stock-counts',
+      eyebrow: 'Stock count',
+      title: widget.isEditing ? 'Edit Stock Count' : 'New Stock Count',
+      showBack: true,
+      bottomBar: bottomBar,
+      body: body,
     );
   }
 

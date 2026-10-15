@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/api/api_exception.dart';
 import '../../../../core/widgets/app_error_view.dart';
+import '../../../../shared/widgets/app_components.dart';
+import '../../../../shared/widgets/app_page_scaffold.dart';
 import '../../../../shared/widgets/info_section_card.dart';
 import '../../domain/entities/stock_count_line.dart';
 import '../providers/stock_count_providers.dart';
@@ -18,46 +20,68 @@ class StockCountDetailPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
     final args = (companyId: companyId, branchId: branchId, stockcntId: stockcntId);
     final detailAsync = ref.watch(stockCountDetailProvider(args));
+    final isOpen = detailAsync.asData?.value.isOpen ?? false;
 
-    return Scaffold(
-      appBar: AppBar(title: Text(stockcntId)),
+    return AppPageScaffold(
+      currentPath: '/stock-counts',
+      eyebrow: 'Stock count',
+      title: stockcntId,
+      showBack: true,
+      trailing: [
+        if (isOpen)
+          AppHeaderAction(
+            icon: Icons.edit_outlined,
+            label: 'Edit',
+            onPressed: () => context.push('/stock-counts/new?companyId=$companyId&branchId=$branchId&stockcntId=$stockcntId'),
+          ),
+      ],
       body: detailAsync.when(
-        data: (stockCount) => ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            _StatusBanner(status: stockCount.status, isOpen: stockCount.isOpen),
-            const SizedBox(height: 16),
-            InfoSectionCard(
-              title: 'Details',
-              rows: [
-                ('Warehouse', stockCount.whseCode),
-                ('Last updated', stockCount.dateUpdated),
-                ('Total variance', stockCount.totalVarQty.toStringAsFixed(1)),
-              ],
-            ),
-            const SizedBox(height: 20),
-            Text('Lines', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            for (final line in stockCount.lines) _LineRow(line: line),
-          ],
-        ),
+        data: (stockCount) {
+          final variance = stockCount.totalVarQty;
+          return ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              _StatusBanner(status: stockCount.status, isOpen: stockCount.isOpen),
+              const SizedBox(height: 16),
+              InfoSectionCard(
+                title: 'Details',
+                rows: [
+                  ('Warehouse', stockCount.whseCode),
+                  ('Last updated', stockCount.dateUpdated),
+                  ('Total variance', variance.toStringAsFixed(1)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(child: _Stat(label: 'Lines', value: '${stockCount.lines.length}')),
+                  const SizedBox(width: 12),
+                  Expanded(child: _Stat(label: 'Counted units', value: stockCount.totalCountQty.toStringAsFixed(0))),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _Stat(
+                      label: 'Variance',
+                      value: variance.toStringAsFixed(0),
+                      color: variance == 0 ? t.text : t.warningFg,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              SectionHeading('Lines', trailing: '${stockCount.lines.length}'),
+              const SizedBox(height: 12),
+              for (final line in stockCount.lines) _LineRow(line: line),
+            ],
+          );
+        },
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => AppErrorView(
           message: error is ApiException ? error.message : 'An unexpected error occurred.',
           onRetry: () => ref.invalidate(stockCountDetailProvider(args)),
         ),
-      ),
-      floatingActionButton: detailAsync.maybeWhen(
-        data: (stockCount) => stockCount.isOpen
-            ? FloatingActionButton.extended(
-                onPressed: () => context.push('/stock-counts/new?companyId=$companyId&branchId=$branchId&stockcntId=$stockcntId'),
-                icon: const Icon(Icons.edit),
-                label: const Text('Edit'),
-              )
-            : null,
-        orElse: () => null,
       ),
     );
   }
@@ -65,9 +89,7 @@ class StockCountDetailPage extends ConsumerWidget {
 
 /// Prominent, color-coded banner surfacing the stock count's current status
 /// — the edit flow only allows editing while OPEN, so this must be
-/// unmistakable before the user attempts to edit. Colors now come from
-/// [stockCountStatusColor] (the same mapping StockCountCard's chip uses)
-/// instead of the old hardcoded green/outline binary.
+/// unmistakable before the user attempts to edit.
 class _StatusBanner extends StatelessWidget {
   const _StatusBanner({required this.status, required this.isOpen});
 
@@ -76,23 +98,33 @@ class _StatusBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = stockCountStatusColor(status);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color, width: 1.5),
-      ),
-      child: Row(
+    return BannerCard(
+      tone: stockCountStatusTone(status),
+      icon: isOpen ? Icons.lock_open_rounded : Icons.lock_outline_rounded,
+      title: 'STATUS: $status',
+      message: isOpen ? 'This count can still be edited.' : 'This count is locked and can no longer be edited.',
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({required this.label, required this.value, this.color});
+
+  final String label;
+  final String value;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return AppCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(isOpen ? Icons.lock_open : Icons.lock, color: color, size: 20),
-          const SizedBox(width: 8),
-          Text(
-            'STATUS: $status',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(color: color, fontWeight: FontWeight.bold, letterSpacing: 0.5),
-          ),
+          Text(value, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: color ?? t.text)),
+          const SizedBox(height: 4),
+          Text(label, style: TextStyle(fontSize: 12, color: t.muted)),
         ],
       ),
     );
@@ -106,27 +138,25 @@ class _LineRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(10),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 6, offset: const Offset(0, 1))],
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(line.productTitle, style: const TextStyle(fontWeight: FontWeight.w600)),
-                Text(line.productCode, style: const TextStyle(color: AppColors.neutral, fontSize: 12)),
-              ],
+    final t = context.tokens;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: AppCard(
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(line.productTitle, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                  const SizedBox(height: 2),
+                  Text(line.productCode, style: TextStyle(color: t.muted, fontSize: 12)),
+                ],
+              ),
             ),
-          ),
-          Text('Qty: ${line.countQty}', style: const TextStyle(fontWeight: FontWeight.w600)),
-        ],
+            Text('Qty: ${line.countQty}', style: const TextStyle(fontWeight: FontWeight.w700)),
+          ],
+        ),
       ),
     );
   }

@@ -115,10 +115,10 @@ void main() {
     expect(find.text('Unable to reach the server. Check your connection.'), findsOneWidget);
   });
 
-  testWidgets('shows an Edit FAB for an OPEN count', (tester) async {
+  testWidgets('shows an Edit action for an OPEN count', (tester) async {
     await tester.pumpWidget(buildPage(_FakeStockCountRepository()));
     await tester.pumpAndSettle();
 
-    expect(find.widgetWithText(FloatingActionButton, 'Edit'), findsOneWidget);
+    expect(find.text('Edit'), findsOneWidget);
   });
 }

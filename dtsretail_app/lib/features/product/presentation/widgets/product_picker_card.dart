@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../shared/widgets/app_components.dart';
 import '../../domain/entities/product.dart';
+import 'product_card.dart';
 import 'product_image.dart';
 
 class ProductPickerCard extends StatelessWidget {
@@ -11,26 +13,21 @@ class ProductPickerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 8, offset: const Offset(0, 2))],
-        ),
+    final t = context.tokens;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+      child: AppCard(
+        onTap: onTap,
+        padding: const EdgeInsets.all(12),
         child: Row(
           children: [
             SizedBox(
-              width: 56,
-              height: 56,
+              width: 52,
+              height: 52,
               child: ProductImage(
                 imageUrl: product.imageUrl,
                 heroTag: '${product.heroTag}-picker',
-                borderRadius: 10,
+                borderRadius: AppRadii.control,
                 fallbackIconSize: 22,
               ),
             ),
@@ -43,17 +40,24 @@ class ProductPickerCard extends StatelessWidget {
                     product.productTitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
                   ),
                   const SizedBox(height: 2),
-                  Text(product.productCode, style: const TextStyle(fontSize: 12, color: AppColors.neutral)),
+                  Text(product.productCode, style: TextStyle(fontSize: 12, color: t.muted)),
                   if (product.productBarcode.isNotEmpty)
-                    Text(product.productBarcode, style: const TextStyle(fontSize: 11, color: AppColors.neutral)),
+                    Text(product.productBarcode, style: TextStyle(fontSize: 11, color: t.muted)),
                 ],
               ),
             ),
             const SizedBox(width: 8),
-            Text('Qty: ${product.qtyOnHand.toStringAsFixed(0)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            Text(
+              'Qty: ${product.qtyOnHand.toStringAsFixed(0)}',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: stockLevelColor(context, product.stockLevel),
+              ),
+            ),
           ],
         ),
       ),
