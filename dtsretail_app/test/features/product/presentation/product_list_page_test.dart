@@ -194,7 +194,7 @@ void main() {
     expect(find.text('Test Product'), findsOneWidget);
   });
 
-  testWidgets('changing the sort dropdown re-queries with the new sortBy/sortDirection', (tester) async {
+  testWidgets('choosing a sort order re-queries with the new sortBy/sortDirection', (tester) async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final repo = _FakeProductRepository();
@@ -215,9 +215,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.lastSortBy, 'productCode');
 
-    await tester.tap(find.text('Filters'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(DropdownButtonFormField<int>).last);
+    await tester.tap(find.byTooltip('Sort'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Price Low-High').last);
     await tester.pumpAndSettle();

@@ -8,7 +8,9 @@ import '../features/pos_shift/domain/entities/pos_shift.dart';
 import '../features/pos_shift/presentation/pages/pos_shift_detail_page.dart';
 import '../features/pos_shift/presentation/pages/pos_shift_list_page.dart';
 import '../features/product/presentation/pages/product_detail_page.dart';
+import '../features/product/domain/entities/product_filter.dart';
 import '../features/product/presentation/pages/product_edit_page.dart';
+import '../features/product/presentation/pages/product_filter_page.dart';
 import '../features/product/presentation/pages/product_list_page.dart';
 import '../features/purchase_receive/presentation/receive_page.dart';
 import '../features/purchase_receive/presentation/receive_suppliers_page.dart';
@@ -41,6 +43,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/products',
         builder: (context, state) => ProductListPage(initialSearch: state.uri.queryParameters['barcode']),
         routes: [
+          GoRoute(
+            path: 'filter',
+            builder: (context, state) => ProductFilterPage(initial: state.extra as ProductFilter? ?? const ProductFilter()),
+          ),
           GoRoute(
             path: ':companyId/:productTypeCode/:productCode',
             builder: (context, state) => ProductDetailPage(
