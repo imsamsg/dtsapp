@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/entities/product.dart';
+import '../../domain/entities/product_filter.dart';
+import 'product_filter_providers.dart';
 import 'product_providers.dart';
 
 class ProductListQuery {
@@ -7,6 +9,7 @@ class ProductListQuery {
     required this.companyId,
     required this.searchString,
     this.searchKey = 0,
+    this.filter,
     this.sortBy = 'productCode',
     this.sortDirection = 'asc',
   });
@@ -14,6 +17,9 @@ class ProductListQuery {
   final String companyId;
   final String searchString;
   final int searchKey;
+
+  /// When set, the field-by-field search is used instead of [searchString].
+  final ProductFilter? filter;
   final String sortBy;
   final String sortDirection;
 
@@ -23,11 +29,12 @@ class ProductListQuery {
       other.companyId == companyId &&
       other.searchString == searchString &&
       other.searchKey == searchKey &&
+      other.filter == filter &&
       other.sortBy == sortBy &&
       other.sortDirection == sortDirection;
 
   @override
-  int get hashCode => Object.hash(companyId, searchString, searchKey, sortBy, sortDirection);
+  int get hashCode => Object.hash(companyId, searchString, searchKey, filter, sortBy, sortDirection);
 }
 
 class ProductListState {
@@ -38,6 +45,7 @@ class ProductListState {
     this.hasMore = true,
     this.error,
     this.page = 0,
+    this.totalElements = 0,
   });
 
   final List<Product> items;
@@ -46,6 +54,7 @@ class ProductListState {
   final bool hasMore;
   final Object? error;
   final int page;
+  final int totalElements;
 
   /// Note: does not carry [error] through — [error] is only ever set via a
   /// fresh [ProductListState] construction in [ProductListNotifier.refresh],
@@ -63,6 +72,7 @@ class ProductListState {
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
       hasMore: hasMore ?? this.hasMore,
       page: page ?? this.page,
+      totalElements: totalElements,
     );
   }
 }
@@ -80,7 +90,7 @@ class ProductListNotifier extends StateNotifier<ProductListState> {
     state = const ProductListState(isLoading: true);
     try {
       final result = await _search(page: 0);
-      state = ProductListState(items: result.items, hasMore: 1 < result.totalPages, page: 0);
+      state = ProductListState(items: result.items, hasMore: 1 < result.totalPages, totalElements: result.totalElements);
     } catch (error) {
       state = ProductListState(error: error);
     }
@@ -109,6 +119,16 @@ class ProductListNotifier extends StateNotifier<ProductListState> {
   }
 
   Future<ProductSearchResult> _search({required int page}) {
+    if (query.filter case final filter?) {
+      return _ref.read(productFilterDatasourceProvider).search(
+        companyId: query.companyId,
+        filter: filter,
+        page: page,
+        size: _pageSize,
+        sortBy: query.sortBy,
+        sortDirection: query.sortDirection,
+      );
+    }
     return _ref.read(searchProductsUsecaseProvider)(
       companyId: query.companyId,
       searchString: query.searchString.isEmpty ? null : query.searchString,

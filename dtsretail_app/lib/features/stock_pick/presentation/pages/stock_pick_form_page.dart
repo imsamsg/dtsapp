@@ -289,6 +289,8 @@ class _StockPickFormPageState extends ConsumerState<StockPickFormPage> {
       _isSaving = true;
       _errorMessage = null;
     });
+    // Outlives this page, so the refresh still happens if the user leaves mid-save.
+    final container = ProviderScope.containerOf(context, listen: false);
 
     try {
       if (widget.isEditing) {
@@ -322,9 +324,11 @@ class _StockPickFormPageState extends ConsumerState<StockPickFormPage> {
           lines: _lines,
         );
       }
+      container.invalidate(stockPickSearchProvider);
+      container.invalidate(stockPickDetailProvider);
       if (mounted) Navigator.of(context).pop();
     } catch (error) {
-      setState(() => _errorMessage = 'Failed to save: $error');
+      if (mounted) setState(() => _errorMessage = 'Failed to save: $error');
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }

@@ -11,7 +11,7 @@ import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
 import '../../../../shared/widgets/empty_results_view.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
-import '../../domain/product_search_key.dart';
+import '../../domain/entities/product_filter.dart';
 import '../providers/product_list_notifier.dart';
 import '../widgets/product_card.dart';
 
@@ -35,7 +35,7 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
   final _searchController = TextEditingController();
   final _scrollController = ScrollController();
   String _submittedQuery = '';
-  int _searchKey = ProductSearchKey.any;
+  ProductFilter? _filter;
   String _sortBy = 'productCode';
   String _sortDirection = 'asc';
   Timer? _debounce;
@@ -67,8 +67,10 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
     super.dispose();
   }
 
+  bool get _hasSearch => _submittedQuery.isNotEmpty || _filter != null;
+
   void _onScroll() {
-    if (_submittedQuery.isEmpty) return;
+    if (!_hasSearch) return;
     if (_scrollController.position.pixels >=
         _scrollController.position.maxScrollExtent - 300) {
       final companyId = _companyId();
@@ -87,7 +89,7 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
     return ProductListQuery(
       companyId: companyId,
       searchString: _submittedQuery,
-      searchKey: _searchKey,
+      filter: _filter,
       sortBy: _sortBy,
       sortDirection: _sortDirection,
     );
@@ -99,6 +101,13 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
     final companyId = authState is AuthAuthenticated
         ? authState.session.companyId
         : null;
+
+    // Filter choices such as suppliers belong to one company.
+    ref.listen(authStateProvider, (previous, next) {
+      if (_filter != null && next is AuthAuthenticated && previous is AuthAuthenticated) {
+        if (next.session.companyId != previous.session.companyId) _applyFilter(null);
+      }
+    });
 
     return AppPageScaffold(
       currentPath: '/products',
@@ -115,21 +124,28 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-            child: AppSearchField(
-              controller: _searchController,
-              hint: 'Search products or SKU',
-              onChanged: (value) => _onSearchChanged(value, companyId),
-              onSubmitted: (value) => _submitSearch(value, companyId),
-              onScan: () => _scanAndSearch(companyId),
+            child: Row(
+              children: [
+                Expanded(
+                  child: AppSearchField(
+                    controller: _searchController,
+                    hint: 'Search products or SKU',
+                    onChanged: (value) => _onSearchChanged(value, companyId),
+                    onSubmitted: (value) => _submitSearch(value, companyId),
+                    onScan: () => _scanAndSearch(companyId),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                _filterButton(),
+              ],
             ),
           ),
+          if (_filter != null && _filter!.active.isNotEmpty) _activeFilters(_filter!),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-            child: SectionHeading(
-              _submittedQuery.isEmpty ? 'Recent searches' : 'Results',
-              trailing: 'Filters',
-              onTrailingTap: _openFilters,
-            ),
+            child: _hasSearch && companyId != null
+                ? _resultsHeader(companyId)
+                : const SectionHeading('Recent searches'),
           ),
           Expanded(child: _buildResultsOrRecent(companyId)),
         ],
@@ -137,76 +153,111 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
     );
   }
 
-  Future<void> _openFilters() {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setSheetState) {
-          final currentSort = _sortOptions.indexWhere(
-            (o) => o.sortBy == _sortBy && o.sortDirection == _sortDirection,
-          );
-          return SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Filter products',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 16),
-                  DropdownButtonFormField<int>(
-                    initialValue: _searchKey,
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Search by'),
-                    items: [
-                      for (final entry in ProductSearchKey.labels.entries)
-                        DropdownMenuItem(
-                          value: entry.key,
-                          child: Text(entry.value),
-                        ),
-                    ],
-                    onChanged: (value) {
-                      if (value == null) return;
-                      setState(() => _searchKey = value);
-                      setSheetState(() {});
-                    },
-                  ),
-                  const SizedBox(height: 14),
-                  DropdownButtonFormField<int>(
-                    initialValue: currentSort,
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Sort by'),
-                    items: [
-                      for (var i = 0; i < _sortOptions.length; i++)
-                        DropdownMenuItem(
-                          value: i,
-                          child: Text(_sortOptions[i].label),
-                        ),
-                    ],
-                    onChanged: (value) {
-                      if (value == null) return;
-                      final option = _sortOptions[value];
-                      setState(() {
-                        _sortBy = option.sortBy;
-                        _sortDirection = option.sortDirection;
-                      });
-                      setSheetState(() {});
-                    },
-                  ),
-                  const SizedBox(height: 18),
-                  FilledButton(
-                    onPressed: () => Navigator.of(sheetContext).pop(),
-                    child: const Text('Done'),
-                  ),
-                ],
+  Future<void> _openFilters() async {
+    // Carry typed words over as the title, so opening the page keeps them.
+    final typed = _submittedQuery.contains(RegExp('[a-zA-Z]')) ? _submittedQuery : '';
+    final filter = await context.push<ProductFilter>('/products/filter', extra: _filter ?? ProductFilter(title: typed));
+    if (filter != null && mounted) _applyFilter(filter);
+  }
+
+  void _applyFilter(ProductFilter? filter) {
+    _debounce?.cancel();
+    _searchController.clear();
+    setState(() {
+      _submittedQuery = '';
+      _filter = filter;
+    });
+  }
+
+  Widget _filterButton() {
+    final t = context.tokens;
+    final count = _filter?.active.length ?? 0;
+    return Badge(
+      isLabelVisible: count > 0,
+      label: Text('$count'),
+      backgroundColor: t.fill,
+      child: SizedBox(
+        width: 50,
+        height: 50,
+        child: IconButton(
+          tooltip: 'Filters',
+          onPressed: _openFilters,
+          style: IconButton.styleFrom(
+            backgroundColor: t.tint,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadii.control)),
+          ),
+          icon: Icon(Icons.tune_rounded, color: t.primary),
+        ),
+      ),
+    );
+  }
+
+  Widget _resultsHeader(String companyId) {
+    final t = context.tokens;
+    final state = ref.watch(productListProvider(_query(companyId)));
+    final total = state.totalElements;
+    final sort = _sortOptions.firstWhere((o) => o.sortBy == _sortBy && o.sortDirection == _sortDirection);
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            state.isLoading || state.error != null ? 'Results' : '$total ${total == 1 ? 'product' : 'products'}',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+        PopupMenuButton<_SortOption>(
+          tooltip: 'Sort',
+          initialValue: sort,
+          onSelected: (option) => setState(() {
+            _sortBy = option.sortBy;
+            _sortDirection = option.sortDirection;
+          }),
+          itemBuilder: (context) => [
+            for (final option in _sortOptions) PopupMenuItem(value: option, child: Text(option.label)),
+          ],
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.swap_vert_rounded, size: 18, color: t.primary),
+                const SizedBox(width: 4),
+                Text(sort.label, style: TextStyle(color: t.primary, fontSize: 13, fontWeight: FontWeight.w600)),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _activeFilters(ProductFilter filter) {
+    final t = context.tokens;
+    return SizedBox(
+      height: 48,
+      child: ListView(
+        key: const Key('active-filters'),
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        children: [
+          for (final entry in filter.active)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: InputChip(
+                label: Text(entry.label),
+                labelStyle: TextStyle(color: t.primary, fontSize: 13, fontWeight: FontWeight.w600),
+                backgroundColor: t.tint,
+                side: BorderSide.none,
+                shape: const StadiumBorder(),
+                deleteIcon: Icon(Icons.close_rounded, size: 18, color: t.primary),
+                deleteButtonTooltipMessage: 'Remove filter',
+                // Removing the last one returns to the start, not to every product.
+                onDeleted: () => _applyFilter(entry.without.active.isEmpty ? null : entry.without),
               ),
             ),
-          );
-        },
+          if (filter.active.length > 1)
+            TextButton(onPressed: () => _applyFilter(null), child: const Text('Clear all')),
+        ],
       ),
     );
   }
@@ -214,7 +265,7 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
   Widget _buildResultsOrRecent(String? companyId) {
     if (companyId == null) return const SizedBox.shrink();
 
-    if (_submittedQuery.isEmpty) {
+    if (!_hasSearch) {
       final recentAsync = ref.watch(recentSearchesStorageProvider);
       return recentAsync.when(
         data: (storage) => FutureBuilder<List<String>>(
@@ -225,7 +276,7 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
               return const EmptyResultsView(
                 icon: Icons.search_rounded,
                 title: 'Find a product',
-                message: 'Search by SKU, product title or scan a barcode.',
+                message: 'Search by SKU or title, scan a barcode, or use filters.',
               );
             }
             return ListView(
@@ -282,11 +333,28 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
     }
 
     if (state.isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return ListView.separated(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+        itemCount: 5,
+        separatorBuilder: (_, __) => const SizedBox(height: 12),
+        itemBuilder: (_, __) => const ProductCardSkeleton(),
+      );
     }
 
     if (state.items.isEmpty) {
-      return const EmptyResultsView(message: 'No products found.');
+      return EmptyResultsView(
+        icon: Icons.search_off_rounded,
+        title: 'No products found',
+        message: _filter == null ? 'Try another word, or use filters.' : 'Try removing or changing a filter.',
+        actions: [
+          TintedButton(
+            label: _filter == null ? 'Use filters' : 'Change filters',
+            icon: Icons.tune_rounded,
+            onPressed: _openFilters,
+          ),
+        ],
+      );
     }
 
     return RefreshIndicator(
@@ -329,7 +397,13 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
   void _submitSearch(String value, String? companyId) {
     _debounce?.cancel();
     if (companyId == null) return;
-    setState(() => _submittedQuery = value.trim());
+    final text = value.trim();
+    // Clearing an already empty box must not discard the filter.
+    if (text.isEmpty && _submittedQuery.isEmpty) return;
+    setState(() {
+      _submittedQuery = text;
+      _filter = null;
+    });
     if (_submittedQuery.isNotEmpty) {
       ref
           .read(recentSearchesStorageProvider)

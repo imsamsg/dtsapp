@@ -37,7 +37,7 @@ class _FakeStockPickRepository implements StockPickRepository {
     int page = 0,
     int size = 20,
   }) async {
-    return const StockPickSearchResult(items: [], totalElements: 0, totalPages: 0);
+    return StockPickSearchResult(items: _byId.values.toList(), totalElements: _byId.length, totalPages: 1);
   }
 
   @override
@@ -55,7 +55,7 @@ class _FakeStockPickRepository implements StockPickRepository {
     required List<StockPickLine> lines,
   }) async {
     createCalls.add({'companyId': companyId, 'branchId': branchId, 'whseCode': whseCode, 'lines': lines});
-    return StockPick(
+    return _byId['IP_NEW'] = StockPick(
       companyId: companyId,
       branchId: branchId,
       stockPickId: 'IP_NEW',
@@ -63,7 +63,7 @@ class _FakeStockPickRepository implements StockPickRepository {
       whseCode: whseCode,
       stockPickDate: '2026-07-24',
       totalItems: lines.length,
-      totalQty: 0,
+      totalQty: lines.fold(0, (sum, line) => sum + line.qty),
       totalNettPrice: 0,
       totalNettCost: 0,
       dateUpdated: '2026-07-24T00:00:00',
@@ -80,7 +80,7 @@ class _FakeStockPickRepository implements StockPickRepository {
     required List<StockPickLine> lines,
   }) async {
     updateCalls.add({'companyId': companyId, 'branchId': branchId, 'stockPickId': stockPickId, 'whseCode': whseCode, 'lines': lines});
-    return StockPick(
+    return _byId[stockPickId] = StockPick(
       companyId: companyId,
       branchId: branchId,
       stockPickId: stockPickId,
@@ -88,7 +88,7 @@ class _FakeStockPickRepository implements StockPickRepository {
       whseCode: whseCode,
       stockPickDate: '2026-07-24',
       totalItems: lines.length,
-      totalQty: 0,
+      totalQty: lines.fold(0, (sum, line) => sum + line.qty),
       totalNettPrice: 0,
       totalNettCost: 0,
       dateUpdated: '2026-07-24T00:00:00',
@@ -190,8 +190,101 @@ const _closedPick = StockPick(
   lines: [_existingLine],
 );
 
+/// Stands in for the list and detail screens underneath the form: both keep
+/// watching their providers while the form is open on top.
+class _ScreenBehindForm extends ConsumerWidget {
+  const _ScreenBehindForm({required this.form, this.watchDetail = false});
+
+  final Widget form;
+  final bool watchDetail;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final list = ref.watch(stockPickSearchProvider(const StockPickSearchQuery(companyId: 'BAS', branchId: 'BAS1')));
+    final detail = watchDetail
+        ? ref.watch(stockPickDetailProvider((companyId: 'BAS', branchId: 'BAS1', stockPickId: 'IP001')))
+        : null;
+    return Scaffold(
+      body: Column(
+        children: [
+          Text('list: ${list.value?.items.map((pick) => '${pick.stockPickId}=${pick.totalQty}').join(',')}'),
+          Text('detail: ${detail?.value?.totalQty}'),
+          TextButton(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => form)),
+            child: const Text('Open form'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 void main() {
   group('StockPickFormPage', () {
+    testWidgets('saving an edit refreshes the detail and list screens behind the form', (tester) async {
+      final fakeRepo = _FakeStockPickRepository({'IP001': _openPick});
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            stockPickRepositoryProvider.overrideWithValue(fakeRepo),
+            warehousesProvider('BAS').overrideWith((ref) async => _warehouses),
+            authStateProvider.overrideWith((ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container))),
+          ],
+          child: const MaterialApp(
+            home: _ScreenBehindForm(
+              watchDetail: true,
+              form: StockPickFormPage(companyId: 'BAS', branchId: 'BAS1', stockPickId: 'IP001'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('detail: 3.0'), findsOneWidget);
+      expect(find.text('list: IP001=3.0'), findsOneWidget);
+
+      await tester.tap(find.text('Open form'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Increase quantity'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('detail: 4.0'), findsOneWidget);
+      expect(find.text('list: IP001=4.0'), findsOneWidget);
+    });
+
+    testWidgets('saving a new pick adds it to the list behind the form', (tester) async {
+      final fakeRepo = _FakeStockPickRepository({});
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            stockPickRepositoryProvider.overrideWithValue(fakeRepo),
+            productRepositoryProvider.overrideWithValue(_FakeProductRepository(_scannedProduct)),
+            barcodeScannerServiceProvider.overrideWithValue(_FakeBarcodeScannerService('1234567890')),
+            warehousesProvider('BAS').overrideWith((ref) async => _warehouses),
+            authStateProvider.overrideWith((ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container))),
+          ],
+          child: const MaterialApp(home: _ScreenBehindForm(form: StockPickFormPage(whseCode: 'BBPOS'))),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Open form'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Scan barcode'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('list: IP_NEW=1.0'), findsOneWidget);
+    });
+
     testWidgets('create mode without a whseCode shows a defensive error and no form', (tester) async {
       final fakeRepo = _FakeStockPickRepository({});
       final container = ProviderContainer();
