@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/storage/remembered_username_storage.dart';
 import '../../../../shared/widgets/app_components.dart';
+import '../../../../core/services/biometric_authenticator.dart';
 import '../providers/auth_providers.dart';
+import '../providers/biometric_sign_in_provider.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
@@ -18,6 +20,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
   bool _rememberMe = false;
+  bool _useBiometrics = false;
+  String? _biometricMessage;
 
   @override
   void initState() {
@@ -48,9 +52,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     final t = context.tokens;
     final authState = ref.watch(authStateProvider);
     final isLoading = authState is AuthLoading;
-    final errorMessage = authState is AuthUnauthenticated
-        ? authState.errorMessage
-        : null;
+    final errorMessage = _biometricMessage ??
+        (authState is AuthUnauthenticated ? authState.errorMessage : null);
+    final biometrics = ref.watch(biometricSignInProvider);
 
     return Scaffold(
       body: SafeArea(
@@ -83,6 +87,22 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       title: errorMessage,
                     ),
                     const SizedBox(height: 16),
+                  ],
+                  if (biometrics.isOn) ...[
+                    TintedButton(
+                      key: const Key('biometric_login_button'),
+                      label: 'Sign in as ${biometrics.username}',
+                      icon: Icons.fingerprint_rounded,
+                      height: 60,
+                      onPressed: isLoading ? null : _signInWithBiometrics,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Uses your fingerprint or face. Or enter your password below.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: t.muted, fontSize: 13),
+                    ),
+                    const SizedBox(height: 20),
                   ],
                   TextFormField(
                     key: const Key('username_field'),
@@ -142,6 +162,28 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       ],
                     ),
                   ),
+                  if (biometrics.isAvailable && !biometrics.isOn)
+                    InkWell(
+                      onTap: () =>
+                          setState(() => _useBiometrics = !_useBiometrics),
+                      child: Row(
+                        children: [
+                          Checkbox(
+                            key: const Key('biometric_checkbox'),
+                            value: _useBiometrics,
+                            onChanged: (value) => setState(
+                              () => _useBiometrics = value ?? false,
+                            ),
+                          ),
+                          const Expanded(
+                            child: Text(
+                              'Use my fingerprint or face next time',
+                              style: TextStyle(fontSize: 14),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   const SizedBox(height: 14),
                   FilledButton(
                     key: const Key('login_button'),
@@ -204,14 +246,41 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     );
   }
 
+  Future<void> _signInWithBiometrics() async {
+    FocusScope.of(context).unfocus();
+    setState(() => _biometricMessage = null);
+    final message = await ref.read(biometricSignInProvider.notifier).signIn();
+    if (mounted && message != null) setState(() => _biometricMessage = message);
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
 
+    setState(() => _biometricMessage = null);
+
+    // Held here because signing in replaces this page.
+    final biometrics = ref.read(biometricSignInProvider.notifier);
+    if (_useBiometrics) {
+      final result = await biometrics.confirmOwner();
+      if (!mounted) return;
+      if (result != BiometricResult.confirmed) {
+        setState(() {
+          _useBiometrics = false;
+          _biometricMessage = result == BiometricResult.lockedOut
+              ? BiometricSignInNotifier.lockedOutMessage
+              : 'Fingerprint or face not confirmed. Tap Sign in to continue without it.';
+        });
+        return;
+      }
+    }
+
     final username = _usernameController.text.trim();
+    final password = _passwordController.text;
+    final useBiometrics = _useBiometrics;
     await ref
         .read(authStateProvider.notifier)
-        .login(username: username, password: _passwordController.text);
+        .login(username: username, password: password);
 
     if (!mounted) return;
     if (ref.read(authStateProvider) is AuthAuthenticated) {
@@ -221,6 +290,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       } else {
         await storage.clear();
       }
+      if (useBiometrics) await biometrics.turnOn(username: username, password: password);
     }
   }
 }

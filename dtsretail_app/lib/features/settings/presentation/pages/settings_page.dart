@@ -8,6 +8,7 @@ import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
 import '../../../../shared/widgets/warehouse_picker_sheet.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
+import '../../../authentication/presentation/providers/biometric_sign_in_provider.dart';
 
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
@@ -20,6 +21,7 @@ class SettingsPage extends ConsumerWidget {
     final mode = ref.watch(themeModeProvider);
     final followDevice = mode == ThemeMode.system;
     final warehouse = ref.watch(currentWarehouseProvider);
+    final biometrics = ref.watch(biometricSignInProvider);
 
     void setMode(ThemeMode m) => ref.read(themeModeProvider.notifier).state = m;
 
@@ -141,6 +143,27 @@ class SettingsPage extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 24),
+          if (biometrics.isAvailable) ...[
+            Text('Security', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 12),
+            AppCard(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Fingerprint or face sign-in', style: TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text(
+                  biometrics.isOn
+                      ? 'On for ${biometrics.username}. Turning it off removes the saved password.'
+                      : 'To turn it on, log out and tick the box on the sign-in page.',
+                  style: TextStyle(color: t.muted, fontSize: 12),
+                ),
+                value: biometrics.isOn,
+                // Turning on needs the password, so that happens at sign-in.
+                onChanged: biometrics.isOn ? (_) => ref.read(biometricSignInProvider.notifier).turnOff() : null,
+              ),
+            ),
+            const SizedBox(height: 24),
+          ],
           Text('App information', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 12),
           AppCard(

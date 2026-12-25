@@ -20,8 +20,11 @@ class AuthLoading extends AuthState {
 }
 
 class AuthUnauthenticated extends AuthState {
-  const AuthUnauthenticated({this.errorMessage});
+  const AuthUnauthenticated({this.errorMessage, this.credentialsRefused = false});
   final String? errorMessage;
+
+  /// The server refused the username or password, as opposed to being unreachable.
+  final bool credentialsRefused;
 }
 
 class AuthAuthenticated extends AuthState {
@@ -82,7 +85,7 @@ class AuthStateNotifier extends StateNotifier<AuthState> {
       final message = e is UnauthorizedException
           ? 'Invalid username or password.'
           : 'Unable to log in. Please try again.';
-      state = AuthUnauthenticated(errorMessage: message);
+      state = AuthUnauthenticated(errorMessage: message, credentialsRefused: e is UnauthorizedException);
     }
   }
 
