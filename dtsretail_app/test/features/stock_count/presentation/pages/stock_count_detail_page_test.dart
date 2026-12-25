@@ -33,6 +33,16 @@ const _openCount = StockCount(
 );
 
 class _FakeStockCountRepository implements StockCountRepository {
+  final List<String> actions = [];
+
+  @override
+  Future<void> approve({required String companyId, required String branchId, required String stockcntId, required String userId}) async =>
+      actions.add('approve $stockcntId');
+
+  @override
+  Future<void> postStock({required String companyId, required String branchId, required String stockcntId, required String userId}) async =>
+      actions.add('post $stockcntId');
+
   _FakeStockCountRepository({this.error});
   final ApiException? error;
 
@@ -96,6 +106,9 @@ void main() {
   });
 
   testWidgets('shows the status, warehouse, variance, and line items once loaded', (tester) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(buildPage(_FakeStockCountRepository()));
     await tester.pumpAndSettle();
 

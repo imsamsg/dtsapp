@@ -25,3 +25,14 @@ final productDetailProvider = FutureProvider.family<Product, ({String companyId,
     );
   },
 );
+
+typedef ProductUpdater =
+    Future<void> Function({
+      required String companyId,
+      required String productTypeCode,
+      required String productCode,
+      required Map<String, dynamic> changes,
+      required String userId,
+    });
+
+final productUpdaterProvider = Provider<ProductUpdater>((ref) => ref.watch(productRemoteDatasourceProvider).update);

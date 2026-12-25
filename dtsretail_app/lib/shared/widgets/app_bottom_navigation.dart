@@ -1,31 +1,24 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../app/theme/app_theme.dart';
+import '../../core/services/barcode_scanner_service.dart';
 
-class AppBottomNavigation extends StatelessWidget {
+class AppBottomNavigation extends ConsumerWidget {
   const AppBottomNavigation({super.key, required this.currentPath});
 
   final String currentPath;
 
   static const _items = [
     (Icons.grid_view_rounded, 'Home', '/dashboard'),
+    (Icons.fact_check_outlined, 'Count', '/stock-counts'),
+    (Icons.qr_code_scanner_rounded, 'Scan', null),
+    (Icons.local_shipping_outlined, 'Receive', '/receive'),
     (Icons.inventory_2_outlined, 'Products', '/products'),
-    (Icons.fact_check_outlined, 'Counts', '/stock-counts'),
-    (Icons.local_shipping_outlined, 'Picks', '/stock-picks'),
-    (Icons.menu_rounded, 'More', null),
   ];
 
-  /// Index of the active destination; routes without their own tab (POS,
-  /// settings) belong to More.
-  int get _index {
-    for (var i = 0; i < _items.length - 1; i++) {
-      if (currentPath.startsWith(_items[i].$3!)) return i;
-    }
-    return _items.length - 1;
-  }
-
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
     return Material(
       color: t.surface,
@@ -36,26 +29,58 @@ class AppBottomNavigation extends StatelessWidget {
         child: SafeArea(
           top: false,
           child: SizedBox(
-            height: 64,
+            height: 68,
             child: Row(
               children: [
-                for (var i = 0; i < _items.length; i++)
+                for (final (icon, label, path) in _items)
                   Expanded(
-                    child: _NavItem(
-                      icon: _items[i].$1,
-                      label: _items[i].$2,
-                      selected: i == _index,
-                      onTap: () {
-                        final path = _items[i].$3;
-                        if (path == null) {
-                          Scaffold.of(context).openDrawer();
-                        } else if (currentPath != path) {
-                          context.go(path);
-                        }
-                      },
-                    ),
+                    child: path == null
+                        ? _ScanButton(onTap: () => _scan(context, ref))
+                        : _NavItem(
+                            icon: icon,
+                            label: label,
+                            // Picks, POS shifts and settings live in the drawer.
+                            selected: currentPath.startsWith(path),
+                            onTap: () {
+                              if (currentPath != path) context.go(path);
+                            },
+                          ),
                   ),
               ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _scan(BuildContext context, WidgetRef ref) async {
+    final barcode = await ref.read(barcodeScannerServiceProvider).scan(context);
+    if (barcode != null && context.mounted) {
+      context.push(Uri(path: '/products', queryParameters: {'barcode': barcode}).toString());
+    }
+  }
+}
+
+class _ScanButton extends StatelessWidget {
+  const _ScanButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Tooltip(
+        message: 'Scan barcode',
+        child: Material(
+          color: context.tokens.fill,
+          borderRadius: BorderRadius.circular(18),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: onTap,
+            child: const SizedBox.square(
+              dimension: 52,
+              child: Icon(Icons.qr_code_scanner_rounded, color: Colors.white, size: 26),
             ),
           ),
         ),

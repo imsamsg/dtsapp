@@ -27,6 +27,7 @@ class _StockCountListPageState extends ConsumerState<StockCountListPage> {
     (null, 'All'),
     ('OPEN', 'Open'),
     ('APPROVED', 'Approved'),
+    ('UPDATED', 'Updated'),
     ('POSTED', 'Posted'),
   ];
 

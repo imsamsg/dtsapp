@@ -7,9 +7,11 @@ import '../../../../core/widgets/app_error_view.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
 import '../../../../shared/widgets/info_section_card.dart';
+import '../../../authentication/presentation/providers/auth_providers.dart';
 import '../../domain/entities/stock_count_line.dart';
 import '../providers/stock_count_providers.dart';
 import '../widgets/stock_count_status_chip.dart';
+import '../widgets/variance_badge.dart';
 
 class StockCountDetailPage extends ConsumerWidget {
   const StockCountDetailPage({super.key, required this.companyId, required this.branchId, required this.stockcntId});
@@ -18,12 +20,45 @@ class StockCountDetailPage extends ConsumerWidget {
   final String branchId;
   final String stockcntId;
 
+  Future<void> _updateStock(BuildContext context, WidgetRef ref) async {
+    final auth = ref.read(authStateProvider);
+    if (auth is! AuthAuthenticated) return;
+    final confirmed = await showAppDialog<bool>(
+      context,
+      icon: Icons.warning_amber_rounded,
+      tone: AppTone.warning,
+      title: 'Update stock?',
+      message: 'Warehouse stock changes by each line variance. This cannot be undone from the app.',
+      actions: [
+        Builder(builder: (c) => FilledButton(onPressed: () => Navigator.of(c).pop(true), child: const Text('Update stock'))),
+        Builder(builder: (c) => OutlinedButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('Cancel'))),
+      ],
+    );
+    if (confirmed != true || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(stockCountRepositoryProvider).postStock(
+        companyId: companyId,
+        branchId: branchId,
+        stockcntId: stockcntId,
+        userId: auth.session.loginId,
+      );
+      messenger.showSnackBar(const SnackBar(content: Text('Stock updated')));
+    } catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text('Stock was not updated: $error')));
+    }
+    ref.invalidate(stockCountDetailProvider);
+    ref.invalidate(stockCountSearchProvider);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
     final args = (companyId: companyId, branchId: branchId, stockcntId: stockcntId);
     final detailAsync = ref.watch(stockCountDetailProvider(args));
     final isOpen = detailAsync.asData?.value.isOpen ?? false;
+    final isApproved = detailAsync.asData?.value.status == 'APPROVED';
+    final editPath = '/stock-counts/new?companyId=$companyId&branchId=$branchId&stockcntId=$stockcntId';
 
     return AppPageScaffold(
       currentPath: '/stock-counts',
@@ -35,9 +70,14 @@ class StockCountDetailPage extends ConsumerWidget {
           AppHeaderAction(
             icon: Icons.edit_outlined,
             label: 'Edit',
-            onPressed: () => context.push('/stock-counts/new?companyId=$companyId&branchId=$branchId&stockcntId=$stockcntId'),
+            onPressed: () => context.push(editPath),
           ),
       ],
+      bottomBar: isOpen
+          ? FilledButton(onPressed: () => context.push(editPath), child: const Text('Review & submit'))
+          : isApproved
+          ? FilledButton(onPressed: () => _updateStock(context, ref), child: const Text('Update stock'))
+          : null,
       body: detailAsync.when(
         data: (stockCount) {
           final variance = stockCount.totalVarQty;
@@ -151,6 +191,7 @@ class _LineRow extends StatelessWidget {
                   Text(line.productTitle, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                   const SizedBox(height: 2),
                   Text(line.productCode, style: TextStyle(color: t.muted, fontSize: 12)),
+                  if (line.compQty != null) ...[const SizedBox(height: 6), VarianceBadge(line: line)],
                 ],
               ),
             ),

@@ -18,6 +18,16 @@ const _warehouses = [
 ];
 
 class _FakeStockCountRepository implements StockCountRepository {
+  final List<String> actions = [];
+
+  @override
+  Future<void> approve({required String companyId, required String branchId, required String stockcntId, required String userId}) async =>
+      actions.add('approve $stockcntId');
+
+  @override
+  Future<void> postStock({required String companyId, required String branchId, required String stockcntId, required String userId}) async =>
+      actions.add('post $stockcntId');
+
   _FakeStockCountRepository({this.items = const []});
 
   final List<StockCount> items;

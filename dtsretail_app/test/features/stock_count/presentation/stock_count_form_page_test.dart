@@ -20,15 +20,35 @@ const _warehouses = [
   Warehouse(code: 'BBPOS2', description: 'Overflow Warehouse', branchCode: 'BAS2'),
 ];
 
+/// Every product has 3 on hand.
+Future<double> _onHand({
+  required String companyId,
+  required String branchId,
+  required String warehouseCode,
+  required String productTypeCode,
+  required String productCode,
+}) async => 3;
+
 /// Fake repository whose `getDetail` responses are keyed by `stockcntId`, so
 /// individual tests can point at an OPEN or a non-OPEN fixture, and whose
 /// `update`/`create` calls are recorded for assertions.
 class _FakeStockCountRepository implements StockCountRepository {
+  final List<String> actions = [];
+
+  @override
+  Future<void> approve({required String companyId, required String branchId, required String stockcntId, required String userId}) async =>
+      refuseApprove ? throw StateError('no permission') : actions.add('approve $stockcntId');
+
+  @override
+  Future<void> postStock({required String companyId, required String branchId, required String stockcntId, required String userId}) async =>
+      actions.add('post $stockcntId');
+
   _FakeStockCountRepository(this._byId);
 
   final Map<String, StockCount> _byId;
   final List<Map<String, Object?>> updateCalls = [];
   final List<Map<String, Object?>> createCalls = [];
+  bool refuseApprove = false;
 
   @override
   Future<StockCountSearchResult> search({
@@ -221,6 +241,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            stockOnHandProvider.overrideWithValue(_onHand),
             stockCountRepositoryProvider.overrideWithValue(fakeRepo),
             authStateProvider.overrideWith((ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container))),
           ],
@@ -242,6 +263,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            stockOnHandProvider.overrideWithValue(_onHand),
             stockCountRepositoryProvider.overrideWithValue(fakeRepo),
             authStateProvider.overrideWith((ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container))),
             warehousesProvider('BAS').overrideWith((ref) async => _warehouses),
@@ -269,6 +291,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            stockOnHandProvider.overrideWithValue(_onHand),
             stockCountRepositoryProvider.overrideWithValue(fakeRepo),
             authStateProvider.overrideWith((ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container))),
             warehousesProvider('BAS').overrideWith((ref) async => _warehouses),
@@ -319,6 +342,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            stockOnHandProvider.overrideWithValue(_onHand),
             stockCountRepositoryProvider.overrideWithValue(fakeRepo),
             authStateProvider.overrideWith((ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container))),
           ],
@@ -339,6 +363,61 @@ void main() {
       expect(fakeRepo.updateCalls, isEmpty);
     });
 
+    Future<_FakeStockCountRepository> scanOneAndReview(WidgetTester tester, {bool refuseApprove = false}) async {
+      final fakeRepo = _FakeStockCountRepository({
+        'SC_NEW': const StockCount(
+          companyId: 'BAS', branchId: 'BAS1', stockcntId: 'SC_NEW', cntType: 'CNT', status: 'OPEN',
+          stockcntDate: '2026-07-20', whseCode: 'BBPOS', totalItems: 1, totalCountQty: 1, totalVarQty: -2,
+          dateUpdated: '2026-07-20', lines: [],
+        ),
+      })..refuseApprove = refuseApprove;
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            stockOnHandProvider.overrideWithValue(_onHand),
+            stockCountRepositoryProvider.overrideWithValue(fakeRepo),
+            productRepositoryProvider.overrideWithValue(_FakeProductRepository(_scannedProduct)),
+            barcodeScannerServiceProvider.overrideWithValue(_FakeBarcodeScannerService('1234567890')),
+            authStateProvider.overrideWith((ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container))),
+            warehousesProvider('BAS').overrideWith((ref) async => _warehouses),
+          ],
+          child: const MaterialApp(home: StockCountFormPage(whseCode: 'BBPOS')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Scan barcode'));
+      await tester.pumpAndSettle();
+      expect(find.text('Short 2'), findsOneWidget);
+      await tester.tap(find.text('Review variance'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Submit & update stock'));
+      await tester.pumpAndSettle();
+      return fakeRepo;
+    }
+
+    testWidgets('submitting sends the variance, then approves and updates stock', (tester) async {
+      final repo = await scanOneAndReview(tester);
+
+      final line = (repo.createCalls.single['lines']! as List<StockCountLine>).single;
+      expect(line.compQty, 3);
+      expect(line.variance, -2);
+      expect(repo.actions, ['approve SC_NEW', 'post SC_NEW']);
+    });
+
+    testWidgets('a refused approval keeps the draft and a retry does not create a second count', (tester) async {
+      final repo = await scanOneAndReview(tester, refuseApprove: true);
+
+      expect(find.textContaining('Saved as SC_NEW, not approved'), findsOneWidget);
+      expect(repo.actions, isEmpty);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(repo.createCalls, hasLength(1));
+      expect(repo.updateCalls, hasLength(1));
+    });
+
     testWidgets('scanning the same product twice merges into one line instead of duplicating it', (tester) async {
       final fakeRepo = _FakeStockCountRepository({});
       final fakeProductRepo = _FakeProductRepository(_scannedProduct);
@@ -348,6 +427,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            stockOnHandProvider.overrideWithValue(_onHand),
             stockCountRepositoryProvider.overrideWithValue(fakeRepo),
             productRepositoryProvider.overrideWithValue(fakeProductRepo),
             barcodeScannerServiceProvider.overrideWithValue(_FakeBarcodeScannerService('1234567890')),
@@ -364,7 +444,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('Scanned Product'), findsOneWidget);
-      expect(find.text('1.0'), findsOneWidget);
+      expect(find.text('1'), findsOneWidget);
 
       // Second scan of the same barcode/product must merge into the existing
       // line (qty -> 2) rather than adding a second ListTile with the same
@@ -374,7 +454,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('Scanned Product'), findsOneWidget);
-      expect(find.text('2.0'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
     });
 
     testWidgets('picking the same product twice via the picker merges into one line', (tester) async {
@@ -386,6 +466,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            stockOnHandProvider.overrideWithValue(_onHand),
             stockCountRepositoryProvider.overrideWithValue(fakeRepo),
             productRepositoryProvider.overrideWithValue(fakeProductRepo),
             authStateProvider.overrideWith((ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container))),
@@ -421,7 +502,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Scanned Product'), findsOneWidget);
-      expect(find.text('2.0'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
     });
   });
 }

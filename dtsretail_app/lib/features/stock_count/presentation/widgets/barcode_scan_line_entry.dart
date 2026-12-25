@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../shared/widgets/line_entry_card.dart';
 import '../../domain/entities/stock_count_line.dart';
+import 'variance_badge.dart';
 
 class BarcodeScanLineEntry extends StatelessWidget {
   const BarcodeScanLineEntry({
@@ -10,6 +11,7 @@ class BarcodeScanLineEntry extends StatelessWidget {
     required this.onSearchPressed,
     required this.onQtyChanged,
     required this.onRemove,
+    this.isVisible,
   });
 
   final List<StockCountLine> lines;
@@ -17,6 +19,7 @@ class BarcodeScanLineEntry extends StatelessWidget {
   final VoidCallback onSearchPressed;
   final void Function(int index, double qty) onQtyChanged;
   final void Function(int index) onRemove;
+  final bool Function(StockCountLine line)? isVisible;
 
   @override
   Widget build(BuildContext context) {
@@ -26,6 +29,8 @@ class BarcodeScanLineEntry extends StatelessWidget {
       onSearchPressed: onSearchPressed,
       onQtyChanged: onQtyChanged,
       onRemove: onRemove,
+      isVisible: isVisible == null ? null : (i) => isVisible!(lines[i]),
+      detailBuilder: (i) => VarianceBadge(line: lines[i]),
       lines: [
         for (final line in lines)
           (

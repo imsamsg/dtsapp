@@ -81,4 +81,22 @@ class StockCountRepositoryImpl implements StockCountRepository {
     );
     return resultDto.toDomain();
   }
+
+  @override
+  Future<void> approve({
+    required String companyId,
+    required String branchId,
+    required String stockcntId,
+    required String userId,
+  }) =>
+      _remote.approve(companyId: companyId, branchId: branchId, stockcntId: stockcntId, userId: userId);
+
+  @override
+  Future<void> postStock({
+    required String companyId,
+    required String branchId,
+    required String stockcntId,
+    required String userId,
+  }) =>
+      _remote.postStock(companyId: companyId, branchId: branchId, stockcntId: stockcntId, userId: userId);
 }

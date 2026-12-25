@@ -113,6 +113,12 @@ class AppDrawer extends ConsumerWidget {
               onTap: () => _navigate(context, '/stock-counts'),
             ),
             _DrawerItem(
+              icon: Icons.move_to_inbox_outlined,
+              label: 'Purchase receive',
+              selected: currentPath.startsWith('/receive'),
+              onTap: () => _navigate(context, '/receive'),
+            ),
+            _DrawerItem(
               icon: Icons.local_shipping_outlined,
               label: 'Stock picks',
               selected: currentPath.startsWith('/stock-picks'),

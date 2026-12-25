@@ -6,6 +6,7 @@ import 'package:dtsretail_app/core/services/barcode_scanner_service.dart';
 import 'package:dtsretail_app/features/authentication/domain/entities/auth_session.dart';
 import 'package:dtsretail_app/features/authentication/presentation/providers/auth_providers.dart';
 import 'package:dtsretail_app/features/dashboard/presentation/pages/dashboard_page.dart';
+import 'package:dtsretail_app/features/dashboard/presentation/providers/dashboard_providers.dart';
 import 'package:dtsretail_app/features/pos_shift/domain/entities/pos_shift.dart';
 import 'package:dtsretail_app/features/pos_shift/domain/repository/pos_shift_repository.dart';
 import 'package:dtsretail_app/features/pos_shift/presentation/providers/pos_shift_providers.dart';
@@ -54,6 +55,16 @@ List<Override> _overrides(ProviderContainer container, {BarcodeScannerService? s
     (ref, query) => const StockPickSearchResult(items: [], totalElements: 12, totalPages: 1),
   ),
   posShiftRepositoryProvider.overrideWithValue(_FakePosShiftRepository()),
+  dashboardOverviewProvider.overrideWith(
+    (ref, query) async => <String, dynamic>{
+      'pos': {'gross': 1250.5, 'bills': 31, 'stockAlerts': [{'code': 'P9', 'title': 'Glue stick', 'qty': 2}]},
+      'sales': {'gross': 200, 'previousGross': 100},
+      'receiving': {'pendingUnits': 45, 'openPurchaseOrders': 9},
+    },
+  ),
+  inventorySummaryProvider.overrideWith(
+    (ref, branch) async => <String, dynamic>{'totalValue': 84200, 'productCount': 1942, 'lowStockProducts': 17},
+  ),
   if (scanner != null) barcodeScannerServiceProvider.overrideWithValue(scanner),
 ];
 
@@ -79,15 +90,17 @@ void main() {
     expect(find.text('Open picks'), findsOneWidget);
     expect(find.text('12'), findsOneWidget);
 
-    // Session card surfaces company/branch/role from the session.
-    expect(find.text('BAS'), findsOneWidget);
-    expect(find.text('BAS1'), findsOneWidget);
-    expect(find.text('STAFF'), findsOneWidget);
+    expect(find.text('1,250.50'), findsOneWidget);
+    expect(find.text('45'), findsOneWidget);
+    expect(find.text('17'), findsOneWidget);
+    // Not returned by the server, so a dash rather than a zero.
+    expect(find.text('—'), findsOneWidget);
+    expect(find.text('Glue stick'), findsOneWidget);
 
     expect(find.text('Quick actions'), findsOneWidget);
     expect(find.text('New count'), findsOneWidget);
     expect(find.text('New pick'), findsOneWidget);
-    expect(find.text('Scan item'), findsOneWidget);
+    expect(find.text('Receive stock'), findsOneWidget);
   });
 
   testWidgets('quick actions navigate via GoRouter', (tester) async {
@@ -147,7 +160,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Scan item'));
+    await tester.tap(find.byTooltip('Scan barcode'));
     await tester.pumpAndSettle();
 
     // The scanned barcode must be forwarded as a query param so the product
@@ -168,7 +181,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Scan item'));
+    await tester.tap(find.byTooltip('Scan barcode'));
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);

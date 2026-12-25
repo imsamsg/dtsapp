@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/api/api_exception.dart';
 import '../../../../core/widgets/app_error_view.dart';
@@ -33,6 +34,14 @@ class ProductDetailPage extends ConsumerWidget {
       eyebrow: productCode,
       title: 'Product Detail',
       showBack: true,
+      trailing: [
+        if (productAsync.hasValue)
+          AppHeaderAction(
+            icon: Icons.edit_outlined,
+            label: 'Edit',
+            onPressed: () => context.push('/products/$companyId/$productTypeCode/$productCode/edit'),
+          ),
+      ],
       body: productAsync.when(
         data: (product) => ListView(
           padding: const EdgeInsets.all(20),

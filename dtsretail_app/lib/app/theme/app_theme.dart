@@ -37,8 +37,8 @@ class AppSpacing {
 
 class AppRadii {
   AppRadii._();
-  static const card = 16.0;
-  static const control = 12.0;
+  static const card = 20.0;
+  static const control = 14.0;
   static const small = 8.0;
   static const pill = 100.0;
 }
@@ -136,8 +136,6 @@ extension AppTokensContext on BuildContext {
       Theme.of(this).extension<AppTokens>() ?? AppTokens.light;
 }
 
-// shortcut: Inter is not bundled (falls back to the platform font); add the
-// Inter TTFs under assets/fonts and declare them in pubspec.yaml to match Figma.
 const _fontFamily = 'Inter';
 
 ThemeData _buildTheme({required Brightness brightness}) {
@@ -269,7 +267,7 @@ ThemeData _buildTheme({required Brightness brightness}) {
         backgroundColor: AppColors.primaryFill,
         foregroundColor: Colors.white,
         minimumSize: const Size.fromHeight(52),
-        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(fontFamily: _fontFamily, fontSize: 15, fontWeight: FontWeight.w600),
         shape: RoundedRectangleBorder(borderRadius: radius),
       ),
     ),
@@ -284,7 +282,7 @@ ThemeData _buildTheme({required Brightness brightness}) {
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: t.primary,
-        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(fontFamily: _fontFamily, fontSize: 13, fontWeight: FontWeight.w600),
       ),
     ),
     checkboxTheme: CheckboxThemeData(

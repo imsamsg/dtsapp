@@ -31,4 +31,19 @@ abstract interface class StockCountRepository {
     required List<StockCountLine> lines,
     required String userId,
   });
+
+  Future<void> approve({
+    required String companyId,
+    required String branchId,
+    required String stockcntId,
+    required String userId,
+  });
+
+  /// Moves stock by each line's variance. Only valid once approved.
+  Future<void> postStock({
+    required String companyId,
+    required String branchId,
+    required String stockcntId,
+    required String userId,
+  });
 }

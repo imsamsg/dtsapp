@@ -1,9 +1,16 @@
+import 'package:dtsretail_app/features/authentication/domain/entities/company_option.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dtsretail_app/features/authentication/domain/entities/auth_session.dart';
 import 'package:dtsretail_app/features/authentication/domain/repository/auth_repository.dart';
 import 'package:dtsretail_app/features/authentication/domain/usecases/login_usecase.dart';
 
 class _FakeAuthRepository implements AuthRepository {
+  @override
+  Future<List<CompanyOption>> companies() async => const [];
+
+  @override
+  Future<AuthSession> switchCompany(String companyId, String refreshToken) => throw UnimplementedError();
+
   String? capturedUsername;
   String? capturedPassword;
   String? capturedCompanyId;

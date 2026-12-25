@@ -12,6 +12,7 @@ extension StockCountLineDtoMapper on StockCountLineDto {
       priceWithGst: productPriceWgst ?? 0,
       cost: productCost ?? 0,
       countQty: countQty,
+      compQty: compQty,
     );
   }
 
@@ -23,6 +24,8 @@ extension StockCountLineDtoMapper on StockCountLineDto {
       productPriceWgst: line.priceWithGst,
       productCost: line.cost,
       countQty: line.countQty,
+      compQty: line.compQty,
+      varQty: line.variance,
     );
   }
 }

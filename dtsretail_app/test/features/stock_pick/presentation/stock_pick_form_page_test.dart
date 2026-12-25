@@ -334,13 +334,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('Scanned Product'), findsOneWidget);
-      expect(find.text('1.0'), findsOneWidget);
+      expect(find.text('1'), findsOneWidget);
 
       await tester.tap(find.text('Scan barcode'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('Scanned Product'), findsOneWidget);
-      expect(find.text('2.0'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
     });
 
     testWidgets('picking the same product twice via the picker merges into one line', (tester) async {
@@ -381,7 +381,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Scanned Product'), findsOneWidget);
-      expect(find.text('2.0'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
     });
   });
 }

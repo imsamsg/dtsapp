@@ -23,10 +23,13 @@ class _QtyStepperState extends State<QtyStepper> {
   late final TextEditingController _controller;
   final FocusNode _focusNode = FocusNode();
 
+  /// Whole quantities show without a decimal point.
+  static String _format(double qty) => qty % 1 == 0 ? qty.toStringAsFixed(0) : qty.toString();
+
   @override
   void initState() {
     super.initState();
-    _controller = TextEditingController(text: widget.qty.toString());
+    _controller = TextEditingController(text: _format(widget.qty));
   }
 
   @override
@@ -37,7 +40,7 @@ class _QtyStepperState extends State<QtyStepper> {
       // setState on ancestors that are still building.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && !_focusNode.hasFocus) {
-          _controller.text = widget.qty.toString();
+          _controller.text = _format(widget.qty);
         }
       });
     }

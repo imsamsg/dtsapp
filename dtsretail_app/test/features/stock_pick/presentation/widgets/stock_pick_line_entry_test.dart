@@ -32,7 +32,7 @@ void main() {
     expect(find.text('Scan barcode'), findsOneWidget);
     expect(find.text('Search product'), findsOneWidget);
     expect(find.text('Test Product'), findsOneWidget);
-    expect(find.text('3.0'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
   });
 
   testWidgets('removing a line calls onRemove with its index', (tester) async {

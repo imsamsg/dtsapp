@@ -14,6 +14,8 @@ class LineEntryList extends StatelessWidget {
     required this.onSearchPressed,
     required this.onQtyChanged,
     required this.onRemove,
+    this.detailBuilder,
+    this.isVisible,
   });
 
   final List<({String key, String title, String code, double qty})> lines;
@@ -22,6 +24,8 @@ class LineEntryList extends StatelessWidget {
   final VoidCallback onSearchPressed;
   final void Function(int index, double qty) onQtyChanged;
   final void Function(int index) onRemove;
+  final Widget Function(int index)? detailBuilder;
+  final bool Function(int index)? isVisible;
 
   @override
   Widget build(BuildContext context) {
@@ -51,6 +55,7 @@ class LineEntryList extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         for (var index = 0; index < lines.length; index++)
+          if (isVisible?.call(index) ?? true)
           Padding(
             key: ValueKey(lines[index].key),
             padding: const EdgeInsets.only(bottom: 12),
@@ -88,6 +93,10 @@ class LineEntryList extends StatelessWidget {
                       ),
                     ],
                   ),
+                  if (detailBuilder != null) ...[
+                    const SizedBox(height: 8),
+                    detailBuilder!(index),
+                  ],
                   const SizedBox(height: 12),
                   Text(qtyLabel, style: TextStyle(color: t.muted, fontSize: 12)),
                   const SizedBox(height: 6),

@@ -7,6 +7,7 @@ import '../warehouse/current_warehouse.dart';
 import '../warehouse/warehouse_providers.dart';
 import 'app_bottom_navigation.dart';
 import 'app_drawer.dart';
+import 'company_switcher_sheet.dart';
 import 'warehouse_picker_sheet.dart';
 
 /// Icon-over-label button used in the Figma header (Menu, Alerts, Edit, ...).
@@ -75,7 +76,16 @@ class AppPageScaffold extends ConsumerWidget {
                     showBack: showBack,
                     trailing: trailing,
                   ),
-                  if (showWarehouse) const _WarehouseStrip(),
+                  if (showWarehouse)
+                    const Padding(
+                      padding: EdgeInsets.only(left: 12),
+                      child: Row(
+                        children: [
+                          _CompanyChip(),
+                          Flexible(child: _WarehouseStrip()),
+                        ],
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -248,9 +258,10 @@ class _WarehouseStrip extends ConsumerWidget {
       ),
       child: Container(
         height: 40,
-        padding: const EdgeInsets.symmetric(horizontal: 22),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
         alignment: Alignment.centerLeft,
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.warehouse_outlined, size: 16, color: t.primary),
             const SizedBox(width: 8),
@@ -266,6 +277,39 @@ class _WarehouseStrip extends ConsumerWidget {
               ),
             ),
             const SizedBox(width: 6),
+            Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: t.muted),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CompanyChip extends ConsumerWidget {
+  const _CompanyChip();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
+    final auth = ref.watch(authStateProvider);
+    if (auth is! AuthAuthenticated) return const SizedBox.shrink();
+    return InkWell(
+      key: const Key('company_switcher'),
+      borderRadius: BorderRadius.circular(AppRadii.pill),
+      onTap: () => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        builder: (_) => const CompanySwitcherSheet(),
+      ),
+      child: Container(
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        alignment: Alignment.center,
+        child: Row(
+          children: [
+            Icon(Icons.apartment_rounded, size: 16, color: t.primary),
+            const SizedBox(width: 6),
+            Text(auth.session.companyId, style: TextStyle(color: t.text, fontSize: 13, fontWeight: FontWeight.w700)),
             Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: t.muted),
           ],
         ),

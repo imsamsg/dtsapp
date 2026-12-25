@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../shared/widgets/app_components.dart';
 
-/// The real stock-count lifecycle is OPEN -> APPROVED -> POSTED (confirmed
+/// The real stock-count lifecycle is OPEN -> APPROVED -> UPDATED -> POSTED (confirmed
 /// against StockCountServiceImpl.java) — no "Closed" state; that belongs to
 /// the separate Stock Pick module. Any other value falls back to neutral
 /// rather than crashing, since `status` is a raw backend string, not an enum.
@@ -22,7 +22,7 @@ Color stockCountStatusColor(String status) {
 AppTone stockCountStatusTone(String status) => switch (status) {
   'OPEN' => AppTone.info,
   'APPROVED' => AppTone.warning,
-  'POSTED' => AppTone.success,
+  'UPDATED' || 'POSTED' => AppTone.success,
   _ => AppTone.neutral,
 };
 
