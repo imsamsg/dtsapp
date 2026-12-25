@@ -86,19 +86,35 @@ class AuthStateNotifier extends StateNotifier<AuthState> {
     }
   }
 
+  /// Keeps the current state until the new tokens arrive, so a refused switch
+  /// leaves the user where they were. Throws [ApiException] on failure.
+  Future<void> switchCompany(String companyId) async {
+    final storage = _ref.read(secureTokenStorageProvider);
+    // Read from storage: a token refresh rotates it without updating state.
+    final current = await storage.readSession();
+    if (current == null) return;
+    final session = await _ref.read(authRepositoryProvider).switchCompany(companyId, current.refreshToken);
+    await storage.saveSession(session);
+    state = AuthAuthenticated(session);
+  }
+
   Future<void> logout() async {
-    final current = state;
-    if (current is AuthAuthenticated) {
-      try {
-        await _ref.read(logoutUsecaseProvider)(current.session.refreshToken);
-      } catch (_) {
-        // Best-effort revoke; clear local session regardless.
-      }
+    final storage = _ref.read(secureTokenStorageProvider);
+    try {
+      // Read from storage: a token refresh rotates it without updating state.
+      final current = await storage.readSession();
+      if (current != null) await _ref.read(logoutUsecaseProvider)(current.refreshToken);
+    } catch (_) {
+      // Best-effort revoke; clear local session regardless.
     }
-    await _ref.read(secureTokenStorageProvider).clear();
+    await storage.clear();
     state = const AuthUnauthenticated();
   }
 }
+
+final companiesProvider = FutureProvider.autoDispose(
+  (ref) => ref.watch(authRepositoryProvider).companies(),
+);
 
 final authStateProvider = StateNotifierProvider<AuthStateNotifier, AuthState>((ref) {
   return AuthStateNotifier(ref);

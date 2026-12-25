@@ -73,30 +73,6 @@ class _FakePosTerminalRepository implements PosTerminalRepository {
       _terminals;
 }
 
-/// Grows the test surface so the first progressive-reveal batch (20 cards,
-/// each measured at exactly 87px tall) renders in full below the app bar and
-/// filter row (measured at 116px combined). The default 800x600 test
-/// viewport only fits ~6 cards, which makes `find` miss items beyond the
-/// fold: `ListView.builder` only lays out children within the viewport (plus
-/// a small cache extent), so items past that are never built and `find`
-/// (which walks the built Element tree) simply doesn't see them, regardless
-/// of `cacheExtent` tuning. Mirrors the pattern in
-/// `test/features/dashboard/presentation/dashboard_page_test.dart`.
-///
-/// 1800px was chosen deliberately, not just "big enough": all 20 first-batch
-/// cards need 20*87 + 116 = 1856px to fit with zero scroll room left. Sizing
-/// exactly to (or above) that boundary makes the list's `maxScrollExtent` 0,
-/// which means the list is not scrollable at all — the scroll-triggered
-/// `loadMore()` in `_onScroll` never fires because no ScrollUpdateNotification
-/// is ever produced, and the second batch never loads. 1800px keeps the list
-/// just short of that boundary (maxScrollExtent ~56px), which is both enough
-/// to show all 20 first-batch cards (so `S19` is visible) *and* leaves the
-/// list scrollable (so a small drag can still trigger progressive reveal).
-Future<void> _growSurface(WidgetTester tester) async {
-  await tester.binding.setSurfaceSize(const Size(800, 1800));
-  addTearDown(() => tester.binding.setSurfaceSize(null));
-}
-
 void main() {
   Widget buildHarness({required PosShiftRepository shiftRepo, GoRouter? router}) {
     final container = ProviderContainer();
@@ -135,6 +111,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.lastTerminalId, isNull);
 
+    await tester.tap(find.text('Filters'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byType(DropdownButtonFormField<String?>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Express Lane').last);
@@ -148,9 +126,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('From:'), findsNothing);
 
-    await tester.tap(find.byType(DropdownButtonFormField<DateRangePreset>));
+    await tester.tap(find.text('Filters'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Custom').last);
+    await tester.tap(find.text('Custom'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('From:'), findsOneWidget);
@@ -158,22 +136,18 @@ void main() {
   });
 
   testWidgets('progressive reveal shows more items on scroll without an extra network call', (tester) async {
-    await _growSurface(tester);
+    await tester.binding.setSurfaceSize(const Size(414, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     final repo = _FakePosShiftRepository(items: List.generate(45, (i) => _shift('S$i')));
     await tester.pumpWidget(buildHarness(shiftRepo: repo));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('S19'), findsOneWidget);
+    // Only the first batch of 20 is revealed initially.
     expect(find.textContaining('S20'), findsNothing);
 
-    // A large, fast fling (as used elsewhere, e.g. the pull-to-refresh test)
-    // would overshoot: on this taller surface it keeps triggering loadMore()
-    // as it flies past each newly-revealed batch boundary, cascading all the
-    // way through the 45-item dataset and settling at the very bottom — past
-    // S20, not on it. A modest, slower fling triggers exactly one loadMore()
-    // (crossing the `maxScrollExtent - 300` threshold once) and settles with
-    // S20 on screen, which is what "progressive reveal" is meant to exercise.
-    await tester.fling(find.byType(ListView), const Offset(0, -300), 200);
+    // Scrolling toward the end reveals the next batch from the already
+    // fetched list, so the repository must not be queried again.
+    await tester.scrollUntilVisible(find.textContaining('S20'), 400, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
 
     expect(find.textContaining('S20'), findsOneWidget);

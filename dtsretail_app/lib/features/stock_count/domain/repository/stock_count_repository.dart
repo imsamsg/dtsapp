@@ -1,6 +1,5 @@
 import '../entities/stock_count.dart';
 import '../entities/stock_count_line.dart';
-import '../entities/warehouse.dart';
 
 abstract interface class StockCountRepository {
   Future<StockCountSearchResult> search({
@@ -33,5 +32,18 @@ abstract interface class StockCountRepository {
     required String userId,
   });
 
-  Future<List<Warehouse>> getWarehouses({required String companyId});
+  Future<void> approve({
+    required String companyId,
+    required String branchId,
+    required String stockcntId,
+    required String userId,
+  });
+
+  /// Moves stock by each line's variance. Only valid once approved.
+  Future<void> postStock({
+    required String companyId,
+    required String branchId,
+    required String stockcntId,
+    required String userId,
+  });
 }

@@ -1,10 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/api/dio_client.dart';
 import '../../data/datasource/remote/stock_count_remote_datasource.dart';
-import '../../data/datasource/remote/warehouse_remote_datasource.dart';
 import '../../data/repository/stock_count_repository_impl.dart';
 import '../../domain/entities/stock_count.dart';
-import '../../domain/entities/warehouse.dart';
 import '../../domain/repository/stock_count_repository.dart';
 import '../../domain/usecases/create_stock_count_usecase.dart';
 import '../../domain/usecases/get_stock_count_detail_usecase.dart';
@@ -12,13 +10,9 @@ import '../../domain/usecases/search_stock_counts_usecase.dart';
 import '../../domain/usecases/update_stock_count_usecase.dart';
 
 final stockCountRemoteDatasourceProvider = Provider((ref) => StockCountRemoteDatasource(ref.watch(dioClientProvider)));
-final warehouseRemoteDatasourceProvider = Provider((ref) => WarehouseRemoteDatasource(ref.watch(dioClientProvider)));
 
 final stockCountRepositoryProvider = Provider<StockCountRepository>((ref) {
-  return StockCountRepositoryImpl(
-    ref.watch(stockCountRemoteDatasourceProvider),
-    ref.watch(warehouseRemoteDatasourceProvider),
-  );
+  return StockCountRepositoryImpl(ref.watch(stockCountRemoteDatasourceProvider));
 });
 
 final searchStockCountsUsecaseProvider = Provider((ref) => SearchStockCountsUsecase(ref.watch(stockCountRepositoryProvider)));
@@ -63,7 +57,3 @@ final stockCountDetailProvider = FutureProvider.family<StockCount, ({String comp
     );
   },
 );
-
-final warehousesProvider = FutureProvider.family<List<Warehouse>, String>((ref, companyId) {
-  return ref.watch(stockCountRepositoryProvider).getWarehouses(companyId: companyId);
-});

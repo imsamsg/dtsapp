@@ -72,4 +72,16 @@ class StockCountRemoteDatasource {
       return StockCountDto.fromJson(body['data'] as Map<String, dynamic>);
     });
   }
+
+  Future<void> approve({required String companyId, required String branchId, required String stockcntId, required String userId}) =>
+      _action('$companyId/$branchId/$stockcntId/approve', userId);
+
+  Future<void> postStock({required String companyId, required String branchId, required String stockcntId, required String userId}) =>
+      _action('$companyId/$branchId/$stockcntId/post-stock', userId);
+
+  Future<void> _action(String path, String userId) {
+    return guardApiCall(() async {
+      await _dio.post('/inventory/stock-counts/$path', queryParameters: {'userId': userId});
+    });
+  }
 }

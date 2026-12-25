@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../shared/widgets/app_page_scaffold.dart';
 import '../../../../shared/widgets/info_section_card.dart';
 import '../../domain/entities/pos_shift.dart';
 import '../widgets/pos_shift_kpi_strip.dart';
@@ -12,6 +13,7 @@ class PosShiftDetailPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
     final timeRange = '${shift.logOnDateTimeStr ?? '--'}–${shift.isOpen ? 'Open' : (shift.logOffDateTimeStr ?? '--')}';
     final avgBillValue = shift.totalBills == 0 ? null : shift.totalCost / shift.totalBills;
 
@@ -28,10 +30,13 @@ class PosShiftDetailPage extends StatelessWidget {
       if (shift.voidSaleYN) ('Void Sales', shift.totalVoidSale.toString()),
     ];
 
-    return Scaffold(
-      appBar: AppBar(title: Text('Shift #${shift.shiftNo}')),
+    return AppPageScaffold(
+      currentPath: '/pos-shifts',
+      eyebrow: '${shift.termName ?? shift.terminalId} / Shift detail',
+      title: 'Shift #${shift.shiftNo}',
+      showBack: true,
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         children: [
           Row(
             children: [
@@ -49,7 +54,7 @@ class PosShiftDetailPage extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             'Terminal ${shift.terminalId} · ${shift.posOperatorId ?? '–'} · ${shift.shiftDateStr} · $timeRange',
-            style: const TextStyle(color: AppColors.neutral, fontSize: 12),
+            style: TextStyle(color: t.muted, fontSize: 12),
           ),
           const SizedBox(height: 16),
           PosShiftKpiStrip(

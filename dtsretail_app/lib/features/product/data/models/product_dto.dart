@@ -30,6 +30,8 @@ class ProductDto {
   final String? productTitle;
   final String? productBrand;
   final bool? enableyn;
+  // The server spells it this way.
+  @JsonKey(name: 'discountinueYN')
   final bool? discontinueYN;
   final double? productPriceWgst;
   final double? productPriceWogst;

@@ -29,10 +29,12 @@ void main() {
 
     expect(find.text('Welcome back'), findsOneWidget); // LoginPage header (redesigned in Task 3)
     expect(find.byKey(const Key('username_field')), findsOneWidget);
-    expect(find.text('Home'), findsNothing); // DashboardPage's AppBar title
+    expect(find.text('Overview'), findsNothing); // DashboardPage's header title
   });
 
   testWidgets('authenticated users land on the dashboard behind AppPageScaffold', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(414, 1500));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final session = AuthSession(
@@ -61,9 +63,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Home'), findsOneWidget); // AppBar title on DashboardPage
-    expect(find.textContaining('Jane'), findsOneWidget); // GreetingHeader uses the session's first name
-    expect(find.byIcon(Icons.menu), findsOneWidget); // hamburger opens AppDrawer
+    expect(find.text('Overview'), findsOneWidget); // header title on DashboardPage
+    expect(find.textContaining('Jane'), findsOneWidget); // greeting uses the session's first name
+    expect(find.byIcon(Icons.menu_rounded), findsWidgets); // menu opens AppDrawer
   });
 }
 

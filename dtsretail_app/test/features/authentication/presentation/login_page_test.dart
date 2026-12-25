@@ -13,6 +13,7 @@ void main() {
   });
 
   testWidgets('shows validation errors when submitting empty form', (tester) async {
+    await _phoneSurface(tester);
     final container = ProviderContainer();
     addTearDown(container.dispose);
 
@@ -36,6 +37,7 @@ void main() {
   });
 
   testWidgets('shows error message when auth state is unauthenticated with errorMessage', (tester) async {
+    await _phoneSurface(tester);
     final container = ProviderContainer();
     addTearDown(container.dispose);
 
@@ -58,6 +60,7 @@ void main() {
   });
 
   testWidgets('password visibility toggle switches obscureText', (tester) async {
+    await _phoneSurface(tester);
     final container = ProviderContainer();
     addTearDown(container.dispose);
 
@@ -86,6 +89,7 @@ void main() {
   });
 
   testWidgets('dismisses the keyboard when the form is submitted', (tester) async {
+    await _phoneSurface(tester);
     final container = ProviderContainer();
     addTearDown(container.dispose);
 
@@ -128,6 +132,7 @@ void main() {
   });
 
   testWidgets('remembers the username after a successful login when Remember Me is checked', (tester) async {
+    await _phoneSurface(tester);
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final storage = RememberedUsernameStorage(prefs);
@@ -175,6 +180,7 @@ void main() {
   });
 
   testWidgets('does not persist the username after a failed login', (tester) async {
+    await _phoneSurface(tester);
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final storage = RememberedUsernameStorage(prefs);
@@ -208,6 +214,7 @@ void main() {
   });
 
   testWidgets('prefills the username and checks Remember Me when one was previously remembered', (tester) async {
+    await _phoneSurface(tester);
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final storage = RememberedUsernameStorage(prefs);
@@ -234,6 +241,7 @@ void main() {
   });
 
   testWidgets('clears a previously remembered username after a successful login when Remember Me is unchecked', (tester) async {
+    await _phoneSurface(tester);
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final storage = RememberedUsernameStorage(prefs);
@@ -356,4 +364,11 @@ class _ReadOnlyRef implements Ref {
       'Only read() is supported.',
     );
   }
+}
+
+/// Phone-sized surface so the Sign in button is on screen; the default
+/// 800x600 test viewport clips it below the fold.
+Future<void> _phoneSurface(WidgetTester tester) async {
+  await tester.binding.setSurfaceSize(const Size(414, 900));
+  addTearDown(() => tester.binding.setSurfaceSize(null));
 }
