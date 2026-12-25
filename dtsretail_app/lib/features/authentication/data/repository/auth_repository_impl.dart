@@ -2,6 +2,7 @@ import '../datasource/remote/auth_remote_datasource.dart';
 import '../mappers/auth_session_mapper.dart';
 import '../models/login_request_dto.dart';
 import '../../domain/entities/auth_session.dart';
+import '../../domain/entities/company_option.dart';
 import '../../domain/repository/auth_repository.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
@@ -23,4 +24,13 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<void> logout(String refreshToken) => _remote.revoke(refreshToken);
+
+  @override
+  Future<List<CompanyOption>> companies() => _remote.companies();
+
+  @override
+  Future<AuthSession> switchCompany(String companyId, String refreshToken) async {
+    final dto = await _remote.switchCompany(companyId, refreshToken);
+    return dto.toDomain();
+  }
 }

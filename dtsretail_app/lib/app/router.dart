@@ -8,11 +8,17 @@ import '../features/pos_shift/domain/entities/pos_shift.dart';
 import '../features/pos_shift/presentation/pages/pos_shift_detail_page.dart';
 import '../features/pos_shift/presentation/pages/pos_shift_list_page.dart';
 import '../features/product/presentation/pages/product_detail_page.dart';
+import '../features/product/presentation/pages/product_edit_page.dart';
 import '../features/product/presentation/pages/product_list_page.dart';
+import '../features/purchase_receive/presentation/receive_page.dart';
+import '../features/purchase_receive/presentation/receive_suppliers_page.dart';
 import '../features/settings/presentation/pages/settings_page.dart';
 import '../features/stock_count/presentation/pages/stock_count_detail_page.dart';
 import '../features/stock_count/presentation/pages/stock_count_form_page.dart';
 import '../features/stock_count/presentation/pages/stock_count_list_page.dart';
+import '../features/stock_pick/presentation/pages/stock_pick_detail_page.dart';
+import '../features/stock_pick/presentation/pages/stock_pick_form_page.dart';
+import '../features/stock_pick/presentation/pages/stock_pick_list_page.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
@@ -42,6 +48,16 @@ final routerProvider = Provider<GoRouter>((ref) {
               productTypeCode: state.pathParameters['productTypeCode']!,
               productCode: state.pathParameters['productCode']!,
             ),
+            routes: [
+              GoRoute(
+                path: 'edit',
+                builder: (context, state) => ProductEditPage(
+                  companyId: state.pathParameters['companyId']!,
+                  productTypeCode: state.pathParameters['productTypeCode']!,
+                  productCode: state.pathParameters['productCode']!,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -69,6 +85,29 @@ final routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
       GoRoute(
+        path: '/stock-picks',
+        builder: (context, state) => const StockPickListPage(),
+        routes: [
+          GoRoute(
+            path: 'new',
+            builder: (context, state) => StockPickFormPage(
+              companyId: state.uri.queryParameters['companyId'],
+              branchId: state.uri.queryParameters['branchId'],
+              stockPickId: state.uri.queryParameters['stockPickId'],
+              whseCode: state.uri.queryParameters['whseCode'],
+            ),
+          ),
+          GoRoute(
+            path: ':companyId/:branchId/:stockPickId',
+            builder: (context, state) => StockPickDetailPage(
+              companyId: state.pathParameters['companyId']!,
+              branchId: state.pathParameters['branchId']!,
+              stockPickId: state.pathParameters['stockPickId']!,
+            ),
+          ),
+        ],
+      ),
+      GoRoute(
         path: '/pos-shifts',
         builder: (context, state) => const PosShiftListPage(),
         routes: [
@@ -76,6 +115,13 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: 'detail',
             builder: (context, state) => PosShiftDetailPage(shift: state.extra as PosShift),
           ),
+        ],
+      ),
+      GoRoute(
+        path: '/receive',
+        builder: (context, state) => const ReceiveSuppliersPage(),
+        routes: [
+          GoRoute(path: ':suppCode', builder: (context, state) => ReceivePage(suppCode: state.pathParameters['suppCode']!)),
         ],
       ),
       GoRoute(path: '/settings', builder: (context, state) => const SettingsPage()),

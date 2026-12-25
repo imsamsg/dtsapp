@@ -40,4 +40,21 @@ class ProductRemoteDatasource {
       return ProductDto.fromJson(response.data as Map<String, dynamic>);
     });
   }
+
+  /// The server keeps every field that is not sent, so pass only what changed.
+  Future<void> update({
+    required String companyId,
+    required String productTypeCode,
+    required String productCode,
+    required Map<String, dynamic> changes,
+    required String userId,
+  }) {
+    return guardApiCall(() async {
+      await _dio.put(
+        '/inventory/products/$companyId/$productTypeCode/$productCode',
+        data: {'companyId': companyId, 'productTypeCode': productTypeCode, 'productCode': productCode, ...changes},
+        options: Options(headers: {'X-User-Id': userId}),
+      );
+    });
+  }
 }

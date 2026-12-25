@@ -10,6 +10,8 @@ class RememberedWarehouseStorage {
   String? read() => _prefs.getString(_key);
 
   Future<void> save(String warehouseCode) => _prefs.setString(_key, warehouseCode);
+
+  Future<void> clear() => _prefs.remove(_key);
 }
 
 final rememberedWarehouseStorageProvider = FutureProvider<RememberedWarehouseStorage>((ref) async {

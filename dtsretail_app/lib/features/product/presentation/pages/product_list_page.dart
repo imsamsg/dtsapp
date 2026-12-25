@@ -7,7 +7,9 @@ import '../../../../core/api/api_exception.dart';
 import '../../../../core/services/barcode_scanner_service.dart';
 import '../../../../core/storage/recent_searches_storage.dart';
 import '../../../../core/widgets/app_error_view.dart';
+import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
+import '../../../../shared/widgets/empty_results_view.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
 import '../providers/product_list_notifier.dart';
 import '../widgets/product_card.dart';
@@ -37,7 +39,12 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
   String _sortDirection = 'asc';
   Timer? _debounce;
 
-  static const _searchKeyLabels = {0: 'Any', 1: 'Code', 3: 'Barcode', 4: 'Title'};
+  static const _searchKeyLabels = {
+    0: 'Any',
+    1: 'Code',
+    3: 'Barcode',
+    4: 'Title',
+  };
   static const _sortOptions = [
     _SortOption('Code A-Z', 'productCode', 'asc'),
     _SortOption('Title A-Z', 'productTitle', 'asc'),
@@ -67,7 +74,8 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
 
   void _onScroll() {
     if (_submittedQuery.isEmpty) return;
-    if (_scrollController.position.pixels >= _scrollController.position.maxScrollExtent - 300) {
+    if (_scrollController.position.pixels >=
+        _scrollController.position.maxScrollExtent - 300) {
       final companyId = _companyId();
       if (companyId != null) {
         ref.read(productListProvider(_query(companyId)).notifier).loadMore();
@@ -93,92 +101,118 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authStateProvider);
-    final companyId = authState is AuthAuthenticated ? authState.session.companyId : null;
+    final companyId = authState is AuthAuthenticated
+        ? authState.session.companyId
+        : null;
 
     return AppPageScaffold(
       currentPath: '/products',
-      title: 'Product Catalog',
-      actions: [IconButton(icon: const Icon(Icons.qr_code_scanner), onPressed: () => _scanAndSearch(companyId))],
+      eyebrow: 'Catalogue',
+      title: 'Products',
+      trailing: [
+        AppHeaderAction(
+          icon: Icons.qr_code_scanner_rounded,
+          label: 'Scan',
+          onPressed: () => _scanAndSearch(companyId),
+        ),
+      ],
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-            child: TextField(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+            child: AppSearchField(
               controller: _searchController,
-              decoration: InputDecoration(
-                labelText: 'Search products',
-                prefixIcon: const Icon(Icons.search),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              ),
+              hint: 'Search products or SKU',
               onChanged: (value) => _onSearchChanged(value, companyId),
               onSubmitted: (value) => _submitSearch(value, companyId),
+              onScan: () => _scanAndSearch(companyId),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(
-              children: [
-                Expanded(child: _searchKeyDropdown(companyId)),
-                const SizedBox(width: 8),
-                Expanded(child: _sortDropdown(companyId)),
-              ],
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+            child: SectionHeading(
+              _submittedQuery.isEmpty ? 'Recent searches' : 'Results',
+              trailing: 'Filters',
+              onTrailingTap: _openFilters,
             ),
           ),
-          const SizedBox(height: 4),
           Expanded(child: _buildResultsOrRecent(companyId)),
         ],
       ),
     );
   }
 
-  // DropdownButtonFormField's `initialValue` only seeds the field's FIRST
-  // build; visual updates thereafter flow through its own internal
-  // FormFieldState via the `onChanged` callback below (which this widget
-  // also uses to update `_searchKey`/`_sortBy`/`_sortDirection`), not through
-  // rebuilding with a new `initialValue`. No extra sync code needed.
-  Widget _searchKeyDropdown(String? companyId) {
-    return DropdownButtonFormField<int>(
-      initialValue: _searchKey,
-      isExpanded: true,
-      decoration: InputDecoration(
-        isDense: true,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+  Future<void> _openFilters() {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          final currentSort = _sortOptions.indexWhere(
+            (o) => o.sortBy == _sortBy && o.sortDirection == _sortDirection,
+          );
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Filter products',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<int>(
+                    initialValue: _searchKey,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Search by'),
+                    items: [
+                      for (final entry in _searchKeyLabels.entries)
+                        DropdownMenuItem(
+                          value: entry.key,
+                          child: Text(entry.value),
+                        ),
+                    ],
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setState(() => _searchKey = value);
+                      setSheetState(() {});
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                  DropdownButtonFormField<int>(
+                    initialValue: currentSort,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Sort by'),
+                    items: [
+                      for (var i = 0; i < _sortOptions.length; i++)
+                        DropdownMenuItem(
+                          value: i,
+                          child: Text(_sortOptions[i].label),
+                        ),
+                    ],
+                    onChanged: (value) {
+                      if (value == null) return;
+                      final option = _sortOptions[value];
+                      setState(() {
+                        _sortBy = option.sortBy;
+                        _sortDirection = option.sortDirection;
+                      });
+                      setSheetState(() {});
+                    },
+                  ),
+                  const SizedBox(height: 18),
+                  FilledButton(
+                    onPressed: () => Navigator.of(sheetContext).pop(),
+                    child: const Text('Done'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
-      items: _searchKeyLabels.entries
-          .map((entry) => DropdownMenuItem(value: entry.key, child: Text(entry.value, overflow: TextOverflow.ellipsis)))
-          .toList(),
-      onChanged: (value) {
-        if (value == null) return;
-        setState(() => _searchKey = value);
-        if (_submittedQuery.isNotEmpty) _submitSearch(_submittedQuery, companyId);
-      },
-    );
-  }
-
-  Widget _sortDropdown(String? companyId) {
-    final currentIndex = _sortOptions.indexWhere((o) => o.sortBy == _sortBy && o.sortDirection == _sortDirection);
-    return DropdownButtonFormField<int>(
-      initialValue: currentIndex,
-      isExpanded: true,
-      decoration: InputDecoration(
-        isDense: true,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      ),
-      items: [
-        for (var i = 0; i < _sortOptions.length; i++)
-          DropdownMenuItem(value: i, child: Text(_sortOptions[i].label, overflow: TextOverflow.ellipsis)),
-      ],
-      onChanged: (value) {
-        if (value == null) return;
-        final option = _sortOptions[value];
-        setState(() {
-          _sortBy = option.sortBy;
-          _sortDirection = option.sortDirection;
-        });
-        if (_submittedQuery.isNotEmpty) _submitSearch(_submittedQuery, companyId);
-      },
     );
   }
 
@@ -192,25 +226,45 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
           future: storage.read('product'),
           builder: (context, snapshot) {
             final terms = snapshot.data ?? const [];
-            if (terms.isEmpty) return const SizedBox.shrink();
-            return Padding(
-              padding: const EdgeInsets.all(12),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: terms
-                    .map(
-                      (term) => ActionChip(
-                        avatar: const Icon(Icons.history, size: 16),
-                        label: Text(term),
-                        onPressed: () {
-                          _searchController.text = term;
-                          _submitSearch(term, companyId);
-                        },
-                      ),
-                    )
-                    .toList(),
-              ),
+            if (terms.isEmpty) {
+              return const EmptyResultsView(
+                icon: Icons.search_rounded,
+                title: 'Find a product',
+                message: 'Search by SKU, product title or scan a barcode.',
+              );
+            }
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+              children: [
+                AppCard(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
+                  ),
+                  child: Column(
+                    children: [
+                      for (final term in terms)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(
+                            Icons.history_rounded,
+                            color: context.tokens.muted,
+                          ),
+                          title: Text(
+                            term,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          onTap: () {
+                            _searchController.text = term;
+                            _submitSearch(term, companyId);
+                          },
+                        ),
+                    ],
+                  ),
+                ),
+              ],
             );
           },
         ),
@@ -224,7 +278,10 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
 
     if (state.error != null) {
       return AppErrorView(
-        message: state.error is ApiException ? (state.error as ApiException).message : 'Unable to load products. Please try again.',
+        title: "Couldn't load products",
+        message: state.error is ApiException
+            ? (state.error as ApiException).message
+            : 'Unable to load products. Please try again.',
         onRetry: () => ref.read(productListProvider(query).notifier).refresh(),
       );
     }
@@ -234,29 +291,32 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
     }
 
     if (state.items.isEmpty) {
-      return const _EmptyResults();
+      return const EmptyResultsView(message: 'No products found.');
     }
 
     return RefreshIndicator(
       onRefresh: () => ref.read(productListProvider(query).notifier).refresh(),
-      child: GridView.builder(
+      child: ListView.separated(
         controller: _scrollController,
-        padding: const EdgeInsets.all(12),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          childAspectRatio: 0.62,
-        ),
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
         itemCount: state.items.length + (state.isLoadingMore ? 1 : 0),
+        separatorBuilder: (_, __) => const SizedBox(height: 12),
         itemBuilder: (context, index) {
           if (index >= state.items.length) {
-            return const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()));
+            return const Center(
+              child: Padding(
+                padding: EdgeInsets.all(16),
+                child: CircularProgressIndicator(),
+              ),
+            );
           }
           final product = state.items[index];
           return ProductCard(
             product: product,
-            onTap: () => context.push('/products/${product.companyId}/${product.productTypeCode}/${product.productCode}'),
+            onTap: () => context.push(
+              '/products/${product.companyId}/${product.productTypeCode}/${product.productCode}',
+            ),
           );
         },
       ),
@@ -265,7 +325,10 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
 
   void _onSearchChanged(String value, String? companyId) {
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 400), () => _submitSearch(value, companyId));
+    _debounce = Timer(
+      const Duration(milliseconds: 400),
+      () => _submitSearch(value, companyId),
+    );
   }
 
   void _submitSearch(String value, String? companyId) {
@@ -273,7 +336,9 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
     if (companyId == null) return;
     setState(() => _submittedQuery = value.trim());
     if (_submittedQuery.isNotEmpty) {
-      ref.read(recentSearchesStorageProvider).whenData((storage) => storage.add('product', _submittedQuery));
+      ref
+          .read(recentSearchesStorageProvider)
+          .whenData((storage) => storage.add('product', _submittedQuery));
     }
   }
 
@@ -284,23 +349,5 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
       _searchController.text = barcode;
       _submitSearch(barcode, companyId);
     }
-  }
-}
-
-class _EmptyResults extends StatelessWidget {
-  const _EmptyResults();
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.inventory_2_outlined, size: 48, color: AppColors.neutral.withValues(alpha: 0.6)),
-          const SizedBox(height: 12),
-          const Text('No products found.'),
-        ],
-      ),
-    );
   }
 }

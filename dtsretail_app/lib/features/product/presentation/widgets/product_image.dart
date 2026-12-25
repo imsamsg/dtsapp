@@ -21,12 +21,12 @@ class ProductImage extends StatelessWidget {
       tag: heroTag,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(borderRadius),
-        child: (imageUrl == null || imageUrl!.isEmpty) ? _fallback() : _networkImage(imageUrl!),
+        child: (imageUrl == null || imageUrl!.isEmpty) ? _fallback(context) : _networkImage(context, imageUrl!),
       ),
     );
   }
 
-  Widget _networkImage(String url) {
+  Widget _networkImage(BuildContext context, String url) {
     return Image.network(
       url,
       fit: BoxFit.cover,
@@ -41,15 +41,16 @@ class ProductImage extends StatelessWidget {
           child: child,
         );
       },
-      errorBuilder: (context, error, stackTrace) => _fallback(),
+      errorBuilder: (context, error, stackTrace) => _fallback(context),
     );
   }
 
-  Widget _fallback() {
+  Widget _fallback(BuildContext context) {
+    final t = context.tokens;
     return Container(
-      color: AppColors.surfaceTint,
+      color: t.bg,
       alignment: Alignment.center,
-      child: Icon(Icons.inventory_2_outlined, size: fallbackIconSize, color: AppColors.primary.withValues(alpha: 0.4)),
+      child: Icon(Icons.inventory_2_outlined, size: fallbackIconSize, color: t.muted),
     );
   }
 }

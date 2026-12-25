@@ -1,16 +1,13 @@
 import '../datasource/remote/stock_count_remote_datasource.dart';
-import '../datasource/remote/warehouse_remote_datasource.dart';
 import '../mappers/stock_count_mapper.dart';
 import '../../domain/entities/stock_count.dart';
 import '../../domain/entities/stock_count_line.dart';
-import '../../domain/entities/warehouse.dart';
 import '../../domain/repository/stock_count_repository.dart';
 
 class StockCountRepositoryImpl implements StockCountRepository {
-  StockCountRepositoryImpl(this._remote, this._warehouseRemote);
+  StockCountRepositoryImpl(this._remote);
 
   final StockCountRemoteDatasource _remote;
-  final WarehouseRemoteDatasource _warehouseRemote;
 
   @override
   Future<StockCountSearchResult> search({
@@ -86,8 +83,20 @@ class StockCountRepositoryImpl implements StockCountRepository {
   }
 
   @override
-  Future<List<Warehouse>> getWarehouses({required String companyId}) async {
-    final dtos = await _warehouseRemote.getAll(companyId: companyId);
-    return dtos.map((dto) => dto.toDomain()).toList();
-  }
+  Future<void> approve({
+    required String companyId,
+    required String branchId,
+    required String stockcntId,
+    required String userId,
+  }) =>
+      _remote.approve(companyId: companyId, branchId: branchId, stockcntId: stockcntId, userId: userId);
+
+  @override
+  Future<void> postStock({
+    required String companyId,
+    required String branchId,
+    required String stockcntId,
+    required String userId,
+  }) =>
+      _remote.postStock(companyId: companyId, branchId: branchId, stockcntId: stockcntId, userId: userId);
 }

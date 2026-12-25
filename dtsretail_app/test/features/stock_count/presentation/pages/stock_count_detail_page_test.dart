@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:dtsretail_app/core/api/api_exception.dart';
 import 'package:dtsretail_app/features/stock_count/domain/entities/stock_count.dart';
 import 'package:dtsretail_app/features/stock_count/domain/entities/stock_count_line.dart';
-import 'package:dtsretail_app/features/stock_count/domain/entities/warehouse.dart';
 import 'package:dtsretail_app/features/stock_count/domain/repository/stock_count_repository.dart';
 import 'package:dtsretail_app/features/stock_count/presentation/pages/stock_count_detail_page.dart';
 import 'package:dtsretail_app/features/stock_count/presentation/providers/stock_count_providers.dart';
@@ -34,6 +33,16 @@ const _openCount = StockCount(
 );
 
 class _FakeStockCountRepository implements StockCountRepository {
+  final List<String> actions = [];
+
+  @override
+  Future<void> approve({required String companyId, required String branchId, required String stockcntId, required String userId}) async =>
+      actions.add('approve $stockcntId');
+
+  @override
+  Future<void> postStock({required String companyId, required String branchId, required String stockcntId, required String userId}) async =>
+      actions.add('post $stockcntId');
+
   _FakeStockCountRepository({this.error});
   final ApiException? error;
 
@@ -79,9 +88,6 @@ class _FakeStockCountRepository implements StockCountRepository {
   }) {
     throw UnimplementedError();
   }
-
-  @override
-  Future<List<Warehouse>> getWarehouses({required String companyId}) async => const [];
 }
 
 void main() {
@@ -100,6 +106,9 @@ void main() {
   });
 
   testWidgets('shows the status, warehouse, variance, and line items once loaded', (tester) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(buildPage(_FakeStockCountRepository()));
     await tester.pumpAndSettle();
 
@@ -119,10 +128,10 @@ void main() {
     expect(find.text('Unable to reach the server. Check your connection.'), findsOneWidget);
   });
 
-  testWidgets('shows an Edit FAB for an OPEN count', (tester) async {
+  testWidgets('shows an Edit action for an OPEN count', (tester) async {
     await tester.pumpWidget(buildPage(_FakeStockCountRepository()));
     await tester.pumpAndSettle();
 
-    expect(find.widgetWithText(FloatingActionButton, 'Edit'), findsOneWidget);
+    expect(find.text('Edit'), findsOneWidget);
   });
 }

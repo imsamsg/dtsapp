@@ -1,11 +1,20 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dtsretail_app/features/stock_count/domain/entities/stock_count.dart';
 import 'package:dtsretail_app/features/stock_count/domain/entities/stock_count_line.dart';
-import 'package:dtsretail_app/features/stock_count/domain/entities/warehouse.dart';
 import 'package:dtsretail_app/features/stock_count/domain/repository/stock_count_repository.dart';
 import 'package:dtsretail_app/features/stock_count/domain/usecases/search_stock_counts_usecase.dart';
 
 class _FakeStockCountRepository implements StockCountRepository {
+  final List<String> actions = [];
+
+  @override
+  Future<void> approve({required String companyId, required String branchId, required String stockcntId, required String userId}) async =>
+      actions.add('approve $stockcntId');
+
+  @override
+  Future<void> postStock({required String companyId, required String branchId, required String stockcntId, required String userId}) async =>
+      actions.add('post $stockcntId');
+
   String? capturedStatus;
   String? capturedWarehouse;
 
@@ -52,9 +61,6 @@ class _FakeStockCountRepository implements StockCountRepository {
   }) {
     throw UnimplementedError();
   }
-
-  @override
-  Future<List<Warehouse>> getWarehouses({required String companyId}) async => const [];
 }
 
 void main() {

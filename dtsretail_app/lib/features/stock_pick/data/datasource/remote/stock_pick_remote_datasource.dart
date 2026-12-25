@@ -1,0 +1,66 @@
+import 'package:dio/dio.dart';
+import '../../../../../core/api/api_call_guard.dart';
+import '../../models/stock_pick_dto.dart';
+
+// NOTE: StockPickController returns raw Page<>/DTO JSON directly — NOT
+// wrapped in the {success, data, message} ApiResponse envelope that
+// StockCountController uses. Verified against
+// com.dts.webapi.inventory.controller.StockPickController in dtsapi.
+class StockPickRemoteDatasource {
+  StockPickRemoteDatasource(this._dio);
+
+  final Dio _dio;
+
+  Future<StockPickSearchResponseDto> search({
+    required String companyId,
+    required String branchId,
+    String? status,
+    String? warehouse,
+    int page = 0,
+    int size = 20,
+  }) {
+    return guardApiCall(() async {
+      final response = await _dio.get('/inventory/stock-picks/search', queryParameters: {
+        'companyId': companyId,
+        'branchId': branchId,
+        if (status != null) 'status': status,
+        if (warehouse != null) 'warehouse': warehouse,
+        'page': page,
+        'size': size,
+      });
+      return StockPickSearchResponseDto.fromJson(response.data as Map<String, dynamic>);
+    });
+  }
+
+  Future<StockPickDto> getDetail({required String companyId, required String branchId, required String stockPickId}) {
+    return guardApiCall(() async {
+      final response = await _dio.get('/inventory/stock-picks/$companyId/$branchId/$stockPickId');
+      return StockPickDto.fromJson(response.data as Map<String, dynamic>);
+    });
+  }
+
+  Future<StockPickDto> create(StockPickDto dto) {
+    return guardApiCall(() async {
+      final response = await _dio.post('/inventory/stock-picks', data: dto.toJson());
+      return StockPickDto.fromJson(response.data as Map<String, dynamic>);
+    });
+  }
+
+  Future<StockPickDto> update(
+    StockPickDto dto, {
+    required String companyId,
+    required String branchId,
+    required String stockPickId,
+  }) {
+    return guardApiCall(() async {
+      final response = await _dio.put('/inventory/stock-picks/$companyId/$branchId/$stockPickId', data: dto.toJson());
+      return StockPickDto.fromJson(response.data as Map<String, dynamic>);
+    });
+  }
+
+  Future<void> delete({required String companyId, required String branchId, required String stockPickId}) {
+    return guardApiCall(() async {
+      await _dio.delete('/inventory/stock-picks/$companyId/$branchId/$stockPickId');
+    });
+  }
+}

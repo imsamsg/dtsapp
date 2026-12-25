@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dtsretail_app/features/pos_shift/domain/entities/pay_summary.dart';
 import 'package:dtsretail_app/features/pos_shift/domain/entities/pos_shift.dart';
@@ -52,7 +53,7 @@ PosShift _shift({
 void main() {
   testWidgets('renders header, KPI strip, and all InfoSectionCard sections', (tester) async {
     await _growSurface(tester);
-    await tester.pumpWidget(MaterialApp(home: PosShiftDetailPage(shift: _shift())));
+    await tester.pumpWidget(ProviderScope(child: MaterialApp(home: PosShiftDetailPage(shift: _shift()))));
 
     expect(find.text('Main Counter'), findsOneWidget);
     expect(find.text('CLOSED'), findsOneWidget);
@@ -66,13 +67,15 @@ void main() {
   testWidgets('renders payment summary rows dynamically, not from a hardcoded mode list', (tester) async {
     await _growSurface(tester);
     await tester.pumpWidget(
-      MaterialApp(
-        home: PosShiftDetailPage(
-          shift: _shift(
-            paymentSummary: const [
-              PaySummary(payMode: 'STARDUST_CREDIT', totalAmount: 120),
-              PaySummary(payMode: 'MOONBEAM_WALLET', totalAmount: 30.5),
-            ],
+      ProviderScope(
+        child: MaterialApp(
+          home: PosShiftDetailPage(
+            shift: _shift(
+              paymentSummary: const [
+                PaySummary(payMode: 'STARDUST_CREDIT', totalAmount: 120),
+                PaySummary(payMode: 'MOONBEAM_WALLET', totalAmount: 30.5),
+              ],
+            ),
           ),
         ),
       ),
@@ -90,18 +93,18 @@ void main() {
 
   testWidgets('shows Line Deletions and Void Sales only when their flags are true', (tester) async {
     await _growSurface(tester);
-    await tester.pumpWidget(MaterialApp(home: PosShiftDetailPage(shift: _shift())));
+    await tester.pumpWidget(ProviderScope(child: MaterialApp(home: PosShiftDetailPage(shift: _shift()))));
     expect(find.text('Line Deletions'), findsNothing);
     expect(find.text('Void Sales'), findsNothing);
 
-    await tester.pumpWidget(MaterialApp(home: PosShiftDetailPage(shift: _shift(lineDelYN: true, voidSaleYN: true))));
+    await tester.pumpWidget(ProviderScope(child: MaterialApp(home: PosShiftDetailPage(shift: _shift(lineDelYN: true, voidSaleYN: true)))));
     expect(find.text('Line Deletions'), findsOneWidget);
     expect(find.text('Void Sales'), findsOneWidget);
   });
 
   testWidgets('shows a dash for average bill value when there are no bills', (tester) async {
     await _growSurface(tester);
-    await tester.pumpWidget(MaterialApp(home: PosShiftDetailPage(shift: _shift(totalBills: 0))));
+    await tester.pumpWidget(ProviderScope(child: MaterialApp(home: PosShiftDetailPage(shift: _shift(totalBills: 0)))));
     expect(find.text('–'), findsOneWidget);
   });
 }

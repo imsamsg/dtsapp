@@ -138,7 +138,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.qr_code_scanner));
+    await tester.tap(find.byIcon(Icons.qr_code_scanner_rounded).first);
     await tester.pumpAndSettle();
 
     expect(find.text('Test Product'), findsOneWidget);
@@ -215,6 +215,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.lastSortBy, 'productCode');
 
+    await tester.tap(find.text('Filters'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byType(DropdownButtonFormField<int>).last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Price Low-High').last);
@@ -255,7 +257,7 @@ void main() {
     // the offset must exceed the grid's full scroll extent at the test
     // viewport's default size (~5865px for 20 two-column cards) plus the
     // 300px near-bottom threshold in _onScroll. -10000 comfortably clears it.
-    await tester.drag(find.byType(GridView), const Offset(0, -10000));
+    await tester.drag(find.byType(ListView), const Offset(0, -10000));
     await tester.pumpAndSettle();
 
     expect(repo.callCount, greaterThan(callsBeforeScroll));
@@ -282,7 +284,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final callsBeforeRefresh = repo.callCount;
-    await tester.fling(find.byType(GridView), const Offset(0, 300), 1000);
+    await tester.fling(find.byType(ListView), const Offset(0, 300), 1000);
     await tester.pumpAndSettle();
 
     expect(repo.callCount, greaterThan(callsBeforeRefresh));
