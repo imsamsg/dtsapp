@@ -227,18 +227,14 @@ class _StockPickFormPageState extends ConsumerState<StockPickFormPage> {
     if (barcode == null) return;
 
     try {
-      final result = await ref.read(searchProductsUsecaseProvider)(
-        companyId: companyId,
-        searchString: barcode,
-        searchKey: 3,
-        size: 1,
-      );
-      if (result.items.isEmpty) {
+      final product = await ref.read(findProductByBarcodeUsecaseProvider)(companyId: companyId, barcode: barcode);
+      if (!mounted) return;
+      if (product == null) {
         setState(() => _errorMessage = 'No product found for barcode $barcode');
         return;
       }
 
-      _addOrMergeLine(result.items.first);
+      _addOrMergeLine(product);
     } catch (error) {
       if (!mounted) return;
       setState(() => _errorMessage = 'Failed to look up product: $error');

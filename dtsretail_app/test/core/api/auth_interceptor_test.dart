@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:dtsretail_app/core/api/api_exception.dart';
 import 'package:dtsretail_app/core/api/auth_interceptor.dart';
 import 'package:dtsretail_app/core/storage/secure_token_storage.dart';
 import 'package:dtsretail_app/features/authentication/domain/entities/auth_session.dart';
@@ -93,7 +94,7 @@ void main() {
     expect(saved?.accessToken, 'refreshed-token');
   });
 
-  test('calls onRefreshFailed and does not retry when refresh throws', () async {
+  test('calls onRefreshFailed and does not retry when the server refuses the refresh token', () async {
     final storage = SecureTokenStorage(const FlutterSecureStorage());
     await storage.saveSession(_session('expired-token'));
 
@@ -103,7 +104,7 @@ void main() {
     final interceptor = AuthInterceptor(
       dio,
       storage,
-      (refreshToken) async => throw Exception('refresh rejected'),
+      (refreshToken) async => throw const UnauthorizedException('refresh rejected'),
       () => refreshFailedCalled = true,
     );
     dio.interceptors.add(interceptor);

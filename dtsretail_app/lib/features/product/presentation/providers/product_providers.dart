@@ -4,6 +4,7 @@ import '../../data/datasource/remote/product_remote_datasource.dart';
 import '../../data/repository/product_repository_impl.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/repository/product_repository.dart';
+import '../../domain/usecases/find_product_by_barcode_usecase.dart';
 import '../../domain/usecases/get_product_detail_usecase.dart';
 import '../../domain/usecases/search_products_usecase.dart';
 
@@ -14,6 +15,7 @@ final productRepositoryProvider = Provider<ProductRepository>((ref) {
 });
 
 final searchProductsUsecaseProvider = Provider((ref) => SearchProductsUsecase(ref.watch(productRepositoryProvider)));
+final findProductByBarcodeUsecaseProvider = Provider((ref) => FindProductByBarcodeUsecase(ref.watch(productRepositoryProvider)));
 final getProductDetailUsecaseProvider = Provider((ref) => GetProductDetailUsecase(ref.watch(productRepositoryProvider)));
 
 final productDetailProvider = FutureProvider.family<Product, ({String companyId, String productTypeCode, String productCode})>(

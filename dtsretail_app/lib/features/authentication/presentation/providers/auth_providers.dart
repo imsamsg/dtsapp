@@ -99,15 +99,15 @@ class AuthStateNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> logout() async {
-    final current = state;
-    if (current is AuthAuthenticated) {
-      try {
-        await _ref.read(logoutUsecaseProvider)(current.session.refreshToken);
-      } catch (_) {
-        // Best-effort revoke; clear local session regardless.
-      }
+    final storage = _ref.read(secureTokenStorageProvider);
+    try {
+      // Read from storage: a token refresh rotates it without updating state.
+      final current = await storage.readSession();
+      if (current != null) await _ref.read(logoutUsecaseProvider)(current.refreshToken);
+    } catch (_) {
+      // Best-effort revoke; clear local session regardless.
     }
-    await _ref.read(secureTokenStorageProvider).clear();
+    await storage.clear();
     state = const AuthUnauthenticated();
   }
 }

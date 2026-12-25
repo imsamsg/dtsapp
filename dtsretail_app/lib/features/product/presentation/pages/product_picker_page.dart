@@ -8,6 +8,7 @@ import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
 import '../../../../shared/widgets/empty_results_view.dart';
 import '../../domain/entities/product.dart';
+import '../../domain/product_search_key.dart';
 import '../providers/product_list_notifier.dart';
 import '../widgets/product_picker_card.dart';
 
@@ -25,11 +26,10 @@ class _ProductPickerPageState extends ConsumerState<ProductPickerPage> {
   final _searchController = TextEditingController();
   final _scrollController = ScrollController();
   String _submittedQuery = '';
-  int _searchKey = 0;
+  int _searchKey = ProductSearchKey.any;
   int _addedCount = 0;
   Timer? _debounce;
 
-  static const _searchKeyLabels = {0: 'Any', 1: 'Code', 3: 'Barcode', 4: 'Title'};
 
   @override
   void initState() {
@@ -124,7 +124,7 @@ class _ProductPickerPageState extends ConsumerState<ProductPickerPage> {
       initialValue: _searchKey,
       isExpanded: true,
       decoration: const InputDecoration(labelText: 'Search by'),
-      items: _searchKeyLabels.entries
+      items: ProductSearchKey.labels.entries
           .map((entry) => DropdownMenuItem(value: entry.key, child: Text(entry.value, overflow: TextOverflow.ellipsis)))
           .toList(),
       onChanged: (value) {

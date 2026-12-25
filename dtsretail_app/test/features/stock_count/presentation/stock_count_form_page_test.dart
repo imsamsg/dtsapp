@@ -167,6 +167,8 @@ class _FakeProductRepository implements ProductRepository {
     String sortBy = 'productCode',
     String sortDirection = 'asc',
   }) async {
+    // Key 3 is the title on the server, where a scanned number finds nothing.
+    if (searchKey == 3) return const ProductSearchResult(items: [], totalElements: 0, totalPages: 0);
     return ProductSearchResult(items: [_product], totalElements: 1, totalPages: 1);
   }
 

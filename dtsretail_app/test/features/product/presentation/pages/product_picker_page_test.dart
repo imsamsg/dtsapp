@@ -100,7 +100,7 @@ void main() {
     await tester.tap(find.text('Barcode').last);
     await tester.pumpAndSettle();
 
-    expect(repo.lastSearchKey, 3);
+    expect(repo.lastSearchKey, 2);
   });
 
   testWidgets('tapping a card calls onProductSelected and the page stays open', (tester) async {

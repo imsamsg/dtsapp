@@ -11,6 +11,7 @@ import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
 import '../../../../shared/widgets/empty_results_view.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
+import '../../domain/product_search_key.dart';
 import '../providers/product_list_notifier.dart';
 import '../widgets/product_card.dart';
 
@@ -34,17 +35,11 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
   final _searchController = TextEditingController();
   final _scrollController = ScrollController();
   String _submittedQuery = '';
-  int _searchKey = 0;
+  int _searchKey = ProductSearchKey.any;
   String _sortBy = 'productCode';
   String _sortDirection = 'asc';
   Timer? _debounce;
 
-  static const _searchKeyLabels = {
-    0: 'Any',
-    1: 'Code',
-    3: 'Barcode',
-    4: 'Title',
-  };
   static const _sortOptions = [
     _SortOption('Code A-Z', 'productCode', 'asc'),
     _SortOption('Title A-Z', 'productTitle', 'asc'),
@@ -168,7 +163,7 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
                     isExpanded: true,
                     decoration: const InputDecoration(labelText: 'Search by'),
                     items: [
-                      for (final entry in _searchKeyLabels.entries)
+                      for (final entry in ProductSearchKey.labels.entries)
                         DropdownMenuItem(
                           value: entry.key,
                           child: Text(entry.value),
