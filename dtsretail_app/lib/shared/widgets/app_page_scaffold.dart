@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../app/theme/app_theme.dart';
 import '../../features/authentication/presentation/providers/auth_providers.dart';
+import '../../features/server_status/server_status_banner.dart';
 import '../warehouse/current_warehouse.dart';
 import '../warehouse/warehouse_providers.dart';
 import 'app_bottom_navigation.dart';
+import 'app_components.dart';
 import 'app_drawer.dart';
 import 'app_shell.dart';
 import 'company_switcher_sheet.dart';
@@ -18,12 +20,16 @@ class AppHeaderAction {
     required this.label,
     required this.onPressed,
     this.key,
+    this.badge = 0,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback? onPressed;
   final Key? key;
+
+  /// Count shown on the icon. Hidden at zero.
+  final int badge;
 }
 
 /// Shared mobile shell: header (eyebrow + title), warehouse switcher strip,
@@ -80,11 +86,14 @@ class AppPageScaffold extends ConsumerWidget {
                   ),
                   if (showWarehouse)
                     const Padding(
-                      padding: EdgeInsets.only(left: 12),
+                      padding: EdgeInsets.only(left: 12, right: 16),
                       child: Row(
                         children: [
                           _CompanyChip(),
-                          Flexible(child: _WarehouseStrip()),
+                          Expanded(
+                            child: Align(alignment: Alignment.centerLeft, child: _WarehouseStrip()),
+                          ),
+                          ServerStatusIndicator(),
                         ],
                       ),
                     ),
@@ -201,7 +210,10 @@ class _ActionButton extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(action.icon, size: 21, color: t.text, semanticLabel: action.label),
+            CountBadge(
+              count: action.badge,
+              child: Icon(action.icon, size: 21, color: t.text, semanticLabel: action.label),
+            ),
             const SizedBox(height: 3),
             Text(
               action.label,

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import '../../../../app/app.dart';
 import '../../../../app/constants/api_constants.dart';
-import '../../../../app/theme/app_theme.dart';
 import '../../../../shared/warehouse/current_warehouse.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
@@ -15,13 +15,15 @@ import '../widgets/theme_picker.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
 import '../../../authentication/presentation/providers/biometric_sign_in_provider.dart';
 import '../../../authentication/presentation/widgets/biometric_sign_in_card.dart';
+import '../../../server_status/server_status.dart';
+import '../../../server_status/server_status_banner.dart';
 
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = context.tokens;
+    final server = ref.watch(serverStatusProvider);
     final auth = ref.watch(authStateProvider);
     final session = auth is AuthAuthenticated ? auth.session : null;
     final mode = ref.watch(themeModeProvider);
@@ -103,9 +105,23 @@ class SettingsPage extends ConsumerWidget {
                 ],
                 Text('App information', style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 12),
-                const AppCard(
+                AppCard(
                   padding: EdgeInsets.zero,
-                  child: SettingsRow(icon: Icons.dns_outlined, title: 'Server', value: ApiConstants.baseUrl),
+                  child: Column(
+                    children: [
+                      SettingsRow(
+                        icon: serverIcon(server.state),
+                        title: 'Server status',
+                        value: server.checkedAt == null
+                            ? 'Not checked yet'
+                            : 'Checked at ${DateFormat('h:mm:ss a').format(server.checkedAt!)}. Tap to check now.',
+                        trailing: StatusPill(label: server.state.label, tone: serverTone(server.state)),
+                        onTap: () => ref.read(serverStatusProvider.notifier).check(),
+                      ),
+                      const Divider(indent: 70),
+                      const SettingsRow(icon: Icons.dns_outlined, title: 'Server', value: ApiConstants.baseUrl),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 24),
                 TintedButton(

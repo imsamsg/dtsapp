@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/storage/theme_mode_storage.dart';
+import '../features/notifications/presentation/widgets/push_listener.dart';
+import '../features/server_status/server_status_banner.dart';
 import '../shared/widgets/keyboard_dismisser.dart';
 import 'router.dart';
 import 'theme/app_theme.dart';
@@ -27,7 +29,9 @@ class DtsRetailApp extends ConsumerWidget {
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: (Theme.of(context).brightness == Brightness.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
             .copyWith(statusBarColor: Colors.transparent),
-        child: KeyboardDismisser(child: child!),
+        child: PushListener(
+          child: ServerStatusBanner(child: KeyboardDismisser(child: child!)),
+        ),
       ),
       routerConfig: router,
     );

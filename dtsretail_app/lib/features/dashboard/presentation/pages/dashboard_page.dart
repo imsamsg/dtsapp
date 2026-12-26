@@ -8,6 +8,7 @@ import '../../../../shared/widgets/app_page_scaffold.dart';
 import '../../../../shared/widgets/panel_columns.dart';
 import '../../../authentication/domain/entities/auth_session.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
+import '../../../notifications/presentation/providers/notification_providers.dart';
 import '../../../pos_shift/presentation/providers/pos_shift_providers.dart';
 import '../../../stock_count/presentation/providers/stock_count_providers.dart';
 import '../../../stock_pick/presentation/providers/stock_pick_providers.dart';
@@ -172,6 +173,15 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
       currentPath: '/dashboard',
       eyebrow: 'DTS Retail / Operations',
       title: 'Overview',
+      trailing: [
+        AppHeaderAction(
+          key: const Key('notifications_button'),
+          icon: Icons.notifications_none_rounded,
+          label: 'Alerts',
+          badge: ref.watch(unreadCountProvider).valueOrNull ?? 0,
+          onPressed: () => context.push('/notifications'),
+        ),
+      ],
       body: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(dashboardOverviewProvider);
@@ -179,6 +189,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
           ref.invalidate(stockCountSearchProvider);
           ref.invalidate(stockPickSearchProvider);
           ref.invalidate(_todayShiftsProvider);
+          ref.invalidate(unreadCountProvider);
         },
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),

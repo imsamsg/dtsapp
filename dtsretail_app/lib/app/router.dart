@@ -4,9 +4,12 @@ import 'package:go_router/go_router.dart';
 import '../features/authentication/presentation/pages/login_page.dart';
 import '../features/authentication/presentation/providers/auth_providers.dart';
 import '../features/dashboard/presentation/pages/dashboard_page.dart';
+import '../features/notifications/domain/app_notification.dart';
+import '../features/notifications/presentation/pages/notifications_page.dart';
 import '../features/pos_shift/domain/entities/pos_shift.dart';
 import '../features/pos_shift/presentation/pages/pos_shift_detail_page.dart';
 import '../features/pos_shift/presentation/pages/pos_shift_list_page.dart';
+import '../features/pos_shift/presentation/pages/pos_shift_lookup_page.dart';
 import '../features/product/presentation/pages/product_detail_page.dart';
 import '../features/product/domain/entities/product_filter.dart';
 import '../features/product/presentation/pages/product_edit_page.dart';
@@ -126,6 +129,12 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: 'detail',
                 builder: (context, state) => PosShiftDetailPage(shift: state.extra as PosShift),
               ),
+              GoRoute(
+                path: 'find',
+                builder: (context, state) => PosShiftLookupPage(
+                  shift: ShiftReference.fromQuery(state.uri.queryParameters),
+                ),
+              ),
             ],
           ),
           GoRoute(
@@ -138,6 +147,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
+          GoRoute(path: '/notifications', builder: (context, state) => const NotificationsPage()),
           GoRoute(path: '/settings', builder: (context, state) => const SettingsPage()),
         ],
       ),
