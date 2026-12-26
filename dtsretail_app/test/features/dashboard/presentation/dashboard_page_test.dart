@@ -8,6 +8,7 @@ import 'package:dtsretail_app/features/authentication/presentation/providers/aut
 import 'package:dtsretail_app/features/dashboard/presentation/pages/dashboard_page.dart';
 import 'package:dtsretail_app/features/dashboard/presentation/providers/dashboard_providers.dart';
 import 'package:dtsretail_app/features/pos_shift/domain/entities/pos_shift.dart';
+import 'package:dtsretail_app/features/pos_shift/domain/entities/shift_bill.dart';
 import 'package:dtsretail_app/features/pos_shift/domain/repository/pos_shift_repository.dart';
 import 'package:dtsretail_app/features/pos_shift/presentation/providers/pos_shift_providers.dart';
 import 'package:dtsretail_app/features/stock_count/domain/entities/stock_count.dart';
@@ -27,6 +28,14 @@ class _FakeBarcodeScannerService implements BarcodeScannerService {
 }
 
 class _FakePosShiftRepository implements PosShiftRepository {
+  @override
+  Future<List<ShiftBill>> getBills({
+    required String companyId,
+    required String branchId,
+    required String terminalId,
+    required String shiftNo,
+  }) async => const [];
+
   @override
   Future<List<PosShift>> search({
     required String companyId,

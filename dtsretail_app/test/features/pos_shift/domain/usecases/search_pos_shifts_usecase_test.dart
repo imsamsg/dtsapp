@@ -1,9 +1,18 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dtsretail_app/features/pos_shift/domain/entities/pos_shift.dart';
+import 'package:dtsretail_app/features/pos_shift/domain/entities/shift_bill.dart';
 import 'package:dtsretail_app/features/pos_shift/domain/repository/pos_shift_repository.dart';
 import 'package:dtsretail_app/features/pos_shift/domain/usecases/search_pos_shifts_usecase.dart';
 
 class _FakePosShiftRepository implements PosShiftRepository {
+  @override
+  Future<List<ShiftBill>> getBills({
+    required String companyId,
+    required String branchId,
+    required String terminalId,
+    required String shiftNo,
+  }) async => const [];
+
   String? capturedTerminalId;
   DateTime? capturedFromDate;
   DateTime? capturedToDate;

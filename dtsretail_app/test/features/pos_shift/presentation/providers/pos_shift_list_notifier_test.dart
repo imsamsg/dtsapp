@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dtsretail_app/features/pos_shift/domain/entities/pos_shift.dart';
+import 'package:dtsretail_app/features/pos_shift/domain/entities/shift_bill.dart';
 import 'package:dtsretail_app/features/pos_shift/domain/repository/pos_shift_repository.dart';
 import 'package:dtsretail_app/features/pos_shift/presentation/providers/pos_shift_list_notifier.dart';
 import 'package:dtsretail_app/features/pos_shift/presentation/providers/pos_shift_providers.dart';
@@ -40,6 +41,14 @@ List<PosShift> _buildShifts(int count) {
 }
 
 class _FakePosShiftRepository implements PosShiftRepository {
+  @override
+  Future<List<ShiftBill>> getBills({
+    required String companyId,
+    required String branchId,
+    required String terminalId,
+    required String shiftNo,
+  }) async => const [];
+
   _FakePosShiftRepository(this.items);
   List<PosShift> items;
   int callCount = 0;
@@ -61,6 +70,14 @@ class _FakePosShiftRepository implements PosShiftRepository {
 /// on the next (and only the next intended) call. Used to simulate a
 /// successful initial load followed by a failed refresh.
 class _FlakyPosShiftRepository implements PosShiftRepository {
+  @override
+  Future<List<ShiftBill>> getBills({
+    required String companyId,
+    required String branchId,
+    required String terminalId,
+    required String shiftNo,
+  }) async => const [];
+
   _FlakyPosShiftRepository(this.items);
   List<PosShift> items;
   int callCount = 0;
@@ -189,6 +206,14 @@ void main() {
 }
 
 class _FailingPosShiftRepository implements PosShiftRepository {
+  @override
+  Future<List<ShiftBill>> getBills({
+    required String companyId,
+    required String branchId,
+    required String terminalId,
+    required String shiftNo,
+  }) async => const [];
+
   @override
   Future<List<PosShift>> search({
     required String companyId,

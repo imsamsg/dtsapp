@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:dtsretail_app/features/authentication/domain/entities/auth_session.dart';
 import 'package:dtsretail_app/features/authentication/presentation/providers/auth_providers.dart';
 import 'package:dtsretail_app/features/pos_shift/domain/entities/pos_shift.dart';
+import 'package:dtsretail_app/features/pos_shift/domain/entities/shift_bill.dart';
 import 'package:dtsretail_app/features/pos_shift/domain/entities/pos_terminal.dart';
 import 'package:dtsretail_app/features/pos_shift/domain/repository/pos_shift_repository.dart';
 import 'package:dtsretail_app/features/pos_shift/domain/repository/pos_terminal_repository.dart';
@@ -48,6 +49,14 @@ PosShift _shift(String shiftNo, {String? terminalId}) {
 }
 
 class _FakePosShiftRepository implements PosShiftRepository {
+  @override
+  Future<List<ShiftBill>> getBills({
+    required String companyId,
+    required String branchId,
+    required String terminalId,
+    required String shiftNo,
+  }) async => const [];
+
   _FakePosShiftRepository({this.items = const []});
   List<PosShift> items;
   String? lastTerminalId;

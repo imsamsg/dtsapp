@@ -5,6 +5,7 @@ import '../../data/datasource/remote/pos_terminal_remote_datasource.dart';
 import '../../data/repository/pos_shift_repository_impl.dart';
 import '../../data/repository/pos_terminal_repository_impl.dart';
 import '../../domain/entities/pos_terminal.dart';
+import '../../domain/entities/shift_bill.dart';
 import '../../domain/repository/pos_shift_repository.dart';
 import '../../domain/repository/pos_terminal_repository.dart';
 import '../../domain/usecases/get_terminals_by_branch_usecase.dart';
@@ -28,6 +29,17 @@ final getTerminalsByBranchUsecaseProvider =
 final terminalsByBranchProvider =
     FutureProvider.family<List<PosTerminal>, ({String companyId, String branchId})>((ref, args) {
   return ref.watch(getTerminalsByBranchUsecaseProvider)(companyId: args.companyId, branchId: args.branchId);
+});
+
+typedef ShiftKey = ({String companyId, String branchId, String terminalId, String shiftNo});
+
+final shiftBillsProvider = FutureProvider.autoDispose.family<List<ShiftBill>, ShiftKey>((ref, key) {
+  return ref.watch(posShiftRepositoryProvider).getBills(
+        companyId: key.companyId,
+        branchId: key.branchId,
+        terminalId: key.terminalId,
+        shiftNo: key.shiftNo,
+      );
 });
 
 /// UI-only preset — never serialized to the backend as a string (the query
