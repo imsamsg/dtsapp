@@ -62,6 +62,8 @@ class AppTokens extends ThemeExtension<AppTokens> {
     required this.warningFg,
     required this.dangerBg,
     required this.dangerFg,
+    required this.nettBg,
+    required this.nettFg,
     required this.skeleton,
   });
 
@@ -85,6 +87,10 @@ class AppTokens extends ThemeExtension<AppTokens> {
   final Color warningFg;
   final Color dangerBg;
   final Color dangerFg;
+
+  /// Marks products sold at a nett price.
+  final Color nettBg;
+  final Color nettFg;
   final Color skeleton;
 
   static const light = AppTokens(
@@ -102,6 +108,8 @@ class AppTokens extends ThemeExtension<AppTokens> {
     warningFg: Color(0xFF8A4B0A),
     dangerBg: Color(0xFFFDECEC),
     dangerFg: Color(0xFFB3263A),
+    nettBg: Color(0xFFD9EFFC),
+    nettFg: Color(0xFF075985),
     skeleton: Color(0xFFE2E5EE),
   );
 
@@ -120,6 +128,8 @@ class AppTokens extends ThemeExtension<AppTokens> {
     warningFg: Color(0xFFF4C46A),
     dangerBg: Color(0xFF3F1F29),
     dangerFg: Color(0xFFFFA3AE),
+    nettBg: Color(0xFF12384F),
+    nettFg: Color(0xFF8FD3FA),
     skeleton: Color(0xFF30394F),
   );
 

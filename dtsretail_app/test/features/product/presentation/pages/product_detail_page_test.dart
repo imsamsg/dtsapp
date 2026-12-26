@@ -11,6 +11,7 @@ import 'package:dtsretail_app/features/product/domain/repository/product_reposit
 import 'package:dtsretail_app/features/product/presentation/pages/product_detail_page.dart';
 import 'package:dtsretail_app/features/product/presentation/providers/product_insights_providers.dart';
 import 'package:dtsretail_app/features/product/presentation/providers/product_providers.dart';
+import 'package:dtsretail_app/features/product/presentation/widgets/product_summary.dart';
 import 'package:dtsretail_app/shared/warehouse/current_warehouse.dart';
 import 'package:dtsretail_app/shared/warehouse/warehouse_providers.dart';
 
@@ -73,6 +74,9 @@ class _FakeInsights implements ProductInsightsRemoteDatasource {
 
   @override
   Future<bool> canViewCost() async => canSeeCost;
+
+  @override
+  Future<double?> gstRate(String companyId) async => 9;
 
   @override
   Future<StockOverview> stock({
@@ -150,9 +154,10 @@ void main() {
     );
   }
 
-  testWidgets('shows a loading indicator while fetching', (tester) async {
+  testWidgets('shows a placeholder while fetching', (tester) async {
     await tester.pumpWidget(buildPage(_FakeProductRepository()));
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(ProductSummarySkeleton), findsOneWidget);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('shows product details once loaded', (tester) async {

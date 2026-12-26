@@ -33,6 +33,8 @@ extension ProductDtoMapper on ProductDto {
       length: productDimLength ?? 0,
       width: productDimWidth ?? 0,
       height: productDimHeight ?? 0,
+      isNettPrice: productPriceNettYN ?? false,
+      isTaxable: gstYN ?? true,
     );
   }
 

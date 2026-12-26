@@ -28,6 +28,7 @@ class ProductCard extends StatelessWidget {
     final muted = TextStyle(color: t.muted, fontSize: 12);
     return AppCard(
       onTap: onTap,
+      tone: product.isNettPrice ? AppTone.nett : null,
       padding: const EdgeInsets.all(12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -81,6 +82,7 @@ class ProductCard extends StatelessWidget {
                       '\$${product.priceWithGst.toStringAsFixed(2)}',
                       style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
                     ),
+                    if (product.isNettPrice) const NettPill(),
                     StatusPill(
                       label: '${product.qtyOnHand.toStringAsFixed(0)} available',
                       tone: switch (product.stockLevel) {

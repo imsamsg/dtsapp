@@ -17,6 +17,10 @@ final canViewCostProvider = FutureProvider.autoDispose<bool>((ref) async {
   return ref.watch(productInsightsDatasourceProvider).canViewCost();
 });
 
+final gstRateProvider = FutureProvider.autoDispose.family<double?, String>(
+  (ref, companyId) => ref.watch(productInsightsDatasourceProvider).gstRate(companyId),
+);
+
 final productStockProvider = FutureProvider.autoDispose.family<StockOverview, ProductKey>(
   (ref, key) => ref
       .watch(productInsightsDatasourceProvider)

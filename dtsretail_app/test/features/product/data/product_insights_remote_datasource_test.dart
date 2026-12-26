@@ -45,6 +45,28 @@ void main() {
     expect(await refused.canViewCost(), isFalse);
   });
 
+  test('reads the GST rate of the company code', () async {
+    final rates = [
+      {'code': 'ZR', 'value': 0},
+      {'code': 'SR', 'value': 9},
+    ];
+    final (registered, adapter) = build({
+      '/companies/BAS': {'companyGstYn': true, 'gstCode': 'SR'},
+      '/reference-codes/companygst': rates,
+    });
+    final (unregistered, _) = build({
+      '/companies/BAS': {'companyGstYn': false, 'gstCode': 'SR'},
+    });
+    final (unknown, _) = build({
+      '/companies/BAS': {'companyGstYn': true, 'gstCode': 'XX'},
+      '/reference-codes/companygst': rates,
+    });
+    expect(await registered.gstRate('BAS'), 9);
+    expect(adapter.requests.last.queryParameters, {'companyId': 'BAS'});
+    expect(await unregistered.gstRate('BAS'), 0);
+    expect(await unknown.gstRate('BAS'), isNull);
+  });
+
   test('lists the default supplier first and survives a missing rate', () async {
     Map<String, Object?> row(String code, String type, {bool isDefault = false, int? priority}) => {
       'productTypeCode': type, 'suppCode': code, 'suppName': code, 'suppCurrCode': 'USD', 'defaultYN': isDefault,

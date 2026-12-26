@@ -1,0 +1,42 @@
+import 'package:dtsretail_app/app/theme/app_theme.dart';
+import 'package:dtsretail_app/features/product/domain/entities/product.dart';
+import 'package:dtsretail_app/features/product/presentation/widgets/product_card.dart';
+import 'package:dtsretail_app/shared/widgets/app_components.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  for (final nett in [true, false]) {
+    testWidgets('nett price: $nett', (tester) async {
+      final product = Product(
+        companyId: 'BAS',
+        productTypeCode: 'BOOK',
+        productCode: 'P1',
+        productBarcode: '1',
+        productTitle: 'Title',
+        productBrand: '',
+        isEnabled: true,
+        isDiscontinued: false,
+        priceWithGst: 2,
+        priceWithoutGst: 2,
+        cost: 1,
+        uom: 'PCS',
+        qtyOnHand: 4,
+        isNettPrice: nett,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ProductCard(product: product, onTap: () {}),
+          ),
+        ),
+      );
+
+      expect(find.text('NETT'), nett ? findsOneWidget : findsNothing);
+      final card = tester.widget<Material>(
+        find.descendant(of: find.byType(AppCard), matching: find.byType(Material)).first,
+      );
+      expect(card.color, nett ? AppTokens.light.nettBg : AppTokens.light.surface);
+    });
+  }
+}

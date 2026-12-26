@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../app/theme/app_theme.dart';
 
-enum AppTone { neutral, info, success, warning, danger }
+enum AppTone { neutral, info, success, warning, danger, nett }
 
 /// Background / foreground pair for [tone] in the current theme.
 (Color bg, Color fg) toneColors(BuildContext context, AppTone tone) {
@@ -12,6 +12,7 @@ enum AppTone { neutral, info, success, warning, danger }
     AppTone.success => (t.successBg, t.successFg),
     AppTone.warning => (t.warningBg, t.warningFg),
     AppTone.danger => (t.dangerBg, t.dangerFg),
+    AppTone.nett => (t.nettBg, t.nettFg),
   };
 }
 
@@ -49,6 +50,7 @@ class AppCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(16),
     this.onTap,
     this.selected = false,
+    this.tone,
   });
 
   final Widget child;
@@ -56,18 +58,25 @@ class AppCard extends StatelessWidget {
   final VoidCallback? onTap;
   final bool selected;
 
+  /// Colours the card. Plain when null.
+  final AppTone? tone;
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final (bg, line) = switch (tone) {
+      null => (t.surface, t.border),
+      final tone => (toneColors(context, tone).$1, toneColors(context, tone).$2.withValues(alpha: .35)),
+    };
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(AppRadii.card),
       side: BorderSide(
-        color: selected ? AppColors.primaryFill : t.border,
+        color: selected ? AppColors.primaryFill : line,
         width: selected ? 2 : 1,
       ),
     );
     return Material(
-      color: t.surface,
+      color: bg,
       shape: shape,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -251,59 +260,111 @@ class AppSearchField extends StatelessWidget {
   }
 }
 
-/// Pill-style segmented control from the Figma list screens.
+/// Pill-style segmented control from the Figma list screens. The highlight
+/// slides to the chosen tab. [icons], when given, sit above the labels.
 class SegmentedTabs extends StatelessWidget {
   const SegmentedTabs({
     super.key,
     required this.labels,
     required this.selected,
     required this.onChanged,
+    this.icons,
   });
 
   final List<String> labels;
+  final List<IconData>? icons;
   final int selected;
   final ValueChanged<int> onChanged;
+
+  static const _slide = Duration(milliseconds: 220);
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final still = MediaQuery.disableAnimationsOf(context);
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: t.skeleton,
         borderRadius: BorderRadius.circular(AppRadii.control),
       ),
-      child: Row(
+      child: Stack(
         children: [
-          for (var i = 0; i < labels.length; i++)
-            Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => onChanged(i),
-                child: Container(
-                  height: 40,
-                  alignment: Alignment.center,
+          Positioned.fill(
+            child: AnimatedAlign(
+              duration: still ? Duration.zero : _slide,
+              curve: Curves.easeOutCubic,
+              alignment: Alignment(labels.length == 1 ? 0 : selected / (labels.length - 1) * 2 - 1, 0),
+              child: FractionallySizedBox(
+                widthFactor: 1 / labels.length,
+                heightFactor: 1,
+                child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: i == selected ? t.surface : Colors.transparent,
+                    color: t.surface,
                     borderRadius: BorderRadius.circular(AppRadii.control - 2),
-                  ),
-                  child: Text(
-                    labels[i],
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: i == selected
-                          ? FontWeight.w700
-                          : FontWeight.w500,
-                      color: i == selected ? t.primary : t.muted,
-                    ),
+                    boxShadow: const [BoxShadow(color: Color(0x1A192137), blurRadius: 6, offset: Offset(0, 2))],
                   ),
                 ),
               ),
             ),
+          ),
+          Row(
+            children: [
+              for (var i = 0; i < labels.length; i++)
+                Expanded(child: _tab(t, i)),
+            ],
+          ),
         ],
       ),
     );
   }
+
+  Widget _tab(AppTokens t, int i) {
+    final color = i == selected ? t.primary : t.muted;
+    return Semantics(
+      button: true,
+      selected: i == selected,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onChanged(i),
+        child: Container(
+          height: icons == null ? 40 : 54,
+          alignment: Alignment.center,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icons != null) ...[Icon(icons![i], size: 19, color: color), const SizedBox(height: 3)],
+              Text(
+                labels[i],
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: icons == null ? 13 : 12,
+                  fontWeight: i == selected ? FontWeight.w700 : FontWeight.w500,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Grey placeholder block for content that is still loading.
+class SkeletonBox extends StatelessWidget {
+  const SkeletonBox({super.key, this.width, required this.height, this.radius = AppRadii.small});
+
+  final double? width;
+  final double height;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: width,
+    height: height,
+    decoration: BoxDecoration(color: context.tokens.skeleton, borderRadius: BorderRadius.circular(radius)),
+  );
 }
 
 /// Full-width soft button (tint background, accent text) used for secondary

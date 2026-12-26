@@ -1,3 +1,4 @@
+import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/app_theme.dart';
@@ -9,6 +10,7 @@ import 'cost_text.dart';
 import 'icon_field.dart';
 import 'product_badge.dart';
 import 'product_image.dart';
+import 'product_image_viewer.dart';
 
 /// Compact top of the product page: photo with stock pills, title, codes and
 /// prices.
@@ -24,33 +26,7 @@ class ProductSummary extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(
-          height: 190,
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(color: t.skeleton, borderRadius: BorderRadius.circular(AppRadii.card)),
-                ),
-              ),
-              Positioned.fill(
-                child: ProductImage(
-                  imageUrl: product.imageUrl,
-                  heroTag: product.heroTag,
-                  borderRadius: AppRadii.card,
-                  fallbackIconSize: 56,
-                  fit: BoxFit.contain,
-                ),
-              ),
-              Positioned(
-                left: 10,
-                right: 10,
-                bottom: 10,
-                child: _StockPills(product: product, productKey: productKey),
-              ),
-            ],
-          ),
-        ),
+        _Photo(product: product, productKey: productKey),
         const SizedBox(height: 12),
         Row(
           children: [
@@ -66,6 +42,7 @@ class ProductSummary extends StatelessWidget {
               const SizedBox(width: 8),
               ProductBadge(product: product, kind: ProductBadgeKind.status),
             ],
+            if (product.isNettPrice) ...[const SizedBox(width: 8), const NettPill()],
           ],
         ),
         const SizedBox(height: 4),
@@ -84,6 +61,95 @@ class ProductSummary extends StatelessWidget {
         const SizedBox(height: 12),
         _Prices(product: product),
       ],
+    );
+  }
+}
+
+/// The whole cover over a blurred copy of itself. Tap to see it full screen.
+class _Photo extends StatelessWidget {
+  const _Photo({required this.product, required this.productKey});
+
+  final Product product;
+  final ProductKey productKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = product.imageUrl;
+    return Semantics(
+      button: url != null,
+      label: url == null ? null : 'Open picture',
+      child: GestureDetector(
+        onTap: url == null ? null : () => showProductImage(context, NetworkImage(url)),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadii.card),
+          child: SizedBox(
+            height: 210,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                ColoredBox(color: context.tokens.skeleton),
+                if (url != null) ...[
+                  ImageFiltered(
+                    imageFilter: ImageFilter.blur(sigmaX: 22, sigmaY: 22, tileMode: TileMode.clamp),
+                    // Decoded tiny, as the blur hides the detail anyway.
+                    child: Image.network(
+                      url,
+                      fit: BoxFit.cover,
+                      cacheWidth: 64,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
+                  ),
+                  const ColoredBox(color: Color(0x33101422)),
+                ],
+                Padding(
+                  padding: url == null ? EdgeInsets.zero : const EdgeInsets.symmetric(vertical: 14),
+                  child: ProductImage(
+                    imageUrl: url,
+                    heroTag: product.heroTag,
+                    borderRadius: 0,
+                    fallbackIconSize: 56,
+                    fit: BoxFit.contain,
+                  ),
+                ),
+                Positioned(
+                  left: 10,
+                  right: 10,
+                  bottom: 10,
+                  child: _StockPills(product: product, productKey: productKey),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Placeholder with the shape of the page, shown while the product loads.
+class ProductSummarySkeleton extends StatelessWidget {
+  const ProductSummarySkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Loading product',
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        children: const [
+          SkeletonBox(height: 210, radius: AppRadii.card),
+          SizedBox(height: 16),
+          SkeletonBox(height: 22),
+          SizedBox(height: 10),
+          SkeletonBox(height: 14),
+          SizedBox(height: 16),
+          SkeletonBox(height: 66, radius: AppRadii.card),
+          SizedBox(height: 14),
+          SkeletonBox(height: 62, radius: AppRadii.control),
+          SizedBox(height: 12),
+          SkeletonBox(height: 220, radius: AppRadii.card),
+        ],
+      ),
     );
   }
 }
@@ -129,6 +195,7 @@ class _Prices extends StatelessWidget {
     Widget line() =>
         Container(width: 1, height: 36, margin: const EdgeInsets.symmetric(horizontal: 10), color: t.border);
     return AppCard(
+      tone: product.isNettPrice ? AppTone.nett : null,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
         children: [

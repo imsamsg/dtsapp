@@ -3,9 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../app/theme/app_theme.dart';
 import '../../features/authentication/presentation/providers/auth_providers.dart';
-import '../warehouse/current_warehouse.dart';
 import 'app_components.dart';
-import 'warehouse_picker_sheet.dart';
+import 'company_switcher_sheet.dart';
 
 class AppDrawer extends ConsumerWidget {
   const AppDrawer({super.key, required this.currentPath});
@@ -35,22 +34,10 @@ class AppDrawer extends ConsumerWidget {
                   ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
                 ),
                 const Spacer(),
-                InkWell(
-                  onTap: () => Navigator.of(context).pop(),
-                  child: SizedBox(
-                    width: 48,
-                    height: 48,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.close_rounded, color: t.text),
-                        Text(
-                          'Close',
-                          style: TextStyle(color: t.text, fontSize: 10),
-                        ),
-                      ],
-                    ),
-                  ),
+                IconButton(
+                  tooltip: 'Close menu',
+                  icon: Icon(Icons.close_rounded, color: t.text),
+                  onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
             ),
@@ -130,29 +117,17 @@ class AppDrawer extends ConsumerWidget {
               selected: currentPath.startsWith('/pos-shifts'),
               onTap: () => _navigate(context, '/pos-shifts'),
             ),
-            if (session != null)
+            if (session != null && ref.watch(canSwitchCompanyProvider))
               _DrawerItem(
-                icon: Icons.warehouse_outlined,
-                label: 'Switch warehouse',
+                icon: Icons.apartment_rounded,
+                label: 'Switch company',
                 selected: false,
                 onTap: () {
                   Navigator.of(context).pop();
                   showModalBottomSheet<void>(
                     context: context,
                     isScrollControlled: true,
-                    builder: (_) => WarehousePickerSheet(
-                      companyId: session.companyId,
-                      branchId: session.branchId,
-                      title: 'Choose warehouse',
-                      confirmLabel: 'Use warehouse',
-                      allowAll: true,
-                      initialCode: ref.read(currentWarehouseProvider),
-                      onWarehouseSelected: (c) =>
-                          ref.read(currentWarehouseProvider.notifier).state = c,
-                      onAllSelected: () =>
-                          ref.read(currentWarehouseProvider.notifier).state =
-                              null,
-                    ),
+                    builder: (_) => const CompanySwitcherSheet(),
                   );
                 },
               ),

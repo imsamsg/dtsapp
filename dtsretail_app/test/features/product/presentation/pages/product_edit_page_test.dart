@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:dtsretail_app/core/api/api_exception.dart';
+import 'package:dtsretail_app/core/services/photo_picker.dart';
 import 'package:dtsretail_app/features/authentication/domain/entities/auth_session.dart';
 import 'package:dtsretail_app/features/authentication/presentation/providers/auth_providers.dart';
 import 'package:dtsretail_app/features/product/data/models/product_dto.dart';
@@ -7,7 +8,6 @@ import 'package:dtsretail_app/features/product/domain/entities/product.dart';
 import 'package:dtsretail_app/features/product/presentation/pages/product_edit_page.dart';
 import 'package:dtsretail_app/features/product/presentation/providers/product_insights_providers.dart';
 import 'package:dtsretail_app/features/product/presentation/providers/product_providers.dart';
-import 'package:dtsretail_app/features/purchase_receive/presentation/document_photo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -46,14 +46,16 @@ void main() {
     required void Function(Map<String, dynamic>) onSave,
     bool canSeeCost = true,
     ProductImageUploader? upload,
-    DocumentPhoto? photo,
+    PickedPhoto? photo,
+    double? gstRate = 10,
   }) => ProviderScope(
     overrides: [
       authStateProvider.overrideWith((ref) => _Auth()),
       canViewCostProvider.overrideWith((ref) async => canSeeCost),
+      gstRateProvider.overrideWith((ref, companyId) async => gstRate),
       productDetailProvider.overrideWith((ref, args) async => _product),
       if (upload != null) productImageUploaderProvider.overrideWithValue(upload),
-      documentPhotoProvider.overrideWithValue((_) async => photo),
+      photoPickerProvider.overrideWithValue((_, _, {required maxSide, required quality}) async => photo),
       productUpdaterProvider.overrideWithValue(({
         required companyId,
         required productTypeCode,
@@ -80,7 +82,45 @@ void main() {
     await tester.tap(find.text('Save changes'));
     await tester.pumpAndSettle();
 
-    expect(sent, {'pages': 253, 'productPriceWgst': 2.5});
+    expect(sent, {'pages': 253, 'productPriceWgst': 2.5, 'productPriceWogst': 2.27});
+  });
+
+  testWidgets('works out the price without GST and restores the saved one', (tester) async {
+    await tester.pumpWidget(page(onSave: (_) {}));
+    await tester.pumpAndSettle();
+    TextField excluding() => tester.widget(
+      find.descendant(of: find.byKey(const Key('productPriceWogst')), matching: find.byType(TextField)),
+    );
+    expect(find.text('Auto, GST 10%'), findsOneWidget);
+    expect(excluding().readOnly, isTrue);
+
+    await enter(tester, 'productPriceWgst', '11');
+    expect(excluding().controller!.text, '10.00');
+    await enter(tester, 'productPriceWgst', '2.2');
+    expect(excluding().controller!.text, '2.00');
+  });
+
+  testWidgets('leaves the price without GST to type when the rate is unknown', (tester) async {
+    Map<String, dynamic>? sent;
+    await tester.pumpWidget(page(onSave: (changes) => sent = changes, gstRate: null));
+    await tester.pumpAndSettle();
+    await enter(tester, 'productPriceWgst', '11');
+    await enter(tester, 'productPriceWogst', '9.5');
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+    expect(sent, {'productPriceWgst': 11.0, 'productPriceWogst': 9.5});
+  });
+
+  testWidgets('marks a product as nett', (tester) async {
+    Map<String, dynamic>? sent;
+    await tester.pumpWidget(page(onSave: (changes) => sent = changes));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('productPriceNettYN')));
+    await tester.tap(find.byKey(const Key('productPriceNettYN')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+    expect(sent, {'productPriceNettYN': true});
   });
 
   testWidgets('shows the margin and hides cost without the permission', (tester) async {
@@ -113,9 +153,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add photo'));
+    await tester.tap(find.text('Gallery'));
     await tester.pumpAndSettle();
     expect(uploads, 0);
+    expect(find.text('Undo new picture'), findsOneWidget);
 
     await tester.tap(find.text('Save changes'));
     await tester.pumpAndSettle();

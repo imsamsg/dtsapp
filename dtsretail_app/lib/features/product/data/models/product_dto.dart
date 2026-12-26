@@ -36,6 +36,8 @@ class ProductDto {
     this.productDimLength,
     this.productDimWidth,
     this.productDimHeight,
+    this.productPriceNettYN,
+    this.gstYN,
   });
 
   final String companyId;
@@ -71,6 +73,8 @@ class ProductDto {
   final double? productDimLength;
   final double? productDimWidth;
   final double? productDimHeight;
+  final bool? productPriceNettYN;
+  final bool? gstYN;
 
   factory ProductDto.fromJson(Map<String, dynamic> json) => _$ProductDtoFromJson(json);
 }
