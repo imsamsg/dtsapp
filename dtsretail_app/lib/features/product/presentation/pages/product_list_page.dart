@@ -10,7 +10,9 @@ import '../../../../core/widgets/app_error_view.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
 import '../../../../shared/widgets/empty_results_view.dart';
+import '../../../../shared/widgets/panel_columns.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
+import '../../domain/entities/product.dart';
 import '../../domain/entities/product_filter.dart';
 import '../providers/product_list_notifier.dart';
 import '../widgets/product_card.dart';
@@ -71,8 +73,7 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
 
   void _onScroll() {
     if (!_hasSearch) return;
-    if (_scrollController.position.pixels >=
-        _scrollController.position.maxScrollExtent - 300) {
+    if (_scrollController.position.pixels >= _scrollController.position.maxScrollExtent - 300) {
       final companyId = _companyId();
       if (companyId != null) {
         ref.read(productListProvider(_query(companyId)).notifier).loadMore();
@@ -98,9 +99,7 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authStateProvider);
-    final companyId = authState is AuthAuthenticated
-        ? authState.session.companyId
-        : null;
+    final companyId = authState is AuthAuthenticated ? authState.session.companyId : null;
 
     // Filter choices such as suppliers belong to one company.
     ref.listen(authStateProvider, (previous, next) {
@@ -114,11 +113,7 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
       eyebrow: 'Catalogue',
       title: 'Products',
       trailing: [
-        AppHeaderAction(
-          icon: Icons.qr_code_scanner_rounded,
-          label: 'Scan',
-          onPressed: () => _scanAndSearch(companyId),
-        ),
+        AppHeaderAction(icon: Icons.qr_code_scanner_rounded, label: 'Scan', onPressed: () => _scanAndSearch(companyId)),
       ],
       body: Column(
         children: [
@@ -222,7 +217,10 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
               children: [
                 Icon(Icons.swap_vert_rounded, size: 18, color: t.primary),
                 const SizedBox(width: 4),
-                Text(sort.label, style: TextStyle(color: t.primary, fontSize: 13, fontWeight: FontWeight.w600)),
+                Text(
+                  sort.label,
+                  style: TextStyle(color: t.primary, fontSize: 13, fontWeight: FontWeight.w600),
+                ),
               ],
             ),
           ),
@@ -255,8 +253,7 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
                 onDeleted: () => _applyFilter(entry.without.active.isEmpty ? null : entry.without),
               ),
             ),
-          if (filter.active.length > 1)
-            TextButton(onPressed: () => _applyFilter(null), child: const Text('Clear all')),
+          if (filter.active.length > 1) TextButton(onPressed: () => _applyFilter(null), child: const Text('Clear all')),
         ],
       ),
     );
@@ -283,25 +280,14 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
               children: [
                 AppCard(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 4,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                   child: Column(
                     children: [
                       for (final term in terms)
                         ListTile(
                           contentPadding: EdgeInsets.zero,
-                          leading: Icon(
-                            Icons.history_rounded,
-                            color: context.tokens.muted,
-                          ),
-                          title: Text(
-                            term,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
+                          leading: Icon(Icons.history_rounded, color: context.tokens.muted),
+                          title: Text(term, style: const TextStyle(fontWeight: FontWeight.w600)),
                           onTap: () {
                             _searchController.text = term;
                             _submitSearch(term, companyId);
@@ -333,11 +319,9 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
     }
 
     if (state.isLoading) {
-      return ListView.separated(
+      return CardListView(
         physics: const NeverScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-        itemCount: 5,
-        separatorBuilder: (_, __) => const SizedBox(height: 12),
+        itemCount: 6,
         itemBuilder: (_, __) => const ProductCardSkeleton(),
       );
     }
@@ -359,39 +343,25 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
 
     return RefreshIndicator(
       onRefresh: () => ref.read(productListProvider(query).notifier).refresh(),
-      child: ListView.separated(
+      child: CardListView(
         controller: _scrollController,
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-        itemCount: state.items.length + (state.isLoadingMore ? 1 : 0),
-        separatorBuilder: (_, __) => const SizedBox(height: 12),
-        itemBuilder: (context, index) {
-          if (index >= state.items.length) {
-            return const Center(
-              child: Padding(
-                padding: EdgeInsets.all(16),
-                child: CircularProgressIndicator(),
-              ),
-            );
-          }
-          final product = state.items[index];
-          return ProductCard(
-            product: product,
-            onTap: () => context.push(
-              '/products/${product.companyId}/${product.productTypeCode}/${product.productCode}',
-            ),
-          );
-        },
+        itemCount: state.items.length,
+        itemBuilder: (_, index) => _card(state.items[index]),
+        footer: state.isLoadingMore
+            ? const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
+            : null,
       ),
     );
   }
 
+  Widget _card(Product product) => ProductCard(
+    product: product,
+    onTap: () => context.push('/products/${product.companyId}/${product.productTypeCode}/${product.productCode}'),
+  );
+
   void _onSearchChanged(String value, String? companyId) {
     _debounce?.cancel();
-    _debounce = Timer(
-      const Duration(milliseconds: 400),
-      () => _submitSearch(value, companyId),
-    );
+    _debounce = Timer(const Duration(milliseconds: 400), () => _submitSearch(value, companyId));
   }
 
   void _submitSearch(String value, String? companyId) {
@@ -405,9 +375,7 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
       _filter = null;
     });
     if (_submittedQuery.isNotEmpty) {
-      ref
-          .read(recentSearchesStorageProvider)
-          .whenData((storage) => storage.add('product', _submittedQuery));
+      ref.read(recentSearchesStorageProvider).whenData((storage) => storage.add('product', _submittedQuery));
     }
   }
 

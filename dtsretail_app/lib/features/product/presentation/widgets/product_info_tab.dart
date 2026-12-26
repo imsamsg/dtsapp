@@ -5,7 +5,7 @@ import '../../../../shared/widgets/app_components.dart';
 import '../../domain/entities/product.dart';
 import '../providers/product_insights_providers.dart';
 import 'icon_field.dart';
-import 'product_tabs.dart';
+import 'product_section.dart';
 
 /// `1.5` instead of `1.50`, `2` instead of `2.0`.
 String formatMeasure(double value) => value.toStringAsFixed(3).replaceFirst(RegExp(r'\.?0+$'), '');
@@ -32,7 +32,7 @@ class ProductInfoTab extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const TabHeading(icon: Icons.info_outline_rounded, title: 'Main info'),
+              ProductSectionHeading(section: ProductSection.details, product: product),
               const SizedBox(height: 14),
               TwoColumns(
                 children: [
@@ -41,7 +41,11 @@ class ProductInfoTab extends ConsumerWidget {
                     label: 'Category',
                     value: describe('productcategory', product.categoryCode),
                   ),
-                  IconField.text(icon: Icons.apartment_rounded, label: 'Publisher', value: product.productBrand),
+                  IconField.text(
+                    icon: Icons.apartment_rounded,
+                    label: 'Publisher',
+                    value: describe('publisher', product.productBrand),
+                  ),
                   IconField.text(icon: Icons.person_outline_rounded, label: 'Authors', value: product.author),
                   IconField.text(
                     icon: Icons.language_rounded,
@@ -72,7 +76,7 @@ class ProductInfoTab extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const TabHeading(icon: Icons.view_in_ar_outlined, title: 'Physical info'),
+              ProductSectionHeading(section: ProductSection.physical, product: product),
               const SizedBox(height: 14),
               TwoColumns(
                 children: [

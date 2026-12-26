@@ -7,6 +7,7 @@ import '../../../../core/widgets/app_error_view.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
 import '../../../../shared/widgets/empty_results_view.dart';
+import '../../../../shared/widgets/panel_columns.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/product_search_key.dart';
 import '../providers/product_list_notifier.dart';
@@ -102,16 +103,17 @@ class _ProductPickerPageState extends ConsumerState<ProductPickerPage> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-            child: AppSearchField(
-              controller: _searchController,
-              hint: 'Search products',
-              onChanged: _onSearchChanged,
-              onSubmitted: _submitSearch,
+            child: PanelColumns(
+              left: [
+                AppSearchField(
+                  controller: _searchController,
+                  hint: 'Search products',
+                  onChanged: _onSearchChanged,
+                  onSubmitted: _submitSearch,
+                ),
+              ],
+              right: [_searchKeyDropdown()],
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: _searchKeyDropdown(),
           ),
           Expanded(child: _buildResults()),
         ],
@@ -161,17 +163,16 @@ class _ProductPickerPageState extends ConsumerState<ProductPickerPage> {
       return const EmptyResultsView(message: 'No products found.');
     }
 
-    return ListView.builder(
+    return CardListView(
       controller: _scrollController,
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      itemCount: state.items.length + (state.isLoadingMore ? 1 : 0),
-      itemBuilder: (context, index) {
-        if (index >= state.items.length) {
-          return const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()));
-        }
+      itemCount: state.items.length,
+      itemBuilder: (_, index) {
         final product = state.items[index];
         return ProductPickerCard(product: product, onTap: () => _selectProduct(product));
       },
+      footer: state.isLoadingMore
+          ? const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
+          : null,
     );
   }
 }

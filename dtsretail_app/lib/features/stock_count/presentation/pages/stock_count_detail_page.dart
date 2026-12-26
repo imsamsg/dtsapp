@@ -7,6 +7,7 @@ import '../../../../core/widgets/app_error_view.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
 import '../../../../shared/widgets/info_section_card.dart';
+import '../../../../shared/widgets/panel_columns.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
 import '../../domain/entities/stock_count_line.dart';
 import '../providers/stock_count_providers.dart';
@@ -81,39 +82,38 @@ class StockCountDetailPage extends ConsumerWidget {
       body: detailAsync.when(
         data: (stockCount) {
           final variance = stockCount.totalVarQty;
+          final banner = _StatusBanner(status: stockCount.status, isOpen: stockCount.isOpen);
+          final details = InfoSectionCard(
+            title: 'Details',
+            rows: [
+              ('Warehouse', stockCount.whseCode),
+              ('Last updated', stockCount.dateUpdated),
+              ('Total variance', variance.toStringAsFixed(1)),
+            ],
+          );
+          final stats = Row(
+            children: [
+              Expanded(child: _Stat(label: 'Lines', value: '${stockCount.lines.length}')),
+              const SizedBox(width: 12),
+              Expanded(child: _Stat(label: 'Counted units', value: stockCount.totalCountQty.toStringAsFixed(0))),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _Stat(
+                  label: 'Variance',
+                  value: variance.toStringAsFixed(0),
+                  color: variance == 0 ? t.text : t.warningFg,
+                ),
+              ),
+            ],
+          );
           return ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              _StatusBanner(status: stockCount.status, isOpen: stockCount.isOpen),
-              const SizedBox(height: 16),
-              InfoSectionCard(
-                title: 'Details',
-                rows: [
-                  ('Warehouse', stockCount.whseCode),
-                  ('Last updated', stockCount.dateUpdated),
-                  ('Total variance', variance.toStringAsFixed(1)),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(child: _Stat(label: 'Lines', value: '${stockCount.lines.length}')),
-                  const SizedBox(width: 12),
-                  Expanded(child: _Stat(label: 'Counted units', value: stockCount.totalCountQty.toStringAsFixed(0))),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _Stat(
-                      label: 'Variance',
-                      value: variance.toStringAsFixed(0),
-                      color: variance == 0 ? t.text : t.warningFg,
-                    ),
-                  ),
-                ],
-              ),
+              PanelColumns(left: [banner, stats], right: [details], single: [banner, details, stats]),
               const SizedBox(height: 20),
               SectionHeading('Lines', trailing: '${stockCount.lines.length}'),
               const SizedBox(height: 12),
-              for (final line in stockCount.lines) _LineRow(line: line),
+              CardGrid(children: [for (final line in stockCount.lines) _LineRow(line: line)]),
             ],
           );
         },
@@ -179,25 +179,22 @@ class _LineRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: AppCard(
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(line.productTitle, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                  const SizedBox(height: 2),
-                  Text(line.productCode, style: TextStyle(color: t.muted, fontSize: 12)),
-                  if (line.compQty != null) ...[const SizedBox(height: 6), VarianceBadge(line: line)],
-                ],
-              ),
+    return AppCard(
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(line.productTitle, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                const SizedBox(height: 2),
+                Text(line.productCode, style: TextStyle(color: t.muted, fontSize: 12)),
+                if (line.compQty != null) ...[const SizedBox(height: 6), VarianceBadge(line: line)],
+              ],
             ),
-            Text('Qty: ${line.countQty}', style: const TextStyle(fontWeight: FontWeight.w700)),
-          ],
-        ),
+          ),
+          Text('Qty: ${line.countQty}', style: const TextStyle(fontWeight: FontWeight.w700)),
+        ],
       ),
     );
   }

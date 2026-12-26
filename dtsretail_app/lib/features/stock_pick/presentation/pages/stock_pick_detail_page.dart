@@ -8,6 +8,7 @@ import '../../../../core/widgets/app_error_view.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
 import '../../../../shared/widgets/info_section_card.dart';
+import '../../../../shared/widgets/panel_columns.dart';
 import '../../domain/entities/stock_pick_line.dart';
 import '../providers/stock_pick_providers.dart';
 import '../widgets/stock_pick_status_chip.dart';
@@ -48,21 +49,24 @@ class StockPickDetailPage extends ConsumerWidget {
         data: (stockPick) => ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            _StatusBanner(status: stockPick.status, isOpen: stockPick.isOpen),
-            const SizedBox(height: 16),
-            InfoSectionCard(
-              title: 'Details',
-              rows: [
-                ('Warehouse', stockPick.whseCode),
-                ('Last updated', stockPick.dateUpdated),
-                ('Total Qty', stockPick.totalQty.toStringAsFixed(1)),
-                ('Total Value', stockPick.totalNettPrice.toStringAsFixed(2)),
+            PanelColumns(
+              left: [_StatusBanner(status: stockPick.status, isOpen: stockPick.isOpen)],
+              right: [
+                InfoSectionCard(
+                  title: 'Details',
+                  rows: [
+                    ('Warehouse', stockPick.whseCode),
+                    ('Last updated', stockPick.dateUpdated),
+                    ('Total Qty', stockPick.totalQty.toStringAsFixed(1)),
+                    ('Total Value', stockPick.totalNettPrice.toStringAsFixed(2)),
+                  ],
+                ),
               ],
             ),
             const SizedBox(height: 20),
             SectionHeading('Lines', trailing: '${stockPick.lines.length} lines'),
             const SizedBox(height: 12),
-            for (final line in stockPick.lines) _LineRow(line: line),
+            CardGrid(children: [for (final line in stockPick.lines) _LineRow(line: line)]),
           ],
         ),
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -133,24 +137,21 @@ class _LineRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: AppCard(
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(line.productTitle, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                  const SizedBox(height: 2),
-                  Text(line.productCode, style: TextStyle(color: t.muted, fontSize: 12)),
-                ],
-              ),
+    return AppCard(
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(line.productTitle, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                const SizedBox(height: 2),
+                Text(line.productCode, style: TextStyle(color: t.muted, fontSize: 12)),
+              ],
             ),
-            Text('Qty: ${line.qty}', style: const TextStyle(fontWeight: FontWeight.w700)),
-          ],
-        ),
+          ),
+          Text('Qty: ${line.qty}', style: const TextStyle(fontWeight: FontWeight.w700)),
+        ],
       ),
     );
   }

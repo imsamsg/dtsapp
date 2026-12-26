@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/storage/remembered_username_storage.dart';
 import '../../../../shared/widgets/app_components.dart';
+import '../../../../shared/widgets/panel_columns.dart';
 import '../../../../core/services/biometric_authenticator.dart';
 import '../providers/auth_providers.dart';
 import '../providers/biometric_sign_in_provider.dart';
@@ -63,181 +64,188 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           child: Form(
             key: _formKey,
             child: AutofillGroup(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const _Brand(),
-                  const SizedBox(height: 24),
-                  const _HeroCard(),
-                  const SizedBox(height: 24),
-                  Text(
-                    'Welcome back',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Sign in with your warehouse account.',
-                    style: TextStyle(color: t.muted, fontSize: 14),
-                  ),
-                  const SizedBox(height: 20),
-                  if (errorMessage != null) ...[
-                    BannerCard(
-                      tone: AppTone.danger,
-                      icon: Icons.error_outline_rounded,
-                      title: errorMessage,
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-                  if (biometrics.isOn) ...[
-                    TintedButton(
-                      key: const Key('biometric_login_button'),
-                      label: 'Sign in as ${biometrics.username}',
-                      icon: Icons.fingerprint_rounded,
-                      height: 60,
-                      onPressed: isLoading ? null : _signInWithBiometrics,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Uses your fingerprint or face. Or enter your password below.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: t.muted, fontSize: 13),
-                    ),
-                    const SizedBox(height: 20),
-                  ],
-                  TextFormField(
-                    key: const Key('username_field'),
-                    controller: _usernameController,
-                    autofillHints: const [AutofillHints.username],
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: 'Username',
-                      suffixIcon: Icon(Icons.person_outline_rounded),
-                    ),
-                    validator: (value) => (value == null || value.isEmpty)
-                        ? 'Username is required'
-                        : null,
-                  ),
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    key: const Key('password_field'),
-                    controller: _passwordController,
-                    obscureText: _obscurePassword,
-                    autofillHints: const [AutofillHints.password],
-                    decoration: InputDecoration(
-                      labelText: 'Password',
-                      suffixIcon: IconButton(
-                        key: const Key('password_visibility_toggle'),
-                        icon: Icon(
-                          _obscurePassword
-                              ? Icons.visibility_off_outlined
-                              : Icons.visibility_outlined,
-                        ),
-                        tooltip: _obscurePassword
-                            ? 'Show password'
-                            : 'Hide password',
-                        onPressed: () => setState(
-                          () => _obscurePassword = !_obscurePassword,
-                        ),
-                      ),
-                    ),
-                    validator: (value) => (value == null || value.isEmpty)
-                        ? 'Password is required'
-                        : null,
-                  ),
-                  const SizedBox(height: 10),
-                  InkWell(
-                    onTap: () => setState(() => _rememberMe = !_rememberMe),
-                    child: Row(
-                      children: [
-                        Checkbox(
-                          key: const Key('remember_me_checkbox'),
-                          value: _rememberMe,
-                          onChanged: (value) =>
-                              setState(() => _rememberMe = value ?? false),
-                        ),
-                        const Text(
-                          'Remember username',
-                          style: TextStyle(fontSize: 14),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (biometrics.isAvailable && !biometrics.isOn)
-                    InkWell(
-                      onTap: () =>
-                          setState(() => _useBiometrics = !_useBiometrics),
-                      child: Row(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 960),
+                  child: PanelColumns(
+                    gap: 24,
+                    left: const [_Brand(), _HeroCard()],
+                    right: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Checkbox(
-                            key: const Key('biometric_checkbox'),
-                            value: _useBiometrics,
-                            onChanged: (value) => setState(
-                              () => _useBiometrics = value ?? false,
+                          Text(
+                            'Welcome back',
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Sign in with your warehouse account.',
+                            style: TextStyle(color: t.muted, fontSize: 14),
+                          ),
+                          const SizedBox(height: 20),
+                          if (errorMessage != null) ...[
+                            BannerCard(
+                              tone: AppTone.danger,
+                              icon: Icons.error_outline_rounded,
+                              title: errorMessage,
+                            ),
+                            const SizedBox(height: 16),
+                          ],
+                          if (biometrics.isOn) ...[
+                            TintedButton(
+                              key: const Key('biometric_login_button'),
+                              label: 'Sign in as ${biometrics.username}',
+                              icon: Icons.fingerprint_rounded,
+                              height: 60,
+                              onPressed: isLoading ? null : _signInWithBiometrics,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Uses your fingerprint or face. Or enter your password below.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: t.muted, fontSize: 13),
+                            ),
+                            const SizedBox(height: 20),
+                          ],
+                          TextFormField(
+                            key: const Key('username_field'),
+                            controller: _usernameController,
+                            autofillHints: const [AutofillHints.username],
+                            textInputAction: TextInputAction.next,
+                            decoration: const InputDecoration(
+                              labelText: 'Username',
+                              suffixIcon: Icon(Icons.person_outline_rounded),
+                            ),
+                            validator: (value) => (value == null || value.isEmpty)
+                                ? 'Username is required'
+                                : null,
+                          ),
+                          const SizedBox(height: 14),
+                          TextFormField(
+                            key: const Key('password_field'),
+                            controller: _passwordController,
+                            obscureText: _obscurePassword,
+                            autofillHints: const [AutofillHints.password],
+                            decoration: InputDecoration(
+                              labelText: 'Password',
+                              suffixIcon: IconButton(
+                                key: const Key('password_visibility_toggle'),
+                                icon: Icon(
+                                  _obscurePassword
+                                      ? Icons.visibility_off_outlined
+                                      : Icons.visibility_outlined,
+                                ),
+                                tooltip: _obscurePassword
+                                    ? 'Show password'
+                                    : 'Hide password',
+                                onPressed: () => setState(
+                                  () => _obscurePassword = !_obscurePassword,
+                                ),
+                              ),
+                            ),
+                            validator: (value) => (value == null || value.isEmpty)
+                                ? 'Password is required'
+                                : null,
+                          ),
+                          const SizedBox(height: 10),
+                          InkWell(
+                            onTap: () => setState(() => _rememberMe = !_rememberMe),
+                            child: Row(
+                              children: [
+                                Checkbox(
+                                  key: const Key('remember_me_checkbox'),
+                                  value: _rememberMe,
+                                  onChanged: (value) =>
+                                      setState(() => _rememberMe = value ?? false),
+                                ),
+                                const Text(
+                                  'Remember username',
+                                  style: TextStyle(fontSize: 14),
+                                ),
+                              ],
                             ),
                           ),
-                          const Expanded(
-                            child: Text(
-                              'Use my fingerprint or face next time',
-                              style: TextStyle(fontSize: 14),
+                          if (biometrics.isAvailable && !biometrics.isOn)
+                            InkWell(
+                              onTap: () =>
+                                  setState(() => _useBiometrics = !_useBiometrics),
+                              child: Row(
+                                children: [
+                                  Checkbox(
+                                    key: const Key('biometric_checkbox'),
+                                    value: _useBiometrics,
+                                    onChanged: (value) => setState(
+                                      () => _useBiometrics = value ?? false,
+                                    ),
+                                  ),
+                                  const Expanded(
+                                    child: Text(
+                                      'Use my fingerprint or face next time',
+                                      style: TextStyle(fontSize: 14),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
+                          const SizedBox(height: 14),
+                          FilledButton(
+                            key: const Key('login_button'),
+                            onPressed: isLoading ? null : _submit,
+                            child: isLoading
+                                ? const Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      SizedBox(
+                                        height: 18,
+                                        width: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                      SizedBox(width: 12),
+                                      Text('Signing In...'),
+                                    ],
+                                  )
+                                : const Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(Icons.arrow_forward_rounded, size: 18),
+                                      SizedBox(width: 8),
+                                      Text('Sign in'),
+                                    ],
+                                  ),
+                          ),
+                          const SizedBox(height: 18),
+                          Center(
+                            child: Text(
+                              'Need access? Contact your administrator',
+                              style: TextStyle(
+                                color: t.primary,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+                          Divider(color: t.border),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Icon(Icons.verified_user_outlined, size: 18, color: t.muted),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Secure workspace',
+                                style: TextStyle(color: t.muted, fontSize: 12),
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                    ),
-                  const SizedBox(height: 14),
-                  FilledButton(
-                    key: const Key('login_button'),
-                    onPressed: isLoading ? null : _submit,
-                    child: isLoading
-                        ? const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              SizedBox(
-                                height: 18,
-                                width: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              ),
-                              SizedBox(width: 12),
-                              Text('Signing In...'),
-                            ],
-                          )
-                        : const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.arrow_forward_rounded, size: 18),
-                              SizedBox(width: 8),
-                              Text('Sign in'),
-                            ],
-                          ),
-                  ),
-                  const SizedBox(height: 18),
-                  Center(
-                    child: Text(
-                      'Need access? Contact your administrator',
-                      style: TextStyle(
-                        color: t.primary,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  Divider(color: t.border),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Icon(Icons.verified_user_outlined, size: 18, color: t.muted),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Secure workspace',
-                        style: TextStyle(color: t.muted, fontSize: 12),
-                      ),
                     ],
                   ),
-                ],
+                ),
               ),
             ),
           ),

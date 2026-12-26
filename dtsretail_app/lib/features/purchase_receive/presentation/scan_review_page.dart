@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../shared/widgets/app_components.dart';
+import '../../../shared/widgets/panel_columns.dart';
 import '../../authentication/presentation/providers/auth_providers.dart';
 import '../data/receive_repository.dart';
 import '../domain/receive_models.dart';
@@ -78,62 +79,64 @@ class _ScanReviewPageState extends ConsumerState<ScanReviewPage> {
             ),
             const SizedBox(height: 12),
           ],
-          for (final (i, match) in _matches.indexed)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: AppCard(
-                selected: _accepted.contains(i),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(match.line?.description ?? match.scanned.description,
-                              style: const TextStyle(fontWeight: FontWeight.w700)),
-                        ),
-                        StatusPill(
-                          label: switch (match.kind) {
-                            MatchKind.sure => 'Matched',
-                            MatchKind.check => 'Check',
-                            MatchKind.none => _created.containsKey(i) ? 'Product added' : 'Not on order',
-                          },
-                          tone: switch (match.kind) {
-                            MatchKind.sure => AppTone.success,
-                            MatchKind.check => AppTone.warning,
-                            MatchKind.none => AppTone.info,
-                          },
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Read "${match.scanned.description}" · qty ${match.scanned.quantity.toStringAsFixed(0)}',
-                      style: TextStyle(color: t.muted, fontSize: 12),
-                    ),
-                    if (match.line != null)
-                      CheckboxListTile(
-                        contentPadding: EdgeInsets.zero,
-                        controlAffinity: ListTileControlAffinity.leading,
-                        title: Text('Use for ${match.line!.docNo}', style: const TextStyle(fontSize: 13)),
-                        value: _accepted.contains(i),
-                        onChanged: match.scanned.quantity <= 0
-                            ? null
-                            : (on) => setState(() => on == true ? _accepted.add(i) : _accepted.remove(i)),
-                      )
-                    else if (_created.containsKey(i))
-                      Text('Code ${_created[i]}. Raise a purchase order to receive it.',
-                          style: TextStyle(color: t.muted, fontSize: 12))
-                    else
-                      TextButton.icon(
-                        onPressed: () => _addProduct(i),
-                        icon: const Icon(Icons.add_rounded),
-                        label: const Text('Add as product'),
+          CardGrid(
+            gap: 10,
+            children: [
+              for (final (i, match) in _matches.indexed)
+                AppCard(
+                  selected: _accepted.contains(i),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(match.line?.description ?? match.scanned.description,
+                                style: const TextStyle(fontWeight: FontWeight.w700)),
+                          ),
+                          StatusPill(
+                            label: switch (match.kind) {
+                              MatchKind.sure => 'Matched',
+                              MatchKind.check => 'Check',
+                              MatchKind.none => _created.containsKey(i) ? 'Product added' : 'Not on order',
+                            },
+                            tone: switch (match.kind) {
+                              MatchKind.sure => AppTone.success,
+                              MatchKind.check => AppTone.warning,
+                              MatchKind.none => AppTone.info,
+                            },
+                          ),
+                        ],
                       ),
-                  ],
+                      const SizedBox(height: 4),
+                      Text(
+                        'Read "${match.scanned.description}" · qty ${match.scanned.quantity.toStringAsFixed(0)}',
+                        style: TextStyle(color: t.muted, fontSize: 12),
+                      ),
+                      if (match.line != null)
+                        CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          title: Text('Use for ${match.line!.docNo}', style: const TextStyle(fontSize: 13)),
+                          value: _accepted.contains(i),
+                          onChanged: match.scanned.quantity <= 0
+                              ? null
+                              : (on) => setState(() => on == true ? _accepted.add(i) : _accepted.remove(i)),
+                        )
+                      else if (_created.containsKey(i))
+                        Text('Code ${_created[i]}. Raise a purchase order to receive it.',
+                            style: TextStyle(color: t.muted, fontSize: 12))
+                      else
+                        TextButton.icon(
+                          onPressed: () => _addProduct(i),
+                          icon: const Icon(Icons.add_rounded),
+                          label: const Text('Add as product'),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-            ),
+            ],
+          ),
         ],
       ),
       bottomNavigationBar: SafeArea(

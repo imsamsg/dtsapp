@@ -1,196 +1,428 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../app/theme/app_theme.dart';
+import '../../features/authentication/domain/entities/auth_session.dart';
 import '../../features/authentication/presentation/providers/auth_providers.dart';
-import 'app_components.dart';
+import 'app_bottom_navigation.dart';
 import 'company_switcher_sheet.dart';
 
-class AppDrawer extends ConsumerWidget {
+const _resize = Duration(milliseconds: 260);
+const _gradient = LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: [Color(0xFF4338CA), Color(0xFF7C3AED)],
+);
+
+/// Whether the tablet menu is folded down to its icons.
+final sideMenuFoldedProvider = StateProvider<bool>((ref) => false);
+
+/// The menu on phones, opened from the header.
+class AppDrawer extends StatelessWidget {
   const AppDrawer({super.key, required this.currentPath});
+
+  final String currentPath;
+
+  @override
+  Widget build(BuildContext context) {
+    return Drawer(
+      backgroundColor: context.tokens.surface,
+      width: math.min(MediaQuery.sizeOf(context).width * .82, 320),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.horizontal(right: Radius.circular(28))),
+      child: SafeArea(child: _Menu(currentPath: currentPath, inDrawer: true, folded: false)),
+    );
+  }
+}
+
+/// The menu on tablets. Always beside the screen; folds down to icons.
+class AppSideMenu extends ConsumerWidget {
+  const AppSideMenu({super.key, required this.currentPath});
 
   final String currentPath;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
+    final folded = ref.watch(sideMenuFoldedProvider);
+    return Material(
+      color: t.surface,
+      child: SafeArea(
+        right: false,
+        child: AnimatedContainer(
+          duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : _resize,
+          curve: Curves.easeOutCubic,
+          width: folded ? 85 : 264,
+          decoration: BoxDecoration(
+            border: Border(right: BorderSide(color: t.border)),
+          ),
+          child: _Menu(currentPath: currentPath, inDrawer: false, folded: folded),
+        ),
+      ),
+    );
+  }
+}
+
+class _Menu extends ConsumerWidget {
+  const _Menu({required this.currentPath, required this.inDrawer, required this.folded});
+
+  final String currentPath;
+  final bool inDrawer;
+  final bool folded;
+
+  static const _pages = [
+    (Icons.grid_view_rounded, 'Overview', '/dashboard'),
+    (Icons.inventory_2_outlined, 'Products', '/products'),
+    (Icons.fact_check_outlined, 'Stock counts', '/stock-counts'),
+    (Icons.move_to_inbox_outlined, 'Purchase receive', '/receive'),
+    (Icons.local_shipping_outlined, 'Stock picks', '/stock-picks'),
+    (Icons.desktop_windows_outlined, 'POS shifts', '/pos-shifts'),
+  ];
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(authStateProvider);
     final session = auth is AuthAuthenticated ? auth.session : null;
 
-    return Drawer(
-      backgroundColor: t.surface,
-      width: MediaQuery.of(context).size.width * .82,
-      shape: const RoundedRectangleBorder(),
-      child: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
-          children: [
-            Row(
-              children: [
-                Text(
-                  'DTS Retail',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-                ),
-                const Spacer(),
-                IconButton(
-                  tooltip: 'Close menu',
-                  icon: Icon(Icons.close_rounded, color: t.text),
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ],
+    void open(String path) {
+      if (inDrawer) Navigator.of(context).pop();
+      if (currentPath != path) context.go(path);
+    }
+
+    final rows = <Widget>[
+      _title(context, ref),
+      if (session != null) _UserCard(session: session, folded: folded),
+      if (!inDrawer)
+        _Item(
+          icon: Icons.qr_code_scanner_rounded,
+          label: 'Scan barcode',
+          folded: folded,
+          filled: true,
+          onTap: () => scanProduct(context, ref),
+        ),
+      _Caption('WORKSPACE', folded: folded),
+      for (final (icon, label, path) in _pages)
+        _Item(
+          icon: icon,
+          label: label,
+          folded: folded,
+          selected: currentPath.startsWith(path),
+          onTap: () => open(path),
+        ),
+      _Caption('ACCOUNT', folded: folded),
+      if (session != null && ref.watch(canSwitchCompanyProvider))
+        _Item(
+          key: const ValueKey('switch-company'),
+          icon: Icons.apartment_rounded,
+          label: 'Switch company',
+          folded: folded,
+          onTap: () {
+            if (inDrawer) Navigator.of(context).pop();
+            showModalBottomSheet<void>(
+              context: context,
+              isScrollControlled: true,
+              constraints: const BoxConstraints(maxWidth: 560),
+              builder: (_) => const CompanySwitcherSheet(),
+            );
+          },
+        ),
+      _Item(
+        icon: Icons.settings_outlined,
+        label: 'Settings',
+        folded: folded,
+        selected: currentPath.startsWith('/settings'),
+        onTap: () => open('/settings'),
+      ),
+    ];
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+      children: [for (final (index, row) in rows.indexed) _Entrance(key: row.key, index: index, child: row)],
+    );
+  }
+
+  Widget _title(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
+    return Row(
+      children: [
+        if (!folded)
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(left: 10),
+              child: Text(
+                'DTS Retail',
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.clip,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+              ),
             ),
-            if (session != null) ...[
-              const SizedBox(height: 12),
-              AppCard(
+          )
+        else
+          const SizedBox(width: 6),
+        IconButton(
+          tooltip: inDrawer
+              ? 'Close menu'
+              : folded
+              ? 'Expand menu'
+              : 'Fold menu',
+          icon: Icon(
+            inDrawer
+                ? Icons.close_rounded
+                : folded
+                ? Icons.menu_rounded
+                : Icons.menu_open_rounded,
+            color: t.text,
+          ),
+          onPressed: inDrawer
+              ? () => Navigator.of(context).pop()
+              : () => ref.read(sideMenuFoldedProvider.notifier).state = !folded,
+        ),
+      ],
+    );
+  }
+}
+
+/// Fades and slides a row in, each a little after the one above it.
+class _Entrance extends StatelessWidget {
+  const _Entrance({super.key, required this.index, required this.child});
+
+  final int index;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    final delay = index * 35;
+    final total = 320 + delay;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: total),
+      curve: Interval(delay / total, 1, curve: Curves.easeOutCubic),
+      child: child,
+      builder: (_, value, child) => Opacity(
+        opacity: value,
+        child: Transform.translate(offset: Offset(-24 * (1 - value), 0), child: child),
+      ),
+    );
+  }
+}
+
+class _UserCard extends StatelessWidget {
+  const _UserCard({required this.session, required this.folded});
+
+  final AuthSession session;
+  final bool folded;
+
+  @override
+  Widget build(BuildContext context) {
+    final initials = [
+      session.firstName,
+      session.lastName,
+    ].map((name) => name.trim().characters.firstOrNull ?? '').join().toUpperCase();
+    return Container(
+      margin: const EdgeInsets.only(top: 8, bottom: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+      decoration: BoxDecoration(
+        gradient: _gradient,
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        boxShadow: const [BoxShadow(color: Color(0x334338CA), blurRadius: 16, offset: Offset(0, 6))],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: Colors.white24,
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white54),
+            ),
+            child: Text(
+              initials.isEmpty ? '?' : initials,
+              style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700),
+            ),
+          ),
+          Expanded(
+            child: _Foldable(
+              folded: folded,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       session.fullName,
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                     Text(
                       '${session.roleName} · ${session.branchId}',
-                      style: TextStyle(color: t.muted, fontSize: 13),
-                    ),
-                    const SizedBox(height: 10),
-                    const Align(
-                      alignment: Alignment.centerLeft,
-                      child: StatusPill(
-                        label: 'Active session',
-                        tone: AppTone.success,
-                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Color(0xE6FFFFFF), fontSize: 12.5),
                     ),
                   ],
                 ),
               ),
-            ],
-            const SizedBox(height: 20),
-            Text(
-              'WORKSPACE',
-              style: TextStyle(
-                color: t.muted,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-              ),
             ),
-            const SizedBox(height: 8),
-            _DrawerItem(
-              icon: Icons.grid_view_rounded,
-              label: 'Overview',
-              selected: currentPath == '/dashboard',
-              onTap: () => _navigate(context, '/dashboard'),
-            ),
-            _DrawerItem(
-              icon: Icons.inventory_2_outlined,
-              label: 'Products',
-              selected: currentPath.startsWith('/products'),
-              onTap: () => _navigate(context, '/products'),
-            ),
-            _DrawerItem(
-              icon: Icons.fact_check_outlined,
-              label: 'Stock counts',
-              selected: currentPath.startsWith('/stock-counts'),
-              onTap: () => _navigate(context, '/stock-counts'),
-            ),
-            _DrawerItem(
-              icon: Icons.move_to_inbox_outlined,
-              label: 'Purchase receive',
-              selected: currentPath.startsWith('/receive'),
-              onTap: () => _navigate(context, '/receive'),
-            ),
-            _DrawerItem(
-              icon: Icons.local_shipping_outlined,
-              label: 'Stock picks',
-              selected: currentPath.startsWith('/stock-picks'),
-              onTap: () => _navigate(context, '/stock-picks'),
-            ),
-            _DrawerItem(
-              icon: Icons.desktop_windows_outlined,
-              label: 'POS shifts',
-              selected: currentPath.startsWith('/pos-shifts'),
-              onTap: () => _navigate(context, '/pos-shifts'),
-            ),
-            if (session != null && ref.watch(canSwitchCompanyProvider))
-              _DrawerItem(
-                icon: Icons.apartment_rounded,
-                label: 'Switch company',
-                selected: false,
-                onTap: () {
-                  Navigator.of(context).pop();
-                  showModalBottomSheet<void>(
-                    context: context,
-                    isScrollControlled: true,
-                    builder: (_) => const CompanySwitcherSheet(),
-                  );
-                },
-              ),
-            const Divider(height: 28),
-            _DrawerItem(
-              icon: Icons.settings_outlined,
-              label: 'Settings',
-              selected: currentPath.startsWith('/settings'),
-              onTap: () => _navigate(context, '/settings'),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
+}
 
-  void _navigate(BuildContext context, String path) {
-    Navigator.of(context).pop();
-    if (currentPath != path) context.go(path);
+class _Caption extends StatelessWidget {
+  const _Caption(this.text, {required this.folded});
+
+  final String text;
+  final bool folded;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 14, 10, 6),
+      child: Stack(
+        alignment: Alignment.centerLeft,
+        children: [
+          _Foldable(
+            folded: folded,
+            child: Text(
+              text,
+              maxLines: 1,
+              softWrap: false,
+              style: TextStyle(color: t.muted, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .8),
+            ),
+          ),
+          if (folded) Divider(height: 1, color: t.border),
+        ],
+      ),
+    );
   }
 }
 
-class _DrawerItem extends StatelessWidget {
-  const _DrawerItem({
+/// Fades out what does not fit beside the icons.
+class _Foldable extends StatelessWidget {
+  const _Foldable({required this.folded, required this.child});
+
+  final bool folded;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ClipRect(
+    child: AnimatedOpacity(
+      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : _resize,
+      opacity: folded ? 0 : 1,
+      child: child,
+    ),
+  );
+}
+
+class _Item extends StatelessWidget {
+  const _Item({
+    super.key,
     required this.icon,
     required this.label,
-    required this.selected,
+    required this.folded,
     required this.onTap,
+    this.selected = false,
+    this.filled = false,
   });
 
   final IconData icon;
   final String label;
+  final bool folded;
   final bool selected;
+
+  /// Drawn as the main action rather than as a page.
+  final bool filled;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final color = selected ? t.primary : t.text;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Material(
-        color: selected ? t.tint : Colors.transparent,
-        borderRadius: BorderRadius.circular(AppRadii.control),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadii.control),
-          onTap: onTap,
-          child: SizedBox(
-            height: 48,
-            child: Row(
-              children: [
-                const SizedBox(width: 12),
-                Icon(icon, size: 22, color: selected ? t.primary : t.muted),
-                const SizedBox(width: 16),
-                Text(
-                  label,
-                  style: TextStyle(
-                    color: color,
-                    fontSize: 15,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+    final still = MediaQuery.disableAnimationsOf(context);
+    final radius = BorderRadius.circular(AppRadii.control);
+    final color = filled
+        ? Colors.white
+        : selected
+        ? t.primary
+        : t.text;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Tooltip(
+        message: folded ? label : '',
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: radius,
+            clipBehavior: Clip.antiAlias,
+            child: AnimatedContainer(
+              duration: still ? Duration.zero : _resize,
+              curve: Curves.easeOutCubic,
+              decoration: BoxDecoration(
+                color: filled
+                    ? t.fill
+                    : selected
+                    ? t.tint
+                    : t.tint.withValues(alpha: 0),
+                borderRadius: radius,
+              ),
+              child: InkWell(
+                onTap: onTap,
+                child: SizedBox(
+                  height: 50,
+                  child: Stack(
+                    alignment: Alignment.centerLeft,
+                    children: [
+                      AnimatedContainer(
+                        duration: still ? Duration.zero : _resize,
+                        curve: Curves.easeOutCubic,
+                        width: 4,
+                        height: selected ? 24 : 0,
+                        decoration: BoxDecoration(
+                          color: t.fill,
+                          borderRadius: const BorderRadius.horizontal(right: Radius.circular(4)),
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          SizedBox(
+                            width: 60,
+                            child: AnimatedScale(
+                              duration: still ? Duration.zero : _resize,
+                              curve: Curves.easeOutBack,
+                              scale: selected ? 1.12 : 1,
+                              child: Icon(icon, size: 22, color: filled || selected ? color : t.muted),
+                            ),
+                          ),
+                          Expanded(
+                            child: _Foldable(
+                              folded: folded,
+                              child: Text(
+                                label,
+                                maxLines: 1,
+                                softWrap: false,
+                                style: TextStyle(
+                                  color: color,
+                                  fontSize: 15,
+                                  fontWeight: selected || filled ? FontWeight.w700 : FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
-              ],
+              ),
             ),
           ),
         ),

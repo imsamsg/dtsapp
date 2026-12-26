@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
+import '../../../../shared/widgets/panel_columns.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
 import '../../domain/entities/product_filter.dart';
 import '../widgets/product_filter_option_sheet.dart';
@@ -107,6 +108,35 @@ class _ProductFilterPageState extends ConsumerState<ProductFilterPage> {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final findBy = _section('Find by', [
+      SegmentedTabs(
+        labels: [for (final mode in ProductMatchMode.values) mode.label],
+        selected: _matchMode.index,
+        onChanged: (index) => setState(() => _matchMode = ProductMatchMode.values[index]),
+      ),
+      Text('Applies to code and title', style: TextStyle(color: t.muted, fontSize: 12)),
+      _pair(_textField(_code, 'SKU / code'), _picker(ProductFilterField.productType)),
+      _textField(_title, 'Title', hint: 'Book or magazine title'),
+    ]);
+    final catalogue = _section('Catalogue', [
+      _picker(ProductFilterField.category),
+      _picker(ProductFilterField.publisher),
+      _pair(_picker(ProductFilterField.binding), _picker(ProductFilterField.originCurrency)),
+      _picker(ProductFilterField.supplier),
+    ]);
+    final price = _section('Price and channel', [
+      _pair(_priceField(_minPrice, 'Lowest price'), _priceField(_maxPrice, 'Highest price')),
+      if (_priceError != null) Text(_priceError!, style: TextStyle(color: t.dangerFg, fontSize: 13)),
+      _toggle('Nett price only', _nettOnly, (value) => _nettOnly = value),
+      _toggle('On Shopify only', _shopifyOnly, (value) => _shopifyOnly = value),
+    ]);
+    final status = _section('Status', [
+      SegmentedTabs(
+        labels: ['Any', for (final status in ProductFilterStatus.values) status.label],
+        selected: _status == null ? 0 : _status!.index + 1,
+        onChanged: (index) => setState(() => _status = index == 0 ? null : ProductFilterStatus.values[index - 1]),
+      ),
+    ]);
     return AppPageScaffold(
       currentPath: '/products',
       eyebrow: 'Catalogue',
@@ -143,38 +173,12 @@ class _ProductFilterPageState extends ConsumerState<ProductFilterPage> {
         children: [
           Text('Leave a field on Any to ignore it.', style: TextStyle(color: t.muted, fontSize: 14)),
           const SizedBox(height: 12),
-          _section('Find by', [
-            SegmentedTabs(
-              labels: [for (final mode in ProductMatchMode.values) mode.label],
-              selected: _matchMode.index,
-              onChanged: (index) => setState(() => _matchMode = ProductMatchMode.values[index]),
-            ),
-            Text('Applies to code and title', style: TextStyle(color: t.muted, fontSize: 12)),
-            _pair(_textField(_code, 'SKU / code'), _picker(ProductFilterField.productType)),
-            _textField(_title, 'Title', hint: 'Book or magazine title'),
-          ]),
-          const SizedBox(height: 14),
-          _section('Catalogue', [
-            _picker(ProductFilterField.category),
-            _picker(ProductFilterField.publisher),
-            _pair(_picker(ProductFilterField.binding), _picker(ProductFilterField.originCurrency)),
-            _picker(ProductFilterField.supplier),
-          ]),
-          const SizedBox(height: 14),
-          _section('Price and channel', [
-            _pair(_priceField(_minPrice, 'Lowest price'), _priceField(_maxPrice, 'Highest price')),
-            if (_priceError != null) Text(_priceError!, style: TextStyle(color: t.dangerFg, fontSize: 13)),
-            _toggle('Nett price only', _nettOnly, (value) => _nettOnly = value),
-            _toggle('On Shopify only', _shopifyOnly, (value) => _shopifyOnly = value),
-          ]),
-          const SizedBox(height: 14),
-          _section('Status', [
-            SegmentedTabs(
-              labels: ['Any', for (final status in ProductFilterStatus.values) status.label],
-              selected: _status == null ? 0 : _status!.index + 1,
-              onChanged: (index) => setState(() => _status = index == 0 ? null : ProductFilterStatus.values[index - 1]),
-            ),
-          ]),
+          PanelColumns(
+            gap: 14,
+            left: [findBy, price],
+            right: [catalogue, status],
+            single: [findBy, catalogue, price, status],
+          ),
         ],
       ),
     );

@@ -24,6 +24,7 @@ enum ProductFilterField {
   category('Category'),
   publisher('Publisher'),
   binding('Binding'),
+  language('Language'),
   originCurrency('Origin currency'),
   supplier('Supplier');
 

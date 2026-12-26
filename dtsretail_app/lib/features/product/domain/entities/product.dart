@@ -27,6 +27,7 @@ class Product {
     this.publicationPrice = 0,
     this.publicationCurrency = '',
     this.publicationDate = '',
+    this.publishedOn,
     this.pages = 0,
     this.weight = 0,
     this.length = 0,
@@ -61,6 +62,9 @@ class Product {
 
   /// As precise as the catalogue has it: a full date, a month or only a year.
   final String publicationDate;
+
+  /// Set only when the catalogue has the full date.
+  final DateTime? publishedOn;
   final int pages;
 
   /// Kilograms.

@@ -6,6 +6,7 @@ import '../../../core/widgets/app_error_view.dart';
 import '../../../shared/widgets/app_components.dart';
 import '../../../shared/widgets/app_page_scaffold.dart';
 import '../../../shared/widgets/empty_results_view.dart';
+import '../../../shared/widgets/panel_columns.dart';
 import '../../authentication/presentation/providers/auth_providers.dart';
 import '../data/receive_repository.dart';
 
@@ -54,27 +55,30 @@ class _ReceiveSuppliersPageState extends ConsumerState<ReceiveSuppliersPage> {
               children: [
                 AppSearchField(hint: 'Search supplier', onChanged: (v) => setState(() => _search = v)),
                 const SizedBox(height: 12),
-                for (final s in list)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: AppCard(
-                      onTap: () => context.push('/receive/${Uri.encodeComponent(s.code)}'),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(s.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                                Text('${s.poCount} open order(s)', style: TextStyle(color: t.muted, fontSize: 12)),
-                              ],
+                CardGrid(
+                  gap: 10,
+                  children: [
+                    for (final s in list)
+                      AppCard(
+                        onTap: () => context.push('/receive/${Uri.encodeComponent(s.code)}'),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(s.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                                  Text('${s.poCount} open order(s)', style: TextStyle(color: t.muted, fontSize: 12)),
+                                ],
+                              ),
                             ),
-                          ),
-                          StatusPill(label: '${s.pendingQty} due', tone: AppTone.info),
-                        ],
+                            StatusPill(label: '${s.pendingQty} due', tone: AppTone.info),
+                          ],
+                        ),
                       ),
-                    ),
-                  ),
+                  ],
+                ),
               ],
             ),
           );

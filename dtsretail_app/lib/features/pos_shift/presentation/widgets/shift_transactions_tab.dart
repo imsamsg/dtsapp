@@ -6,6 +6,7 @@ import '../../../../core/services/barcode_scanner_service.dart';
 import '../../../../core/widgets/app_error_view.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/empty_results_view.dart';
+import '../../../../shared/widgets/panel_columns.dart';
 import '../../domain/entities/shift_bill.dart';
 import '../shift_format.dart';
 import 'shift_bill_card.dart';
@@ -97,16 +98,16 @@ class _ShiftTransactionsTabState extends ConsumerState<ShiftTransactionsTab> {
       );
     }
     final total = matches.fold(0.0, (sum, bill) => sum + bill.total);
-    return ListView.separated(
+    return CardListView(
       key: const PageStorageKey('shift_transactions'),
-      physics: const AlwaysScrollableScrollPhysics(),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-      itemCount: matches.length + 1,
-      separatorBuilder: (_, _) => const SizedBox(height: 8),
+      gap: 8,
+      equalHeight: false,
+      header: _ResultLine(shown: matches.length, all: bills.length, total: total),
+      itemCount: matches.length,
       itemBuilder: (context, i) {
-        if (i == 0) return _ResultLine(shown: matches.length, all: bills.length, total: total);
-        final bill = matches[i - 1];
+        final bill = matches[i];
         final expanded = _isExpanded(bill);
         return ShiftBillCard(
           key: ValueKey(bill.transId),

@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/api/api_exception.dart';
 import '../../../../core/services/barcode_scanner_service.dart';
@@ -9,6 +10,7 @@ import '../../../../core/services/photo_picker.dart';
 import '../../../../core/widgets/app_error_view.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
+import '../../../../shared/widgets/panel_columns.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/entities/product_filter.dart';
@@ -19,8 +21,25 @@ import '../widgets/product_filter_option_sheet.dart';
 import '../widgets/product_image.dart';
 import '../widgets/product_image_viewer.dart';
 import '../widgets/product_info_tab.dart';
+import '../widgets/product_section.dart';
 import '../widgets/product_tabs.dart';
 
+/// Edits one [section] of [product] in a panel over the current page.
+Future<void> showProductSectionEditor(
+  BuildContext context, {
+  required Product product,
+  required ProductSection section,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    constraints: const BoxConstraints(maxWidth: 600),
+    builder: (_) => _EditForm(product: product, section: section),
+  );
+}
+
+/// Edits every section on one page.
 class ProductEditPage extends ConsumerWidget {
   const ProductEditPage({super.key, required this.companyId, required this.productTypeCode, required this.productCode});
 
@@ -56,9 +75,12 @@ class ProductEditPage extends ConsumerWidget {
 }
 
 class _EditForm extends ConsumerStatefulWidget {
-  const _EditForm({required this.product});
+  const _EditForm({required this.product, this.section});
 
   final Product product;
+
+  /// The only section shown, or null for all of them on a full page.
+  final ProductSection? section;
 
   @override
   ConsumerState<_EditForm> createState() => _EditFormState();
@@ -82,6 +104,8 @@ class _EditFormState extends ConsumerState<_EditForm> {
       ('productDimLength', _measure(_product.length)),
       ('productDimWidth', _measure(_product.width)),
       ('productDimHeight', _measure(_product.height)),
+      ('productIsbn13', _product.isbn13),
+      ('productOriginPrice', _product.publicationPrice > 0 ? _product.publicationPrice.toStringAsFixed(2) : ''),
       ('productPriceWgst', _product.priceWithGst.toStringAsFixed(2)),
       ('productPriceWogst', _product.priceWithoutGst.toStringAsFixed(2)),
       ('productCost', _product.cost.toStringAsFixed(2)),
@@ -92,6 +116,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
   /// These are whole numbers on the server.
   static const _integers = {'pages', 'productReorderLevel'};
   static const _decimals = {
+    'productOriginPrice',
     'productWeight',
     'productDimLength',
     'productDimWidth',
@@ -101,8 +126,21 @@ class _EditFormState extends ConsumerState<_EditForm> {
     'productCost',
   };
 
-  late final _binding = ProductFilterOption(code: _product.bindingCode);
-  late ProductFilterOption _newBinding = _binding;
+  /// Server field name -> the list it is chosen from, the table that describes
+  /// its code and the code it started with.
+  late final Map<String, (ProductFilterField, String, String)> _choices = {
+    'prdsubcategorycode1': (ProductFilterField.category, 'productcategory', _product.categoryCode),
+    'productBrand': (ProductFilterField.publisher, 'publisher', _product.productBrand),
+    'languageCode': (ProductFilterField.language, 'language', _product.languageCode),
+    'productOriginCurr': (ProductFilterField.originCurrency, 'currency', _product.publicationCurrency),
+    'bindingCode': (ProductFilterField.binding, 'binding', _product.bindingCode),
+  };
+  late final Map<String, ProductFilterOption> _chosen = {
+    for (final MapEntry(:key, value: (_, _, code)) in _choices.entries) key: ProductFilterOption(code: code),
+  };
+
+  DateTime? _publishedOn;
+  late ProductStatus _status = _product.status;
 
   late bool _nett = _product.isNettPrice;
 
@@ -113,13 +151,18 @@ class _EditFormState extends ConsumerState<_EditForm> {
 
   Product get _product => widget.product;
 
+  bool _shows(ProductSection section) => widget.section == null || widget.section == section;
+
   /// Book fields create a book record on the server, so other types only show
   /// them when they already have one.
   bool get _isBook =>
       _product.productTypeCode == 'BOOK' ||
       _product.author.isNotEmpty ||
       _product.pages > 0 ||
-      _product.bindingCode.isNotEmpty;
+      _product.bindingCode.isNotEmpty ||
+      _product.languageCode.isNotEmpty ||
+      _product.isbn13.isNotEmpty ||
+      _product.publicationDate.isNotEmpty;
 
   @override
   void initState() {
@@ -133,6 +176,8 @@ class _EditFormState extends ConsumerState<_EditForm> {
   /// Works the price without GST out of the price with it. The saved figure
   /// stays until the price is changed, unless there is none yet.
   void _fillPriceWithoutGst() {
+    // Nothing may change in a section that is not on screen.
+    if (!_shows(ProductSection.pricing)) return;
     final rate = _gstRate;
     if (rate == null) return;
     final (priceBefore, price) = _fields['productPriceWgst']!;
@@ -153,7 +198,15 @@ class _EditFormState extends ConsumerState<_EditForm> {
     super.dispose();
   }
 
-  Widget _field(String key, String label, {Widget? suffix, String? prefix, String? unit, String? helper, int maxLines = 1}) {
+  Widget _field(
+    String key,
+    String label, {
+    Widget? suffix,
+    String? prefix,
+    String? unit,
+    String? helper,
+    int maxLines = 1,
+  }) {
     final readOnly = helper != null;
     final integer = _integers.contains(key);
     final numeric = integer || _decimals.contains(key);
@@ -204,15 +257,28 @@ class _EditFormState extends ConsumerState<_EditForm> {
     }
   }
 
-  Future<void> _pickBinding() async {
+  Future<void> _choose(String key) async {
     final choice = await showProductFilterOptions(
       context,
       companyId: _product.companyId,
-      field: ProductFilterField.binding,
-      selected: _newBinding,
+      field: _choices[key]!.$1,
+      selected: _chosen[key],
       allowAny: false,
     );
-    if (choice?.option case final option? when mounted) setState(() => _newBinding = option);
+    if (choice?.option case final option? when mounted) setState(() => _chosen[key] = option);
+  }
+
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final current = _publishedOn ?? _product.publishedOn ?? now;
+    final first = DateTime(1800), last = DateTime(now.year + 5, 12, 31);
+    final date = await showDatePicker(
+      context: context,
+      initialDate: current.isBefore(first) || current.isAfter(last) ? now : current,
+      firstDate: first,
+      lastDate: last,
+    );
+    if (date != null && mounted) setState(() => _publishedOn = date);
   }
 
   Future<void> _save() async {
@@ -226,7 +292,17 @@ class _EditFormState extends ConsumerState<_EditForm> {
     final changes = <String, dynamic>{
       for (final MapEntry(:key, value: (initial, controller)) in _fields.entries)
         if (controller.text.trim() != initial) key: _parse(key, controller.text.trim()),
-      if (_newBinding != _binding) 'bindingCode': _newBinding.code,
+      for (final MapEntry(:key, value: (_, _, code)) in _choices.entries)
+        if (_chosen[key]!.code != code) key: _chosen[key]!.code,
+      if (_publishedOn case final date?) ...{
+        'productPubDate': DateFormat('yyyy-MM-dd').format(date),
+        'publishMonth': date.month,
+        'publishYear': date.year,
+      },
+      if (_status != _product.status) ...{
+        'discountinueYN': _status == ProductStatus.discontinued,
+        if (_status != ProductStatus.discontinued) 'enableyn': _status == ProductStatus.active,
+      },
       if (_nett != _product.isNettPrice) 'productPriceNettYN': _nett,
     };
     final photo = _photo;
@@ -271,90 +347,155 @@ class _EditFormState extends ConsumerState<_EditForm> {
     // The rate can arrive after the price was changed.
     ref.listen(gstRateProvider(_product.companyId), (_, _) => _fillPriceWithoutGst());
     final gstRate = _product.isTaxable ? ref.watch(gstRateProvider(_product.companyId)).valueOrNull : 0.0;
+    return switch (widget.section) {
+      null => _page(gstRate),
+      final section => _panel(section, gstRate),
+    };
+  }
+
+  Widget _page(double? gstRate) {
+    Widget card(ProductSection section) => AppCard(
+      tone: section == ProductSection.pricing && _nett ? AppTone.nett : null,
+      child: _stack([TabHeading(icon: section.icon, title: section.title), ..._content(section, gstRate)]),
+    );
     return AppPageScaffold(
       currentPath: '/products',
-      eyebrow: widget.product.productCode,
+      eyebrow: _product.productCode,
       title: 'Edit product',
       showBack: true,
       showWarehouse: false,
-      bottomBar: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (_error != null) ...[
-            BannerCard(tone: AppTone.danger, icon: Icons.error_outline_rounded, title: _error!),
-            const SizedBox(height: 10),
-          ],
-          FilledButton(onPressed: _saving ? null : _save, child: Text(_saving ? 'Saving…' : 'Save changes')),
-        ],
-      ),
+      bottomBar: _saveBar(),
       body: Form(
         key: _formKey,
         // Not a lazy list: every box must exist for the form to check it.
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _section(Icons.image_outlined, 'Image', [_imageRow()]),
-              const SizedBox(height: 12),
-              _section(Icons.info_outline_rounded, 'Product info', [
-                _field('productTitle', 'Title', maxLines: 3),
-                _field(
-                  'productBarcode',
-                  'Barcode',
-                  suffix: IconButton(
-                    tooltip: 'Scan barcode',
-                    icon: const Icon(Icons.qr_code_scanner_rounded),
-                    onPressed: () async {
-                      final code = await ref.read(barcodeScannerServiceProvider).scan(context);
-                      if (code != null) _fields['productBarcode']!.$2.text = code;
-                    },
-                  ),
-                ),
-                _row([_field('productUOM', 'Unit'), _field('productReorderLevel', 'Reorder level')]),
-                if (_isBook) ...[
-                  _field('productAuthor', 'Authors'),
-                  _row([_field('pages', 'Pages'), _bindingPicker()]),
-                ],
-                _field('productWeight', 'Weight', unit: 'kg'),
-                _row([
-                  _field('productDimLength', 'Length cm'),
-                  _field('productDimWidth', 'Width cm'),
-                  _field('productDimHeight', 'Height cm'),
-                ]),
-              ]),
-              const SizedBox(height: 12),
-              _section(Icons.sell_outlined, 'Pricing', tone: _nett ? AppTone.nett : null, [
-                _nettSwitch(),
-                _row([
-                  _field('productPriceWgst', 'Incl. GST', prefix: '\$ '),
-                  _field(
-                    'productPriceWogst',
-                    'Excl. GST',
-                    prefix: '\$ ',
-                    // Typed by hand only when the rate cannot be read.
-                    helper: switch (gstRate) {
-                      null => null,
-                      0 => 'Auto, no GST',
-                      final rate => 'Auto, GST ${formatMeasure(rate)}%',
-                    },
-                  ),
-                ]),
-                if (ref.watch(canViewCostProvider).valueOrNull ?? false) ...[
-                  _field('productCost', 'Cost', prefix: '\$ '),
-                  _margin(),
-                ] else
-                  const InputDecorator(
-                    decoration: InputDecoration(labelText: 'Cost'),
-                    child: CostText(''),
-                  ),
-              ]),
-            ],
+          child: PanelColumns(
+            left: [card(ProductSection.image), card(ProductSection.basics), card(ProductSection.pricing)],
+            right: [card(ProductSection.details), card(ProductSection.physical)],
           ),
         ),
       ),
     );
   }
+
+  Widget _panel(ProductSection section, double? gstRate) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 8, 8),
+            child: TabHeading(
+              icon: section.icon,
+              title: 'Edit ${section.title.toLowerCase()}',
+              caption: _product.productTitle,
+              trailing: IconButton(
+                tooltip: 'Close',
+                icon: const Icon(Icons.close_rounded),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ),
+          ),
+          Flexible(
+            child: Form(
+              key: _formKey,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                child: _stack(_content(section, gstRate)),
+              ),
+            ),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(padding: const EdgeInsets.fromLTRB(20, 4, 20, 16), child: _saveBar()),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _saveBar() => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (_error != null) ...[
+        BannerCard(tone: AppTone.danger, icon: Icons.error_outline_rounded, title: _error!),
+        const SizedBox(height: 10),
+      ],
+      FilledButton(onPressed: _saving ? null : _save, child: Text(_saving ? 'Saving…' : 'Save changes')),
+    ],
+  );
+
+  List<Widget> _content(ProductSection section, double? gstRate) => switch (section) {
+    ProductSection.image => [_imageRow()],
+    ProductSection.basics => [
+      _field('productTitle', 'Title', maxLines: 3),
+      _field(
+        'productBarcode',
+        'Barcode',
+        suffix: IconButton(
+          tooltip: 'Scan barcode',
+          icon: const Icon(Icons.qr_code_scanner_rounded),
+          onPressed: () async {
+            final code = await ref.read(barcodeScannerServiceProvider).scan(context);
+            if (code != null) _fields['productBarcode']!.$2.text = code;
+          },
+        ),
+      ),
+      _row([_field('productUOM', 'Unit'), _field('productReorderLevel', 'Reorder level')]),
+    ],
+    ProductSection.details => [
+      _choice('prdsubcategorycode1'),
+      _choice('productBrand'),
+      if (_isBook) ...[
+        _field('productAuthor', 'Authors'),
+        _row([_choice('languageCode'), _dateBox()]),
+        _field('productIsbn13', 'ISBN-13'),
+      ],
+      _row([_field('productOriginPrice', 'Publication price'), _choice('productOriginCurr', label: 'Currency')]),
+      SegmentedTabs(
+        labels: const ['Active', 'Inactive', 'Discontinued'],
+        selected: _status.index,
+        onChanged: (index) => setState(() => _status = ProductStatus.values[index]),
+      ),
+    ],
+    ProductSection.physical => [
+      if (_isBook) _row([_field('pages', 'Pages'), _choice('bindingCode')]),
+      _field('productWeight', 'Weight', unit: 'kg'),
+      _row([
+        _field('productDimLength', 'Length cm'),
+        _field('productDimWidth', 'Width cm'),
+        _field('productDimHeight', 'Height cm'),
+      ]),
+    ],
+    ProductSection.pricing => [
+      _nettSwitch(),
+      _row([
+        _field('productPriceWgst', 'Incl. GST', prefix: '\$ '),
+        _field(
+          'productPriceWogst',
+          'Excl. GST',
+          prefix: '\$ ',
+          // Typed by hand only when the rate cannot be read.
+          helper: switch (gstRate) {
+            null => null,
+            0 => 'Auto, no GST',
+            final rate => 'Auto, GST ${formatMeasure(rate)}%',
+          },
+        ),
+      ]),
+      if (ref.watch(canViewCostProvider).valueOrNull ?? false) ...[
+        _field('productCost', 'Cost', prefix: '\$ '),
+        _margin(),
+      ] else
+        const InputDecorator(
+          decoration: InputDecoration(labelText: 'Cost'),
+          child: CostText(''),
+        ),
+    ],
+  };
 
   Widget _nettSwitch() {
     final t = context.tokens;
@@ -381,18 +522,12 @@ class _EditFormState extends ConsumerState<_EditForm> {
     );
   }
 
-  Widget _section(IconData icon, String title, List<Widget> children, {AppTone? tone}) {
-    return AppCard(
-      tone: tone,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TabHeading(icon: icon, title: title),
-          for (final child in children) ...[const SizedBox(height: 14), child],
-        ],
-      ),
-    );
-  }
+  Widget _stack(List<Widget> children) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final (index, child) in children.indexed) ...[if (index > 0) const SizedBox(height: 14), child],
+    ],
+  );
 
   Widget _row(List<Widget> children) {
     return Row(
@@ -473,26 +608,43 @@ class _EditFormState extends ConsumerState<_EditForm> {
     );
   }
 
-  Widget _bindingPicker() {
-    final t = context.tokens;
-    var label = _newBinding.label;
-    if (_newBinding.description.isEmpty && _newBinding.code.isNotEmpty) {
-      final args = (companyId: _product.companyId, table: 'binding', code: _newBinding.code);
-      label = ref.watch(codeDescriptionProvider(args)).valueOrNull ?? label;
+  Widget _choice(String key, {String? label}) {
+    final (field, table, _) = _choices[key]!;
+    final option = _chosen[key]!;
+    var text = option.label;
+    if (option.description.isEmpty && option.code.isNotEmpty) {
+      final args = (companyId: _product.companyId, table: table, code: option.code);
+      text = ref.watch(codeDescriptionProvider(args)).valueOrNull ?? text;
     }
+    return _box(key, label ?? field.label, text, Icons.expand_more_rounded, () => _choose(key));
+  }
+
+  Widget _dateBox() => _box(
+    'productPubDate',
+    'Published',
+    switch (_publishedOn) {
+      null => _product.publicationDate,
+      final date => DateFormat('d MMM yyyy').format(date),
+    },
+    Icons.calendar_today_outlined,
+    _pickDate,
+  );
+
+  /// Looks like a text box, but opens something to choose from.
+  Widget _box(String key, String label, String text, IconData icon, VoidCallback onTap) {
     return Semantics(
       button: true,
       child: InkWell(
-        key: const Key('bindingCode'),
+        key: Key(key),
         borderRadius: BorderRadius.circular(AppRadii.control),
-        onTap: _pickBinding,
+        onTap: onTap,
         child: InputDecorator(
-          isEmpty: label.isEmpty,
+          isEmpty: text.isEmpty,
           decoration: InputDecoration(
-            labelText: 'Binding',
-            suffixIcon: Icon(Icons.expand_more_rounded, color: t.muted),
+            labelText: label,
+            suffixIcon: Icon(icon, size: 20, color: context.tokens.muted),
           ),
-          child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+          child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
       ),
     );
