@@ -41,6 +41,23 @@ class StatusPill extends StatelessWidget {
   }
 }
 
+/// A small red count on the corner of [child]. Nothing at zero.
+class CountBadge extends StatelessWidget {
+  const CountBadge({super.key, required this.count, required this.child});
+
+  final int count;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Badge(
+    isLabelVisible: count > 0,
+    backgroundColor: const Color(0xFFDC2626),
+    textColor: Colors.white,
+    label: Text(count > 99 ? '99+' : '$count', semanticsLabel: '$count unread'),
+    child: child,
+  );
+}
+
 /// Surface with the Figma card border and radius. Pass [selected] for the
 /// indigo outline used by chosen warehouses and picked products.
 class AppCard extends StatelessWidget {

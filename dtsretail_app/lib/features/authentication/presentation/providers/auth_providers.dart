@@ -3,6 +3,7 @@ import '../../../../core/api/api_exception.dart';
 import '../../../../core/api/auth_interceptor.dart';
 import '../../../../core/api/dio_client.dart';
 import '../../../../core/storage/secure_token_storage.dart';
+import '../../../notifications/presentation/providers/push_registration.dart';
 import '../../data/datasource/remote/auth_remote_datasource.dart';
 import '../../data/repository/auth_repository_impl.dart';
 import '../../domain/entities/auth_session.dart';
@@ -103,6 +104,8 @@ class AuthStateNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> logout() async {
+    // Needs the access token, so it comes before the session is revoked.
+    await _ref.read(pushRegistrationProvider).unregister();
     final storage = _ref.read(secureTokenStorageProvider);
     try {
       // Read from storage: a token refresh rotates it without updating state.

@@ -5,7 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../app/theme/app_theme.dart';
 import '../../features/authentication/domain/entities/auth_session.dart';
 import '../../features/authentication/presentation/providers/auth_providers.dart';
+import '../../features/notifications/presentation/providers/notification_providers.dart';
 import 'app_bottom_navigation.dart';
+import 'app_components.dart';
 import 'company_switcher_sheet.dart';
 
 const _resize = Duration(milliseconds: 260);
@@ -105,6 +107,14 @@ class _Menu extends ConsumerWidget {
           onTap: () => open(path),
         ),
       _Caption('ACCOUNT', folded: folded),
+      _Item(
+        icon: Icons.notifications_none_rounded,
+        label: 'Notifications',
+        folded: folded,
+        selected: currentPath.startsWith('/notifications'),
+        badge: ref.watch(unreadCountProvider).valueOrNull ?? 0,
+        onTap: () => open('/notifications'),
+      ),
       if (session != null && ref.watch(canSwitchCompanyProvider))
         _Item(
           key: const ValueKey('switch-company'),
@@ -326,6 +336,7 @@ class _Item extends StatelessWidget {
     required this.onTap,
     this.selected = false,
     this.filled = false,
+    this.badge = 0,
   });
 
   final IconData icon;
@@ -335,6 +346,9 @@ class _Item extends StatelessWidget {
 
   /// Drawn as the main action rather than as a page.
   final bool filled;
+
+  /// Count shown on the icon. Hidden at zero.
+  final int badge;
   final VoidCallback onTap;
 
   @override
@@ -394,7 +408,13 @@ class _Item extends StatelessWidget {
                               duration: still ? Duration.zero : _resize,
                               curve: Curves.easeOutBack,
                               scale: selected ? 1.12 : 1,
-                              child: Icon(icon, size: 22, color: filled || selected ? color : t.muted),
+                              // Keeps the badge on the icon, not on the edge of the row.
+                              child: Center(
+                                child: CountBadge(
+                                  count: badge,
+                                  child: Icon(icon, size: 22, color: filled || selected ? color : t.muted),
+                                ),
+                              ),
                             ),
                           ),
                           Expanded(
