@@ -81,7 +81,6 @@ class CardListView extends StatelessWidget {
     this.footer,
     this.controller,
     this.physics = const AlwaysScrollableScrollPhysics(),
-    this.keyboardDismissBehavior = ScrollViewKeyboardDismissBehavior.manual,
     this.padding = const EdgeInsets.fromLTRB(20, 4, 20, 24),
     this.gap = 12,
     this.equalHeight = true,
@@ -93,7 +92,6 @@ class CardListView extends StatelessWidget {
   final Widget? footer;
   final ScrollController? controller;
   final ScrollPhysics physics;
-  final ScrollViewKeyboardDismissBehavior keyboardDismissBehavior;
   final EdgeInsets padding;
   final double gap;
 
@@ -110,7 +108,6 @@ class CardListView extends StatelessWidget {
         return ListView.separated(
           controller: controller,
           physics: physics,
-          keyboardDismissBehavior: keyboardDismissBehavior,
           padding: padding,
           itemCount: first + rows + (footer == null ? 0 : 1),
           separatorBuilder: (_, _) => SizedBox(height: gap),

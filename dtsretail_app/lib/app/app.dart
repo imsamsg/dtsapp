@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/storage/theme_mode_storage.dart';
+import '../shared/widgets/keyboard_dismisser.dart';
 import 'router.dart';
 import 'theme/app_theme.dart';
+import 'theme/theme_mode.dart';
 
-final themeModeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.light);
+export 'theme/theme_mode.dart';
 
 class DtsRetailApp extends ConsumerWidget {
   const DtsRetailApp({super.key});
@@ -12,11 +16,19 @@ class DtsRetailApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(routerProvider);
     final themeMode = ref.watch(themeModeProvider);
+    ref.listen(themeModeProvider, (_, mode) => ref.read(themeModeStorageProvider).asData?.value.save(mode));
     return MaterialApp.router(
       title: 'DTS Retail',
       theme: appThemeLight,
       darkTheme: appThemeDark,
       themeMode: themeMode,
+      scrollBehavior: const KeyboardHidingScrollBehavior(),
+      // Status bar icons follow the theme; no screen sets them itself.
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: (Theme.of(context).brightness == Brightness.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+            .copyWith(statusBarColor: Colors.transparent),
+        child: KeyboardDismisser(child: child!),
+      ),
       routerConfig: router,
     );
   }
