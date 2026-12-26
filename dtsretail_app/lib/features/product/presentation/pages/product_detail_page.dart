@@ -47,7 +47,7 @@ class ProductDetailPage extends ConsumerWidget {
             ProductTabs(product: product, productKey: args),
           ],
         ),
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const ProductSummarySkeleton(),
         error: (error, _) => AppErrorView(
           message: error is ApiException ? error.message : 'An unexpected error occurred.',
           onRetry: () => ref.invalidate(productDetailProvider(args)),

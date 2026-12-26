@@ -32,6 +32,8 @@ class Product {
     this.length = 0,
     this.width = 0,
     this.height = 0,
+    this.isNettPrice = false,
+    this.isTaxable = true,
   });
 
   final String companyId;
@@ -68,6 +70,12 @@ class Product {
   final double length;
   final double width;
   final double height;
+
+  /// Sold at its price as it is: no discount applies.
+  final bool isNettPrice;
+
+  /// False when the product is sold without GST.
+  final bool isTaxable;
 
   /// Stable per-product identity for [Hero] transitions between the grid
   /// card and the detail page.

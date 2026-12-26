@@ -79,7 +79,7 @@ class _ScanFramePainter extends CustomPainter {
         ..fillType = PathFillType.evenOdd
         ..addRect(Offset.zero & size)
         ..addRRect(frame),
-      Paint()..color = const Color(0x99000000),
+      Paint()..color = const Color(0xA6000000),
     );
     _paintBeam(canvas, frame);
     _paintCorners(canvas);

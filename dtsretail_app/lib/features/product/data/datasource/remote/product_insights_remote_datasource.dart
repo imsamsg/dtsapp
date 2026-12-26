@@ -19,6 +19,21 @@ class ProductInsightsRemoteDatasource {
     });
   }
 
+  /// The company's GST percentage: 0 when it is not GST registered, null when
+  /// its GST code has no rate set up.
+  Future<double?> gstRate(String companyId) {
+    return guardApiCall(() async {
+      final company = (await _dio.get('/companies/$companyId')).data as Map<String, dynamic>;
+      if (company['companyGstYn'] != true) return 0;
+      final code = _text(company['gstCode']).toUpperCase();
+      final rates = await _dio.get('/reference-codes/companygst', queryParameters: {'companyId': companyId});
+      for (final row in (rates.data as List).cast<Map<String, dynamic>>()) {
+        if (_text(row['code']).toUpperCase() == code) return (row['value'] as num?)?.toDouble();
+      }
+      return null;
+    });
+  }
+
   Future<StockOverview> stock({
     required String companyId,
     required String productTypeCode,

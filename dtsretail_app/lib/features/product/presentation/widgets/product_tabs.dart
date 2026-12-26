@@ -31,6 +31,12 @@ class _ProductTabsState extends State<ProductTabs> {
       children: [
         SegmentedTabs(
           labels: const ['Info', 'Suppliers', 'Stock', 'Recent'],
+          icons: const [
+            Icons.info_outline_rounded,
+            Icons.local_shipping_outlined,
+            Icons.warehouse_outlined,
+            Icons.schedule_rounded,
+          ],
           selected: _selected,
           onChanged: (index) => setState(() => _selected = index),
         ),
@@ -58,9 +64,17 @@ class TabContent<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     return value.when(
       data: builder,
-      loading: () => const Padding(
-        padding: EdgeInsets.symmetric(vertical: 40),
-        child: Center(child: CircularProgressIndicator()),
+      loading: () => Semantics(
+        label: 'Loading',
+        child: const Column(
+          children: [
+            SkeletonBox(width: double.infinity, height: 44, radius: AppRadii.control),
+            SizedBox(height: 10),
+            SkeletonBox(width: double.infinity, height: 120, radius: AppRadii.card),
+            SizedBox(height: 10),
+            SkeletonBox(width: double.infinity, height: 120, radius: AppRadii.card),
+          ],
+        ),
       ),
       error: (error, _) => AppCard(
         child: Column(

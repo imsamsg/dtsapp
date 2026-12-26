@@ -1,14 +1,15 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/api/api_exception.dart';
 import '../../../../core/services/barcode_scanner_service.dart';
+import '../../../../core/services/photo_picker.dart';
 import '../../../../core/widgets/app_error_view.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
-import '../../../purchase_receive/presentation/document_photo.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/entities/product_filter.dart';
 import '../providers/product_insights_providers.dart';
@@ -16,6 +17,7 @@ import '../providers/product_providers.dart';
 import '../widgets/cost_text.dart';
 import '../widgets/product_filter_option_sheet.dart';
 import '../widgets/product_image.dart';
+import '../widgets/product_image_viewer.dart';
 import '../widgets/product_info_tab.dart';
 import '../widgets/product_tabs.dart';
 
@@ -102,7 +104,9 @@ class _EditFormState extends ConsumerState<_EditForm> {
   late final _binding = ProductFilterOption(code: _product.bindingCode);
   late ProductFilterOption _newBinding = _binding;
 
-  DocumentPhoto? _photo;
+  late bool _nett = _product.isNettPrice;
+
+  PickedPhoto? _photo;
 
   /// Kept so that saving again after a failure does not upload twice.
   String? _uploadedUrl;
@@ -117,6 +121,28 @@ class _EditFormState extends ConsumerState<_EditForm> {
       _product.pages > 0 ||
       _product.bindingCode.isNotEmpty;
 
+  @override
+  void initState() {
+    super.initState();
+    _fields['productPriceWgst']!.$2.addListener(_fillPriceWithoutGst);
+  }
+
+  /// Percentage in this product's price, or null while it is not known.
+  double? get _gstRate => _product.isTaxable ? ref.read(gstRateProvider(_product.companyId)).valueOrNull : 0;
+
+  /// Works the price without GST out of the price with it. The saved figure
+  /// stays until the price is changed, unless there is none yet.
+  void _fillPriceWithoutGst() {
+    final rate = _gstRate;
+    if (rate == null) return;
+    final (priceBefore, price) = _fields['productPriceWgst']!;
+    final (saved, excluding) = _fields['productPriceWogst']!;
+    final value = double.tryParse(price.text.trim());
+    if (value == null) return;
+    final unchanged = value == double.parse(priceBefore) && double.parse(saved) > 0;
+    excluding.text = unchanged ? saved : (value * 100 / (100 + rate)).toStringAsFixed(2);
+  }
+
   static String _measure(double value) => value > 0 ? formatMeasure(value) : '';
 
   @override
@@ -127,17 +153,27 @@ class _EditFormState extends ConsumerState<_EditForm> {
     super.dispose();
   }
 
-  Widget _field(String key, String label, {Widget? suffix, String? prefix, String? unit, int maxLines = 1}) {
+  Widget _field(String key, String label, {Widget? suffix, String? prefix, String? unit, String? helper, int maxLines = 1}) {
+    final readOnly = helper != null;
     final integer = _integers.contains(key);
     final numeric = integer || _decimals.contains(key);
     final (initial, controller) = _fields[key]!;
     return TextFormField(
       key: Key(key),
       controller: controller,
+      readOnly: readOnly,
       minLines: 1,
       maxLines: maxLines,
       keyboardType: numeric ? TextInputType.numberWithOptions(decimal: !integer) : TextInputType.text,
-      decoration: InputDecoration(labelText: label, suffixIcon: suffix, prefixText: prefix, suffixText: unit),
+      decoration: InputDecoration(
+        labelText: label,
+        helperText: helper,
+        // Shaded, as it cannot be typed in.
+        fillColor: readOnly ? context.tokens.bg : null,
+        suffixIcon: suffix,
+        prefixText: prefix,
+        suffixText: unit,
+      ),
       validator: (value) {
         final text = (value ?? '').trim();
         // Clearing a filled box would be silently ignored by the server.
@@ -154,16 +190,17 @@ class _EditFormState extends ConsumerState<_EditForm> {
     return _decimals.contains(key) ? double.parse(text) : text;
   }
 
-  Future<void> _pickPhoto() async {
+  Future<void> _pickPhoto(ImageSource source) async {
     try {
-      final photo = await ref.read(documentPhotoProvider)(context);
+      final photo = await ref.read(photoPickerProvider)(context, source, maxSide: 1600, quality: 85);
       if (photo == null || !mounted) return;
       setState(() {
         _photo = photo;
         _uploadedUrl = null;
+        _error = null;
       });
     } catch (_) {
-      if (mounted) setState(() => _error = 'Could not open the photo. Check the camera and photo permissions.');
+      if (mounted) setState(() => _error = 'Could not open that picture. Please try another one.');
     }
   }
 
@@ -190,6 +227,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
       for (final MapEntry(:key, value: (initial, controller)) in _fields.entries)
         if (controller.text.trim() != initial) key: _parse(key, controller.text.trim()),
       if (_newBinding != _binding) 'bindingCode': _newBinding.code,
+      if (_nett != _product.isNettPrice) 'productPriceNettYN': _nett,
     };
     final photo = _photo;
     if (changes.isEmpty && photo == null) return Navigator.of(context).pop();
@@ -230,6 +268,9 @@ class _EditFormState extends ConsumerState<_EditForm> {
 
   @override
   Widget build(BuildContext context) {
+    // The rate can arrive after the price was changed.
+    ref.listen(gstRateProvider(_product.companyId), (_, _) => _fillPriceWithoutGst());
+    final gstRate = _product.isTaxable ? ref.watch(gstRateProvider(_product.companyId)).valueOrNull : 0.0;
     return AppPageScaffold(
       currentPath: '/products',
       eyebrow: widget.product.productCode,
@@ -277,16 +318,27 @@ class _EditFormState extends ConsumerState<_EditForm> {
                 ],
                 _field('productWeight', 'Weight', unit: 'kg'),
                 _row([
-                  _field('productDimLength', 'Length', unit: 'cm'),
-                  _field('productDimWidth', 'Width', unit: 'cm'),
-                  _field('productDimHeight', 'Height', unit: 'cm'),
+                  _field('productDimLength', 'Length cm'),
+                  _field('productDimWidth', 'Width cm'),
+                  _field('productDimHeight', 'Height cm'),
                 ]),
               ]),
               const SizedBox(height: 12),
-              _section(Icons.sell_outlined, 'Pricing', [
+              _section(Icons.sell_outlined, 'Pricing', tone: _nett ? AppTone.nett : null, [
+                _nettSwitch(),
                 _row([
                   _field('productPriceWgst', 'Incl. GST', prefix: '\$ '),
-                  _field('productPriceWogst', 'Excl. GST', prefix: '\$ '),
+                  _field(
+                    'productPriceWogst',
+                    'Excl. GST',
+                    prefix: '\$ ',
+                    // Typed by hand only when the rate cannot be read.
+                    helper: switch (gstRate) {
+                      null => null,
+                      0 => 'Auto, no GST',
+                      final rate => 'Auto, GST ${formatMeasure(rate)}%',
+                    },
+                  ),
                 ]),
                 if (ref.watch(canViewCostProvider).valueOrNull ?? false) ...[
                   _field('productCost', 'Cost', prefix: '\$ '),
@@ -304,8 +356,34 @@ class _EditFormState extends ConsumerState<_EditForm> {
     );
   }
 
-  Widget _section(IconData icon, String title, List<Widget> children) {
+  Widget _nettSwitch() {
+    final t = context.tokens;
+    return MergeSemantics(
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Nett price', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                Text('No discount applies', style: TextStyle(color: t.muted, fontSize: 12)),
+              ],
+            ),
+          ),
+          Switch(
+            key: const Key('productPriceNettYN'),
+            value: _nett,
+            activeTrackColor: t.nettFg,
+            onChanged: _saving ? null : (value) => setState(() => _nett = value),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _section(IconData icon, String title, List<Widget> children, {AppTone? tone}) {
     return AppCard(
+      tone: tone,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -331,21 +409,30 @@ class _EditFormState extends ConsumerState<_EditForm> {
   Widget _imageRow() {
     final t = context.tokens;
     final photo = _photo;
+    final url = _product.imageUrl;
+    final ImageProvider? shown = photo != null
+        ? MemoryImage(Uint8List.fromList(photo.bytes))
+        : url == null
+        ? null
+        : NetworkImage(url);
     return Row(
       children: [
-        SizedBox(
-          width: 88,
-          height: 116,
-          child: photo == null
-              ? ProductImage(
-                  imageUrl: _product.imageUrl,
-                  heroTag: 'edit-${_product.heroTag}',
-                  borderRadius: AppRadii.control,
-                )
-              : ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadii.control),
-                  child: Image.memory(Uint8List.fromList(photo.bytes), fit: BoxFit.cover),
-                ),
+        Semantics(
+          button: shown != null,
+          label: shown == null ? null : 'Open picture',
+          child: GestureDetector(
+            onTap: shown == null ? null : () => showProductImage(context, shown),
+            child: SizedBox(
+              width: 100,
+              height: 134,
+              child: photo == null
+                  ? ProductImage(imageUrl: url, heroTag: 'edit-${_product.heroTag}', borderRadius: AppRadii.control)
+                  : ClipRRect(
+                      borderRadius: BorderRadius.circular(AppRadii.control),
+                      child: Image(image: shown!, fit: BoxFit.cover),
+                    ),
+            ),
+          ),
         ),
         const SizedBox(width: 14),
         Expanded(
@@ -353,18 +440,32 @@ class _EditFormState extends ConsumerState<_EditForm> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               TintedButton(
-                label: _product.imageUrl == null && photo == null ? 'Add photo' : 'Change photo',
+                label: 'Camera',
                 icon: Icons.photo_camera_outlined,
                 height: 46,
-                onPressed: _saving ? null : _pickPhoto,
+                onPressed: _saving ? null : () => _pickPhoto(ImageSource.camera),
               ),
               const SizedBox(height: 8),
-              Text(
-                photo == null
-                    ? 'Take a photo or choose one from the gallery.'
-                    : 'New photo. It is stored when you save.',
-                style: TextStyle(color: t.muted, fontSize: 12, height: 1.4),
+              TintedButton(
+                label: 'Gallery',
+                icon: Icons.photo_library_outlined,
+                height: 46,
+                onPressed: _saving ? null : () => _pickPhoto(ImageSource.gallery),
               ),
+              if (photo == null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    'Take a picture or use a stored one.',
+                    style: TextStyle(color: t.muted, fontSize: 12, height: 1.4),
+                  ),
+                )
+              else
+                TextButton.icon(
+                  onPressed: _saving ? null : () => setState(() => _photo = null),
+                  icon: const Icon(Icons.undo_rounded, size: 17),
+                  label: const Text('Undo new picture'),
+                ),
             ],
           ),
         ),

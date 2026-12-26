@@ -6,6 +6,7 @@ import '../../../../core/storage/secure_token_storage.dart';
 import '../../data/datasource/remote/auth_remote_datasource.dart';
 import '../../data/repository/auth_repository_impl.dart';
 import '../../domain/entities/auth_session.dart';
+import '../../domain/entities/company_option.dart';
 import '../../domain/repository/auth_repository.dart';
 import '../../domain/usecases/login_usecase.dart';
 import '../../domain/usecases/logout_usecase.dart';
@@ -115,9 +116,21 @@ class AuthStateNotifier extends StateNotifier<AuthState> {
   }
 }
 
-final companiesProvider = FutureProvider.autoDispose(
-  (ref) => ref.watch(authRepositoryProvider).companies(),
-);
+/// Companies the user is assigned to. Read again after a switch, which changes
+/// the current one.
+final companiesProvider = FutureProvider.autoDispose<List<CompanyOption>>((ref) {
+  ref.watch(
+    authStateProvider.select((auth) => auth is AuthAuthenticated ? (auth.session.loginId, auth.session.companyId) : null),
+  );
+  return ref.watch(authRepositoryProvider).companies();
+});
+
+/// False until the list arrives and for users with a single company. True when
+/// the list fails to load, as the switcher is where it can be retried.
+final canSwitchCompanyProvider = Provider.autoDispose<bool>((ref) {
+  final companies = ref.watch(companiesProvider);
+  return companies.hasError || (companies.valueOrNull?.length ?? 0) > 1;
+});
 
 final authStateProvider = StateNotifierProvider<AuthStateNotifier, AuthState>((ref) {
   return AuthStateNotifier(ref);

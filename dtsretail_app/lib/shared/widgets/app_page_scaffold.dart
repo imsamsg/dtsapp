@@ -293,14 +293,17 @@ class _CompanyChip extends ConsumerWidget {
     final t = context.tokens;
     final auth = ref.watch(authStateProvider);
     if (auth is! AuthAuthenticated) return const SizedBox.shrink();
+    final canSwitch = ref.watch(canSwitchCompanyProvider);
     return InkWell(
       key: const Key('company_switcher'),
       borderRadius: BorderRadius.circular(AppRadii.pill),
-      onTap: () => showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        builder: (_) => const CompanySwitcherSheet(),
-      ),
+      onTap: canSwitch
+          ? () => showModalBottomSheet<void>(
+              context: context,
+              isScrollControlled: true,
+              builder: (_) => const CompanySwitcherSheet(),
+            )
+          : null,
       child: Container(
         height: 40,
         padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -310,7 +313,7 @@ class _CompanyChip extends ConsumerWidget {
             Icon(Icons.apartment_rounded, size: 16, color: t.primary),
             const SizedBox(width: 6),
             Text(auth.session.companyId, style: TextStyle(color: t.text, fontSize: 13, fontWeight: FontWeight.w700)),
-            Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: t.muted),
+            if (canSwitch) Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: t.muted),
           ],
         ),
       ),
