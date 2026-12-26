@@ -58,7 +58,7 @@ final photoPickerProvider = Provider<PhotoPicker>((ref) {
         icon: Icons.no_photography_outlined,
         tone: AppTone.warning,
         title: 'Camera access is off',
-        message: 'To take a picture, open settings, tap Permissions, then Camera, and choose Allow.',
+        message: 'To take a picture, ${CameraAccess.steps}',
         action: 'Open settings',
       );
       if (open) await access.openSettings();

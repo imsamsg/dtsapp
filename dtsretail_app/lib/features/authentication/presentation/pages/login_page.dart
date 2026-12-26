@@ -7,6 +7,7 @@ import '../../../../shared/widgets/panel_columns.dart';
 import '../../../../core/services/biometric_authenticator.dart';
 import '../providers/auth_providers.dart';
 import '../providers/biometric_sign_in_provider.dart';
+import '../widgets/biometric_icon.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
@@ -80,7 +81,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Sign in with your warehouse account.',
+                            biometrics.isOn
+                                ? 'Continue as ${biometrics.username}.'
+                                : 'Sign in with your warehouse account.',
                             style: TextStyle(color: t.muted, fontSize: 14),
                           ),
                           const SizedBox(height: 20),
@@ -93,18 +96,29 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                             const SizedBox(height: 16),
                           ],
                           if (biometrics.isOn) ...[
-                            TintedButton(
+                            FilledButton(
                               key: const Key('biometric_login_button'),
-                              label: 'Sign in as ${biometrics.username}',
-                              icon: Icons.fingerprint_rounded,
-                              height: 60,
+                              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(60)),
                               onPressed: isLoading ? null : _signInWithBiometrics,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  BiometricIcon(kind: biometrics.kind!, color: Colors.white),
+                                  const SizedBox(width: 12),
+                                  Flexible(child: Text(biometrics.kind!.signInLabel)),
+                                ],
+                              ),
                             ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Uses your fingerprint or face. Or enter your password below.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(color: t.muted, fontSize: 13),
+                            const SizedBox(height: 20),
+                            Row(
+                              children: [
+                                const Expanded(child: Divider()),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                                  child: Text('or use your password', style: TextStyle(color: t.muted, fontSize: 13)),
+                                ),
+                                const Expanded(child: Divider()),
+                              ],
                             ),
                             const SizedBox(height: 20),
                           ],
@@ -179,10 +193,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                       () => _useBiometrics = value ?? false,
                                     ),
                                   ),
-                                  const Expanded(
+                                  Expanded(
                                     child: Text(
-                                      'Use my fingerprint or face next time',
-                                      style: TextStyle(fontSize: 14),
+                                      'Use ${biometrics.kind!.label} next time',
+                                      style: const TextStyle(fontSize: 14),
                                     ),
                                   ),
                                 ],
@@ -191,9 +205,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                           const SizedBox(height: 14),
                           FilledButton(
                             key: const Key('login_button'),
+                            // Second choice while the button above is offered.
+                            style: biometrics.isOn
+                                ? FilledButton.styleFrom(backgroundColor: t.tint, foregroundColor: t.primary)
+                                : null,
                             onPressed: isLoading ? null : _submit,
                             child: isLoading
-                                ? const Row(
+                                ? Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
                                       SizedBox(
@@ -201,11 +219,11 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                         width: 18,
                                         child: CircularProgressIndicator(
                                           strokeWidth: 2,
-                                          color: Colors.white,
+                                          color: biometrics.isOn ? t.primary : Colors.white,
                                         ),
                                       ),
-                                      SizedBox(width: 12),
-                                      Text('Signing In...'),
+                                      const SizedBox(width: 12),
+                                      const Text('Signing In...'),
                                     ],
                                   )
                                 : const Row(
@@ -277,7 +295,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           _useBiometrics = false;
           _biometricMessage = result == BiometricResult.lockedOut
               ? BiometricSignInNotifier.lockedOutMessage
-              : 'Fingerprint or face not confirmed. Tap Sign in to continue without it.';
+              : '${ref.read(biometricSignInProvider).kind?.title} not confirmed. Tap Sign in to continue without it.';
         });
         return;
       }
@@ -311,20 +329,7 @@ class _Brand extends StatelessWidget {
     final t = context.tokens;
     return Row(
       children: [
-        Container(
-          width: 40,
-          height: 40,
-          padding: const EdgeInsets.all(9),
-          decoration: BoxDecoration(
-            color: AppColors.primaryFill,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Image.asset(
-            'assets/images/dts_logo_mark.png',
-            fit: BoxFit.contain,
-            color: Colors.white,
-          ),
-        ),
+        Image.asset('assets/images/bnext_logo.png', width: 40, height: 40),
         const SizedBox(width: 12),
         Text(
           'DTS Retail',
