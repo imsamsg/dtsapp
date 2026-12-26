@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import '../../../../../core/api/api_call_guard.dart';
+import '../../../domain/entities/product.dart';
 import '../../models/product_dto.dart';
 
 class ProductRemoteDatasource {
@@ -55,6 +56,32 @@ class ProductRemoteDatasource {
         data: {'companyId': companyId, 'productTypeCode': productTypeCode, 'productCode': productCode, ...changes},
         options: Options(headers: {'X-User-Id': userId}),
       );
+    });
+  }
+
+  /// Stores a photo and returns its address. The product does not use it until
+  /// the address is saved as `prodImage`.
+  Future<String> uploadImage({
+    required Product product,
+    required List<int> bytes,
+    required String fileName,
+  }) {
+    return guardApiCall(() async {
+      final file = MultipartFile.fromBytes(
+        bytes,
+        filename: fileName,
+        contentType: DioMediaType('image', fileName.toLowerCase().endsWith('.png') ? 'png' : 'jpeg'),
+      );
+      final response = await _dio.post(
+        '/uploads/s3/product-image',
+        data: FormData.fromMap({
+          'file': file,
+          'companyId': product.companyId,
+          'productTypeCode': product.productTypeCode,
+          'productCode': product.productCode,
+        }),
+      );
+      return (response.data as Map<String, dynamic>)['fileUrl'] as String;
     });
   }
 }

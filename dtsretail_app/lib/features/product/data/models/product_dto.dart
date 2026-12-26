@@ -21,6 +21,21 @@ class ProductDto {
     this.prodImage,
     this.productReorderLevel,
     this.productSafetyStock,
+    this.prdsubcategorycode1,
+    this.productAuthor,
+    this.productIsbn13,
+    this.languageCode,
+    this.bindingCode,
+    this.productOriginPrice,
+    this.productOriginCurr,
+    this.productPubDate,
+    this.publishMonth,
+    this.publishYear,
+    this.pages,
+    this.productWeight,
+    this.productDimLength,
+    this.productDimWidth,
+    this.productDimHeight,
   });
 
   final String companyId;
@@ -41,6 +56,21 @@ class ProductDto {
   final String? prodImage;
   final double? productReorderLevel;
   final double? productSafetyStock;
+  final String? prdsubcategorycode1;
+  final String? productAuthor;
+  final String? productIsbn13;
+  final String? languageCode;
+  final String? bindingCode;
+  final double? productOriginPrice;
+  final String? productOriginCurr;
+  final String? productPubDate;
+  final int? publishMonth;
+  final int? publishYear;
+  final int? pages;
+  final double? productWeight;
+  final double? productDimLength;
+  final double? productDimWidth;
+  final double? productDimHeight;
 
   factory ProductDto.fromJson(Map<String, dynamic> json) => _$ProductDtoFromJson(json);
 }

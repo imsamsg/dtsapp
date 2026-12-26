@@ -22,21 +22,23 @@ Future<ProductFilterChoice?> showProductFilterOptions(
   required String companyId,
   required ProductFilterField field,
   ProductFilterOption? selected,
+  bool allowAny = true,
 }) {
   return showModalBottomSheet<ProductFilterChoice>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (_) => _ProductFilterOptionSheet(companyId: companyId, field: field, selected: selected),
+    builder: (_) => _ProductFilterOptionSheet(companyId: companyId, field: field, selected: selected, allowAny: allowAny),
   );
 }
 
 class _ProductFilterOptionSheet extends ConsumerStatefulWidget {
-  const _ProductFilterOptionSheet({required this.companyId, required this.field, this.selected});
+  const _ProductFilterOptionSheet({required this.companyId, required this.field, this.selected, required this.allowAny});
 
   final String companyId;
   final ProductFilterField field;
   final ProductFilterOption? selected;
+  final bool allowAny;
 
   @override
   ConsumerState<_ProductFilterOptionSheet> createState() => _ProductFilterOptionSheetState();
@@ -109,7 +111,7 @@ class _ProductFilterOptionSheetState extends ConsumerState<_ProductFilterOptionS
     return ListView(
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 24),
       children: [
-        if (_text.isEmpty) _tile(null),
+        if (widget.allowAny && _text.isEmpty) _tile(null),
         for (final option in options) _tile(option),
         if (truncated)
           Padding(

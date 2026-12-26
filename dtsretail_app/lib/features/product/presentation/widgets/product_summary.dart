@@ -1,0 +1,214 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../app/theme/app_theme.dart';
+import '../../../../shared/warehouse/current_warehouse.dart';
+import '../../../../shared/widgets/app_components.dart';
+import '../../domain/entities/product.dart';
+import '../providers/product_insights_providers.dart';
+import 'cost_text.dart';
+import 'icon_field.dart';
+import 'product_badge.dart';
+import 'product_image.dart';
+
+/// Compact top of the product page: photo with stock pills, title, codes and
+/// prices.
+class ProductSummary extends StatelessWidget {
+  const ProductSummary({super.key, required this.product, required this.productKey});
+
+  final Product product;
+  final ProductKey productKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          height: 190,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(color: t.skeleton, borderRadius: BorderRadius.circular(AppRadii.card)),
+                ),
+              ),
+              Positioned.fill(
+                child: ProductImage(
+                  imageUrl: product.imageUrl,
+                  heroTag: product.heroTag,
+                  borderRadius: AppRadii.card,
+                  fallbackIconSize: 56,
+                  fit: BoxFit.contain,
+                ),
+              ),
+              Positioned(
+                left: 10,
+                right: 10,
+                bottom: 10,
+                child: _StockPills(product: product, productKey: productKey),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Flexible(
+              child: Text(
+                [product.productTypeCode, if (product.productBrand.isNotEmpty) product.productBrand].join(' · '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: t.muted, fontSize: 12, fontWeight: FontWeight.w600),
+              ),
+            ),
+            if (product.status != ProductStatus.active) ...[
+              const SizedBox(width: 8),
+              ProductBadge(product: product, kind: ProductBadgeKind.status),
+            ],
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(product.productTitle, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 20, height: 1.25)),
+        const SizedBox(height: 8),
+        // One row on a phone; wraps rather than cutting a code short.
+        Wrap(
+          spacing: 12,
+          runSpacing: 6,
+          children: [
+            _Code(icon: Icons.tag_rounded, name: 'SKU', value: product.productCode),
+            _Code(icon: Icons.view_week_outlined, name: 'Barcode', value: product.productBarcode),
+            _Code(icon: Icons.straighten_rounded, name: 'Unit', value: product.uom),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _Prices(product: product),
+      ],
+    );
+  }
+}
+
+class _Code extends StatelessWidget {
+  const _Code({required this.icon, required this.name, required this.value});
+
+  final IconData icon;
+  final String name;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Semantics(
+      label: name,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: t.primary),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              value.isEmpty ? '–' : value,
+              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Prices extends StatelessWidget {
+  const _Prices({required this.product});
+
+  final Product product;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    const value = TextStyle(fontSize: 15, fontWeight: FontWeight.w700);
+    Widget line() =>
+        Container(width: 1, height: 36, margin: const EdgeInsets.symmetric(horizontal: 10), color: t.border);
+    return AppCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: IconField(
+              icon: Icons.sell_outlined,
+              label: 'Incl. GST',
+              child: Text('\$${product.priceWithGst.toStringAsFixed(2)}', style: value.copyWith(color: t.primary)),
+            ),
+          ),
+          line(),
+          Expanded(
+            child: IconField(
+              icon: Icons.receipt_long_outlined,
+              label: 'Excl. GST',
+              child: Text('\$${product.priceWithoutGst.toStringAsFixed(2)}', style: value),
+            ),
+          ),
+          line(),
+          Expanded(
+            child: IconField(
+              icon: Icons.account_balance_wallet_outlined,
+              label: 'Cost',
+              child: CostText('\$${product.cost.toStringAsFixed(2)}', style: value),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Stock status, then the quantity in the chosen warehouse or in all of them.
+class _StockPills extends ConsumerWidget {
+  const _StockPills({required this.product, required this.productKey});
+
+  final Product product;
+  final ProductKey productKey;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final code = ref.watch(currentWarehouseProvider);
+    final stockAsync = ref.watch(productStockProvider(productKey));
+    final stock = stockAsync.valueOrNull;
+
+    final StockLevel? level;
+    final String quantity;
+    if (code == null) {
+      final total = stock?.totalOnHand.toDouble() ?? product.qtyOnHand;
+      level = product.stockLevelFor(total);
+      quantity = total.toStringAsFixed(0);
+    } else {
+      final warehouse = stock?.warehouse(code);
+      level = warehouse?.level;
+      quantity = warehouse?.onHand.toString() ?? (stockAsync.hasError ? '–' : '…');
+    }
+
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        if (level != null) StatusPill(label: stockLevelLabel(level), tone: stockLevelTone(level)),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(color: const Color(0xE6192137), borderRadius: BorderRadius.circular(AppRadii.pill)),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.warehouse_outlined, size: 13, color: Colors.white),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  '${code ?? 'ALL'} · $quantity',
+                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

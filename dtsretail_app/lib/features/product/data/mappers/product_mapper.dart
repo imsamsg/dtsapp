@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import '../models/product_dto.dart';
 import '../../domain/entities/product.dart';
 
@@ -19,7 +20,29 @@ extension ProductDtoMapper on ProductDto {
       qtyOnHand: prodTotQtyOnHand ?? 0,
       imageUrl: (prodImage != null && prodImage!.isNotEmpty) ? prodImage : null,
       reorderLevel: productReorderLevel ?? productSafetyStock,
+      categoryCode: prdsubcategorycode1 ?? '',
+      author: productAuthor ?? '',
+      isbn13: productIsbn13 ?? '',
+      languageCode: languageCode ?? '',
+      bindingCode: bindingCode ?? '',
+      publicationPrice: productOriginPrice ?? 0,
+      publicationCurrency: productOriginCurr ?? '',
+      publicationDate: _publicationDate,
+      pages: pages ?? 0,
+      weight: productWeight ?? 0,
+      length: productDimLength ?? 0,
+      width: productDimWidth ?? 0,
+      height: productDimHeight ?? 0,
     );
+  }
+
+  String get _publicationDate {
+    final date = DateTime.tryParse(productPubDate ?? '');
+    if (date != null) return DateFormat('d MMM yyyy').format(date);
+    final year = publishYear ?? 0;
+    final month = publishMonth ?? 0;
+    if (year <= 0) return '';
+    return month >= 1 && month <= 12 ? DateFormat('MMM yyyy').format(DateTime(year, month)) : '$year';
   }
 }
 
