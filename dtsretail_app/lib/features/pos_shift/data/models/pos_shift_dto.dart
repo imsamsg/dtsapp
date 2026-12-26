@@ -31,6 +31,16 @@ class PosShiftDto {
     this.totalLineDel,
     this.voidSaleYN,
     this.totalVoidSale,
+    this.totalStdRateAmount,
+    this.totalZeroRateAmount,
+    this.totalRoundAmount,
+    this.totalGVSell,
+    this.totalGVRedeem,
+    this.totalDepReceive,
+    this.totalDepRedeem,
+    this.totalDepRefund,
+    this.cashOutWD,
+    this.cashOutExp,
     this.lstPaySummDto,
   });
 
@@ -59,6 +69,16 @@ class PosShiftDto {
   final int? totalLineDel;
   final bool? voidSaleYN;
   final int? totalVoidSale;
+  final double? totalStdRateAmount;
+  final double? totalZeroRateAmount;
+  final double? totalRoundAmount;
+  final double? totalGVSell;
+  final double? totalGVRedeem;
+  final double? totalDepReceive;
+  final double? totalDepRedeem;
+  final double? totalDepRefund;
+  final double? cashOutWD;
+  final double? cashOutExp;
   final List<PaySummaryDto>? lstPaySummDto;
 
   factory PosShiftDto.fromJson(Map<String, dynamic> json) => _$PosShiftDtoFromJson(json);

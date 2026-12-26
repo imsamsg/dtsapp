@@ -1,93 +1,78 @@
 import 'package:flutter/material.dart';
-import '../../../../app/theme/app_theme.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
-import '../../../../shared/widgets/info_section_card.dart';
 import '../../domain/entities/pos_shift.dart';
-import '../widgets/pos_shift_kpi_strip.dart';
-import '../widgets/pos_shift_status_chip.dart';
+import '../providers/pos_shift_providers.dart';
+import '../widgets/shift_summary_tab.dart';
+import '../widgets/shift_transactions_tab.dart';
 
-class PosShiftDetailPage extends StatelessWidget {
+class PosShiftDetailPage extends ConsumerStatefulWidget {
   const PosShiftDetailPage({super.key, required this.shift});
 
   final PosShift shift;
 
   @override
+  ConsumerState<PosShiftDetailPage> createState() => _PosShiftDetailPageState();
+}
+
+class _PosShiftDetailPageState extends ConsumerState<PosShiftDetailPage> {
+  int _tab = 0;
+
+  @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
-    final timeRange = '${shift.logOnDateTimeStr ?? '--'}–${shift.isOpen ? 'Open' : (shift.logOffDateTimeStr ?? '--')}';
-    final avgBillValue = shift.totalBills == 0 ? null : shift.totalCost / shift.totalBills;
-
-    final paymentRows = [
-      for (final p in shift.paymentSummary) (p.payMode, p.totalAmount.toStringAsFixed(2)),
-      ('Total', shift.totalSales.toStringAsFixed(2)),
-    ];
-
-    final transactionRows = [
-      ('Total Bills', shift.totalBills.toString()),
-      ('Total Qty', shift.totalQty.toStringAsFixed(1)),
-      ('Avg Bill Value', avgBillValue == null ? '–' : avgBillValue.toStringAsFixed(2)),
-      if (shift.lineDelYN) ('Line Deletions', shift.totalLineDel.toString()),
-      if (shift.voidSaleYN) ('Void Sales', shift.totalVoidSale.toString()),
-    ];
+    final shift = widget.shift;
+    final billsProvider = shiftBillsProvider((
+      companyId: shift.companyId,
+      branchId: shift.branchId,
+      terminalId: shift.terminalId,
+      shiftNo: shift.shiftNo,
+    ));
+    final bills = ref.watch(billsProvider);
+    void reload() => ref.invalidate(billsProvider);
+    Future<void> refresh() async {
+      reload();
+      try {
+        await ref.read(billsProvider.future);
+      } catch (_) {
+        // The tabs show the provider's error state.
+      }
+    }
+    final count = bills.valueOrNull?.length;
 
     return AppPageScaffold(
       currentPath: '/pos-shifts',
-      eyebrow: '${shift.termName ?? shift.terminalId} / Shift detail',
+      eyebrow: 'Shift detail',
       title: 'Shift #${shift.shiftNo}',
       showBack: true,
-      body: ListView(
-        padding: const EdgeInsets.all(20),
+      // A shift belongs to one terminal, so switching warehouse has no effect here.
+      showWarehouse: false,
+      body: Column(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  shift.termName ?? shift.terminalId,
-                  style: Theme.of(context).textTheme.titleLarge,
-                  overflow: TextOverflow.ellipsis,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: SegmentedTabs(
+              labels: ['Summary', count == null ? 'Transactions' : 'Transactions ($count)'],
+              selected: _tab,
+              onChanged: (tab) => setState(() => _tab = tab),
+            ),
+          ),
+          Expanded(
+            // Both tabs stay alive so a search survives a look at the summary.
+            child: IndexedStack(
+              index: _tab,
+              children: [
+                RefreshIndicator(
+                  onRefresh: refresh,
+                  child: ShiftSummaryTab(shift: shift, bills: bills, onRetry: reload),
                 ),
-              ),
-              const SizedBox(width: 8),
-              PosShiftStatusChip(isOpen: shift.isOpen),
-            ],
+                RefreshIndicator(
+                  onRefresh: refresh,
+                  child: ShiftTransactionsTab(bills: bills, onRetry: reload),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            'Terminal ${shift.terminalId} · ${shift.posOperatorId ?? '–'} · ${shift.shiftDateStr} · $timeRange',
-            style: TextStyle(color: t.muted, fontSize: 12),
-          ),
-          const SizedBox(height: 16),
-          PosShiftKpiStrip(
-            totalSales: shift.totalSales,
-            cash: shift.amountCash,
-            nonCash: shift.amountNonCash,
-            variance: shift.amountVariance,
-          ),
-          const SizedBox(height: 20),
-          InfoSectionCard(title: 'Payment Summary', rows: paymentRows),
-          const SizedBox(height: 12),
-          InfoSectionCard(
-            title: 'Sales Summary',
-            rows: [
-              ('Cash', shift.amountCash.toStringAsFixed(2)),
-              ('Non-Cash', shift.amountNonCash.toStringAsFixed(2)),
-              ('GST', shift.totalGstAmount.toStringAsFixed(2)),
-              ('Total', shift.totalSales.toStringAsFixed(2)),
-            ],
-          ),
-          const SizedBox(height: 12),
-          InfoSectionCard(
-            title: 'Drawer Summary',
-            rows: [
-              ('Opening Amount', shift.openAmount.toStringAsFixed(2)),
-              ('Cash In Drawer', shift.cashInDraw.toStringAsFixed(2)),
-              ('Cash Collected', shift.cashCollected.toStringAsFixed(2)),
-              ('Amount Drawn', shift.amountDrawn.toStringAsFixed(2)),
-              ('Target', shift.targetAmount.toStringAsFixed(2)),
-            ],
-          ),
-          const SizedBox(height: 12),
-          InfoSectionCard(title: 'Transaction Metrics', rows: transactionRows),
         ],
       ),
     );

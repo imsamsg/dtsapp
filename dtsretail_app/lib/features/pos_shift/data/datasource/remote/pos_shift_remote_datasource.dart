@@ -1,5 +1,7 @@
 import 'package:dio/dio.dart';
 import '../../../../../core/api/api_call_guard.dart';
+import '../../../domain/entities/shift_bill.dart';
+import '../../mappers/shift_bill_mapper.dart';
 import '../../models/pos_shift_dto.dart';
 
 class PosShiftRemoteDatasource {
@@ -25,6 +27,25 @@ class PosShiftRemoteDatasource {
       final body = response.data as Map<String, dynamic>;
       final list = body['data'] as List;
       return list.map((e) => PosShiftDto.fromJson(e as Map<String, dynamic>)).toList();
+    });
+  }
+
+  /// Every sale of the shift, newest first, with its lines and payments.
+  Future<List<ShiftBill>> getBills({
+    required String companyId,
+    required String branchId,
+    required String terminalId,
+    required String shiftNo,
+  }) {
+    return guardApiCall(() async {
+      final response = await _dio.get('/pos/shiftbills', queryParameters: {
+        'companyId': companyId,
+        'branchId': branchId,
+        'terminalId': terminalId,
+        'shiftNo': shiftNo,
+      });
+      final body = response.data as Map<String, dynamic>;
+      return (body['data'] as List).map((e) => shiftBillFromJson(e as Map<String, dynamic>)).toList();
     });
   }
 

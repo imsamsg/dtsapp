@@ -37,6 +37,16 @@ extension PosShiftDtoMapper on PosShiftDto {
       totalLineDel: totalLineDel ?? 0,
       voidSaleYN: voidSaleYN ?? false,
       totalVoidSale: totalVoidSale ?? 0,
+      standardRatedSales: totalStdRateAmount ?? 0,
+      zeroRatedSales: totalZeroRateAmount ?? 0,
+      rounding: totalRoundAmount ?? 0,
+      vouchersSold: totalGVSell ?? 0,
+      vouchersRedeemed: totalGVRedeem ?? 0,
+      depositsReceived: totalDepReceive ?? 0,
+      depositsRedeemed: totalDepRedeem ?? 0,
+      depositsRefunded: totalDepRefund ?? 0,
+      cashWithdrawn: cashOutWD ?? 0,
+      cashExpenses: cashOutExp ?? 0,
       paymentSummary: (lstPaySummDto ?? const []).map((p) => p.toDomain()).toList(),
     );
   }

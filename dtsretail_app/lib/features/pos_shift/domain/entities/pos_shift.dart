@@ -28,6 +28,16 @@ class PosShift {
     required this.voidSaleYN,
     required this.totalVoidSale,
     required this.paymentSummary,
+    this.standardRatedSales = 0,
+    this.zeroRatedSales = 0,
+    this.rounding = 0,
+    this.vouchersSold = 0,
+    this.vouchersRedeemed = 0,
+    this.depositsReceived = 0,
+    this.depositsRedeemed = 0,
+    this.depositsRefunded = 0,
+    this.cashWithdrawn = 0,
+    this.cashExpenses = 0,
   });
 
   final String companyId;
@@ -56,6 +66,16 @@ class PosShift {
   final bool voidSaleYN;
   final int totalVoidSale;
   final List<PaySummary> paymentSummary;
+  final double standardRatedSales;
+  final double zeroRatedSales;
+  final double rounding;
+  final double vouchersSold;
+  final double vouchersRedeemed;
+  final double depositsReceived;
+  final double depositsRedeemed;
+  final double depositsRefunded;
+  final double cashWithdrawn;
+  final double cashExpenses;
 
   /// A null/empty logoff timestamp means the shift is still active.
   bool get isOpen => logOffDateTimeStr == null || logOffDateTimeStr!.isEmpty;
@@ -64,4 +84,12 @@ class PosShift {
   /// matches exactly how the real reference app (dtsretail-inv) computes it:
   /// the sum of the payment-method breakdown.
   double get totalSales => paymentSummary.fold(0.0, (sum, p) => sum + p.totalAmount);
+
+  /// Null when the shift has no bills. [totalCost] is cost of goods, not sales,
+  /// so it must not be used here.
+  double? get averageBill => totalBills == 0 ? null : totalSales / totalBills;
+
+  /// The till's own timestamps are local shop time without an offset.
+  DateTime? get startedAt => DateTime.tryParse(logOnDateTimeStr ?? '');
+  DateTime? get endedAt => DateTime.tryParse(logOffDateTimeStr ?? '');
 }
