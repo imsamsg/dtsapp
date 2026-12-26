@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/camera_access.dart';
 
 /// Close and light buttons over the camera preview.
 class ScannerTopBar extends StatelessWidget {
@@ -75,7 +76,7 @@ class ScannerProblem extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 accessDenied
-                    ? 'To scan, open settings, tap Permissions, then Camera, and choose Allow.'
+                    ? 'To scan, ${CameraAccess.steps}'
                     : 'Close the scanner and try again.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white70, fontSize: 14, height: 1.5),

@@ -17,4 +17,5 @@
 | Visibility | Material icon | `Icons.visibility_outlined` | Login password toggle. |
 | Chevron | Material icon | `Icons.chevron_right_rounded` | Compact list navigation. |
 | Menu | Material icon | `Icons.menu_rounded` | Drawer-only route access. |
-| Face ID / Touch ID | Material icon | `Icons.face_retouching_natural` / `Icons.fingerprint` | Visual affordances only; no biometric integration. |
+| Face ID | Custom drawing | `BiometricIcon` | Material has no face-in-frame icon. |
+| Touch ID / fingerprint | Material icon | `Icons.fingerprint_rounded` | Shown through `BiometricIcon`. |

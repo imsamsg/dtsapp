@@ -73,7 +73,7 @@ flutter:
   #   - images/a_dot_ham.jpeg
 
   assets:
-    - assets/images/dts_logo_mark.png
+    - assets/images/bnext_logo.png
 
   fonts:
     - family: Inter

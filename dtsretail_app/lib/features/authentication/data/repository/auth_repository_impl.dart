@@ -17,6 +17,20 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Future<void> checkPassword(String password, AuthSession session) async {
+    final unused = await _remote.checkPassword(
+      LoginRequestDto(username: session.loginId, password: password, companyId: session.companyId),
+      accessToken: session.accessToken,
+    );
+    if (unused == null) return;
+    try {
+      await _remote.revoke(unused);
+    } catch (_) {
+      // The password was accepted; the spare token expires by itself.
+    }
+  }
+
+  @override
   Future<AuthSession> refresh(String refreshToken) async {
     final dto = await _remote.refresh(refreshToken);
     return dto.toDomain();
