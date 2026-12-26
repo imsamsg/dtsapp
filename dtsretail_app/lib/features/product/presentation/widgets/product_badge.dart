@@ -4,6 +4,18 @@ import '../../domain/entities/product.dart';
 
 enum ProductBadgeKind { category, status, stock }
 
+String stockLevelLabel(StockLevel level) => switch (level) {
+  StockLevel.inStock => 'In Stock',
+  StockLevel.lowStock => 'Low Stock',
+  StockLevel.outOfStock => 'Out of Stock',
+};
+
+AppTone stockLevelTone(StockLevel level) => switch (level) {
+  StockLevel.inStock => AppTone.success,
+  StockLevel.lowStock => AppTone.warning,
+  StockLevel.outOfStock => AppTone.danger,
+};
+
 class ProductBadge extends StatelessWidget {
   const ProductBadge({super.key, required this.product, required this.kind});
 
@@ -30,14 +42,7 @@ class ProductBadge extends StatelessWidget {
             return ('Discontinued', AppTone.danger);
         }
       case ProductBadgeKind.stock:
-        switch (product.stockLevel) {
-          case StockLevel.inStock:
-            return ('In Stock', AppTone.success);
-          case StockLevel.lowStock:
-            return ('Low Stock', AppTone.warning);
-          case StockLevel.outOfStock:
-            return ('Out of Stock', AppTone.danger);
-        }
+        return (stockLevelLabel(product.stockLevel), stockLevelTone(product.stockLevel));
     }
   }
 }

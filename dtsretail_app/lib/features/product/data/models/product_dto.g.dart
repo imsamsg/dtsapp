@@ -23,6 +23,21 @@ ProductDto _$ProductDtoFromJson(Map<String, dynamic> json) => ProductDto(
   prodImage: json['prodImage'] as String?,
   productReorderLevel: (json['productReorderLevel'] as num?)?.toDouble(),
   productSafetyStock: (json['productSafetyStock'] as num?)?.toDouble(),
+  prdsubcategorycode1: json['prdsubcategorycode1'] as String?,
+  productAuthor: json['productAuthor'] as String?,
+  productIsbn13: json['productIsbn13'] as String?,
+  languageCode: json['languageCode'] as String?,
+  bindingCode: json['bindingCode'] as String?,
+  productOriginPrice: (json['productOriginPrice'] as num?)?.toDouble(),
+  productOriginCurr: json['productOriginCurr'] as String?,
+  productPubDate: json['productPubDate'] as String?,
+  publishMonth: (json['publishMonth'] as num?)?.toInt(),
+  publishYear: (json['publishYear'] as num?)?.toInt(),
+  pages: (json['pages'] as num?)?.toInt(),
+  productWeight: (json['productWeight'] as num?)?.toDouble(),
+  productDimLength: (json['productDimLength'] as num?)?.toDouble(),
+  productDimWidth: (json['productDimWidth'] as num?)?.toDouble(),
+  productDimHeight: (json['productDimHeight'] as num?)?.toDouble(),
 );
 
 Map<String, dynamic> _$ProductDtoToJson(ProductDto instance) =>
@@ -43,6 +58,21 @@ Map<String, dynamic> _$ProductDtoToJson(ProductDto instance) =>
       'prodImage': instance.prodImage,
       'productReorderLevel': instance.productReorderLevel,
       'productSafetyStock': instance.productSafetyStock,
+      'prdsubcategorycode1': instance.prdsubcategorycode1,
+      'productAuthor': instance.productAuthor,
+      'productIsbn13': instance.productIsbn13,
+      'languageCode': instance.languageCode,
+      'bindingCode': instance.bindingCode,
+      'productOriginPrice': instance.productOriginPrice,
+      'productOriginCurr': instance.productOriginCurr,
+      'productPubDate': instance.productPubDate,
+      'publishMonth': instance.publishMonth,
+      'publishYear': instance.publishYear,
+      'pages': instance.pages,
+      'productWeight': instance.productWeight,
+      'productDimLength': instance.productDimLength,
+      'productDimWidth': instance.productDimWidth,
+      'productDimHeight': instance.productDimHeight,
     };
 
 ProductSearchResponseDto _$ProductSearchResponseDtoFromJson(

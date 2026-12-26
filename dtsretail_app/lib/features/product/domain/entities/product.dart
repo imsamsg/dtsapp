@@ -19,6 +19,19 @@ class Product {
     required this.qtyOnHand,
     this.imageUrl,
     this.reorderLevel,
+    this.categoryCode = '',
+    this.author = '',
+    this.isbn13 = '',
+    this.languageCode = '',
+    this.bindingCode = '',
+    this.publicationPrice = 0,
+    this.publicationCurrency = '',
+    this.publicationDate = '',
+    this.pages = 0,
+    this.weight = 0,
+    this.length = 0,
+    this.width = 0,
+    this.height = 0,
   });
 
   final String companyId;
@@ -36,6 +49,25 @@ class Product {
   final double qtyOnHand;
   final String? imageUrl;
   final double? reorderLevel;
+  final String categoryCode;
+  final String author;
+  final String isbn13;
+  final String languageCode;
+  final String bindingCode;
+  final double publicationPrice;
+  final String publicationCurrency;
+
+  /// As precise as the catalogue has it: a full date, a month or only a year.
+  final String publicationDate;
+  final int pages;
+
+  /// Kilograms.
+  final double weight;
+
+  /// Centimetres.
+  final double length;
+  final double width;
+  final double height;
 
   /// Stable per-product identity for [Hero] transitions between the grid
   /// card and the detail page.
@@ -47,9 +79,12 @@ class Product {
     return ProductStatus.active;
   }
 
-  StockLevel get stockLevel {
-    if (qtyOnHand <= 0) return StockLevel.outOfStock;
-    if (reorderLevel != null && qtyOnHand <= reorderLevel!) return StockLevel.lowStock;
+  StockLevel get stockLevel => stockLevelFor(qtyOnHand);
+
+  /// Availability when [qty] is the stock across all warehouses.
+  StockLevel stockLevelFor(double qty) {
+    if (qty <= 0) return StockLevel.outOfStock;
+    if (reorderLevel != null && qty <= reorderLevel!) return StockLevel.lowStock;
     return StockLevel.inStock;
   }
 }

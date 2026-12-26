@@ -8,12 +8,14 @@ class ProductImage extends StatelessWidget {
     required this.heroTag,
     this.borderRadius = 12,
     this.fallbackIconSize = 28,
+    this.fit = BoxFit.cover,
   });
 
   final String? imageUrl;
   final String heroTag;
   final double borderRadius;
   final double fallbackIconSize;
+  final BoxFit fit;
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +31,7 @@ class ProductImage extends StatelessWidget {
   Widget _networkImage(BuildContext context, String url) {
     return Image.network(
       url,
-      fit: BoxFit.cover,
+      fit: fit,
       width: double.infinity,
       height: double.infinity,
       frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {

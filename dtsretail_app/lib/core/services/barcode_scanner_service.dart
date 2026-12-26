@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import '../widgets/scan_frame_overlay.dart';
 
 /// Exposed as a provider (rather than only via direct construction) so
 /// widget tests can override it with a fake that returns fixed barcodes
@@ -32,6 +33,7 @@ class _BarcodeScannerPageState extends State<_BarcodeScannerPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Scan Barcode')),
       body: MobileScanner(
+        overlayBuilder: (_, _) => const ScanFrameOverlay(),
         onDetect: (capture) {
           // Guard against duplicate onDetect calls firing before the pop completes.
           // MobileScanner's default DetectionSpeed.normal has ~250ms timeout,

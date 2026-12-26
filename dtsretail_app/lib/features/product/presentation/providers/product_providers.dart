@@ -38,3 +38,10 @@ typedef ProductUpdater =
     });
 
 final productUpdaterProvider = Provider<ProductUpdater>((ref) => ref.watch(productRemoteDatasourceProvider).update);
+
+typedef ProductImageUploader =
+    Future<String> Function({required Product product, required List<int> bytes, required String fileName});
+
+final productImageUploaderProvider = Provider<ProductImageUploader>(
+  (ref) => ref.watch(productRemoteDatasourceProvider).uploadImage,
+);
