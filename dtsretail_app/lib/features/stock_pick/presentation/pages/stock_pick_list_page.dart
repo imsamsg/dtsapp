@@ -8,6 +8,7 @@ import '../../../../shared/warehouse/current_warehouse.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
 import '../../../../shared/widgets/empty_results_view.dart';
+import '../../../../shared/widgets/panel_columns.dart';
 import '../../../../shared/widgets/warehouse_picker_sheet.dart';
 import '../../../authentication/domain/entities/auth_session.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
@@ -86,17 +87,21 @@ class _StockPickListPageState extends ConsumerState<StockPickListPage> {
                   onRefresh: () => ref.refresh(stockPickSearchProvider(query).future),
                   child: ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.only(bottom: 20),
+                    padding: const EdgeInsets.fromLTRB(20, 6, 20, 20),
                     children: [
-                      for (final stockPick in result.items)
-                        StockPickCard(
-                          stockPick: stockPick,
-                          onTap: () => context.push(
-                            '/stock-picks/${stockPick.companyId}/${stockPick.branchId}/${stockPick.stockPickId}',
-                          ),
-                        ),
+                      CardGrid(
+                        children: [
+                          for (final stockPick in result.items)
+                            StockPickCard(
+                              stockPick: stockPick,
+                              onTap: () => context.push(
+                                '/stock-picks/${stockPick.companyId}/${stockPick.branchId}/${stockPick.stockPickId}',
+                              ),
+                            ),
+                        ],
+                      ),
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                        padding: const EdgeInsets.only(top: 18),
                         child: FilledButton.icon(
                           onPressed: () => _openWarehousePicker(session),
                           icon: const Icon(Icons.add_rounded),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../app/theme/app_theme.dart';
 import 'app_components.dart';
+import 'panel_columns.dart';
 import 'qty_stepper.dart';
 
 /// Scan / search buttons plus one card per document line, shared by the stock
@@ -54,60 +55,61 @@ class LineEntryList extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        for (var index = 0; index < lines.length; index++)
-          if (isVisible?.call(index) ?? true)
-          Padding(
-            key: ValueKey(lines[index].key),
-            padding: const EdgeInsets.only(bottom: 12),
-            child: AppCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+        CardGrid(
+          children: [
+            for (var index = 0; index < lines.length; index++)
+              if (isVisible?.call(index) ?? true)
+                AppCard(
+                  key: ValueKey(lines[index].key),
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              lines[index].title,
-                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  lines[index].title,
+                                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(lines[index].code, style: TextStyle(color: t.muted, fontSize: 12)),
+                              ],
                             ),
-                            const SizedBox(height: 2),
-                            Text(lines[index].code, style: TextStyle(color: t.muted, fontSize: 12)),
-                          ],
-                        ),
-                      ),
-                      InkWell(
-                        onTap: () => onRemove(index),
-                        child: Padding(
-                          padding: const EdgeInsets.all(4),
-                          child: Column(
-                            children: [
-                              Icon(Icons.delete_outline, color: t.text),
-                              const Text('Remove', style: TextStyle(fontSize: 10)),
-                            ],
                           ),
-                        ),
+                          InkWell(
+                            onTap: () => onRemove(index),
+                            child: Padding(
+                              padding: const EdgeInsets.all(4),
+                              child: Column(
+                                children: [
+                                  Icon(Icons.delete_outline, color: t.text),
+                                  const Text('Remove', style: TextStyle(fontSize: 10)),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (detailBuilder != null) ...[
+                        const SizedBox(height: 8),
+                        detailBuilder!(index),
+                      ],
+                      const SizedBox(height: 12),
+                      Text(qtyLabel, style: TextStyle(color: t.muted, fontSize: 12)),
+                      const SizedBox(height: 6),
+                      QtyStepper(
+                        qty: lines[index].qty,
+                        onChanged: (qty) => onQtyChanged(index, qty),
                       ),
                     ],
                   ),
-                  if (detailBuilder != null) ...[
-                    const SizedBox(height: 8),
-                    detailBuilder!(index),
-                  ],
-                  const SizedBox(height: 12),
-                  Text(qtyLabel, style: TextStyle(color: t.muted, fontSize: 12)),
-                  const SizedBox(height: 6),
-                  QtyStepper(
-                    qty: lines[index].qty,
-                    onChanged: (qty) => onQtyChanged(index, qty),
-                  ),
-                ],
-              ),
-            ),
-          ),
+                ),
+          ],
+        ),
       ],
     );
   }

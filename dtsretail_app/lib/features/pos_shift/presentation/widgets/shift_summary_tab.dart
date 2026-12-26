@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/api/api_exception.dart';
 import '../../../../shared/widgets/app_components.dart';
+import '../../../../shared/widgets/panel_columns.dart';
 import '../../domain/entities/pos_shift.dart';
 import '../../domain/entities/shift_bill.dart';
 import '../../domain/entities/shift_sales_insights.dart';
@@ -23,26 +24,31 @@ class ShiftSummaryTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final loaded = bills.valueOrNull;
     final insights = loaded == null ? null : ShiftSalesInsights.fromBills(loaded);
-    final sections = [
-      ShiftHeroCard(shift: shift),
-      _KeyFigures(shift: shift),
-      _Payments(shift: shift),
+    final hero = ShiftHeroCard(shift: shift);
+    final figures = _KeyFigures(shift: shift);
+    final payments = _Payments(shift: shift);
+    final activity = [
       if (insights != null) ...[
         if (insights.hourly.length > 1) _SalesByHour(insights: insights),
         if (insights.topProducts.isNotEmpty) _TopProducts(products: insights.topProducts),
       ] else
         _InsightsPending(error: bills.isLoading ? null : bills.error, onRetry: onRetry),
-      _CashDrawer(shift: shift),
-      _SalesBreakdown(shift: shift, discounts: insights?.discounts ?? 0),
-      if (shift.lineDelYN || shift.voidSaleYN) _Exceptions(shift: shift),
     ];
-    return ListView.separated(
+    final drawer = _CashDrawer(shift: shift);
+    final breakdown = _SalesBreakdown(shift: shift, discounts: insights?.discounts ?? 0);
+    final exceptions = [if (shift.lineDelYN || shift.voidSaleYN) _Exceptions(shift: shift)];
+    return ListView(
       key: const PageStorageKey('shift_summary'),
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-      itemCount: sections.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 10),
-      itemBuilder: (_, i) => sections[i],
+      children: [
+        PanelColumns(
+          gap: 10,
+          left: [hero, figures, payments, ...exceptions],
+          right: [...activity, drawer, breakdown],
+          single: [hero, figures, payments, ...activity, drawer, breakdown, ...exceptions],
+        ),
+      ],
     );
   }
 }

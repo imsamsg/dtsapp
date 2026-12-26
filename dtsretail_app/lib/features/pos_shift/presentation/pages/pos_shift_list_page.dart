@@ -7,6 +7,7 @@ import '../../../../core/widgets/app_error_view.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
 import '../../../../shared/widgets/empty_results_view.dart';
+import '../../../../shared/widgets/panel_columns.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
 import '../../domain/entities/pos_terminal.dart';
 import '../providers/pos_shift_list_notifier.dart';
@@ -295,24 +296,26 @@ class _PosShiftListPageState extends ConsumerState<PosShiftListPage> {
       child: ListView(
         controller: _scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.only(bottom: 20),
+        padding: const EdgeInsets.fromLTRB(20, 6, 20, 20),
         children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-            child: AppCard(
-              child: Row(
-                children: [
-                  _Summary(value: '${state.allItems.length}', label: 'Shifts'),
-                  _Summary(value: '$openNow', label: 'Open now'),
-                  _Summary(value: totalSales.toStringAsFixed(2), label: 'Total sales'),
-                ],
-              ),
+          AppCard(
+            child: Row(
+              children: [
+                _Summary(value: '${state.allItems.length}', label: 'Shifts'),
+                _Summary(value: '$openNow', label: 'Open now'),
+                _Summary(value: totalSales.toStringAsFixed(2), label: 'Total sales'),
+              ],
             ),
           ),
-          for (final shift in state.visibleItems)
-            PosShiftCard(shift: shift, onTap: () => context.push('/pos-shifts/detail', extra: shift)),
+          const SizedBox(height: 12),
+          CardGrid(
+            children: [
+              for (final shift in state.visibleItems)
+                PosShiftCard(shift: shift, onTap: () => context.push('/pos-shifts/detail', extra: shift)),
+            ],
+          ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+            padding: const EdgeInsets.only(top: 14),
             child: Text(
               '$totalBills transactions across ${state.allItems.length} shifts',
               style: TextStyle(color: context.tokens.muted, fontSize: 12),

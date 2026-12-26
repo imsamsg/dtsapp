@@ -319,11 +319,9 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
     }
 
     if (state.isLoading) {
-      return ListView.separated(
+      return CardListView(
         physics: const NeverScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-        itemCount: 5,
-        separatorBuilder: (_, __) => const SizedBox(height: 12),
+        itemCount: 6,
         itemBuilder: (_, __) => const ProductCardSkeleton(),
       );
     }
@@ -345,37 +343,13 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
 
     return RefreshIndicator(
       onRefresh: () => ref.read(productListProvider(query).notifier).refresh(),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final columns = constraints.maxWidth < PanelColumns.twoColumnWidth ? 1 : 2;
-          final rows = (state.items.length / columns).ceil();
-          return ListView.separated(
-            controller: _scrollController,
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-            itemCount: rows + (state.isLoadingMore ? 1 : 0),
-            separatorBuilder: (_, __) => const SizedBox(height: 12),
-            itemBuilder: (context, index) {
-              if (index >= rows) {
-                return const Center(
-                  child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()),
-                );
-              }
-              if (columns == 1) return _card(state.items[index]);
-              final second = index * 2 + 1;
-              return IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(child: _card(state.items[index * 2])),
-                    const SizedBox(width: 12),
-                    Expanded(child: second < state.items.length ? _card(state.items[second]) : const SizedBox.shrink()),
-                  ],
-                ),
-              );
-            },
-          );
-        },
+      child: CardListView(
+        controller: _scrollController,
+        itemCount: state.items.length,
+        itemBuilder: (_, index) => _card(state.items[index]),
+        footer: state.isLoadingMore
+            ? const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
+            : null,
       ),
     );
   }

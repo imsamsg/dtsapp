@@ -6,6 +6,7 @@ import '../../../core/widgets/app_error_view.dart';
 import '../../../shared/warehouse/current_warehouse.dart';
 import '../../../shared/widgets/app_components.dart';
 import '../../../shared/widgets/app_page_scaffold.dart';
+import '../../../shared/widgets/panel_columns.dart';
 import '../../../shared/widgets/qty_stepper.dart';
 import '../../../shared/widgets/warehouse_picker_sheet.dart';
 import '../../authentication/domain/entities/auth_session.dart';
@@ -257,12 +258,17 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                 BannerCard(tone: AppTone.warning, icon: Icons.info_outline_rounded, title: _message!),
                 const SizedBox(height: 12),
               ],
-              TextField(controller: _docNo, decoration: const InputDecoration(labelText: 'Supplier document no.')),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: () => _scanDocument(lines),
-                icon: const Icon(Icons.document_scanner_outlined),
-                label: const Text('Scan supplier document'),
+              PanelColumns(
+                left: [
+                  TextField(controller: _docNo, decoration: const InputDecoration(labelText: 'Supplier document no.')),
+                ],
+                right: [
+                  OutlinedButton.icon(
+                    onPressed: () => _scanDocument(lines),
+                    icon: const Icon(Icons.document_scanner_outlined),
+                    label: const Text('Scan supplier document'),
+                  ),
+                ],
               ),
               const SizedBox(height: 10),
               Row(
@@ -285,37 +291,38 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                 ],
               ),
               const SizedBox(height: 16),
-              for (final line in lines)
-                Padding(
-                  key: ValueKey(line.key),
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: AppCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(line.description, style: const TextStyle(fontWeight: FontWeight.w700)),
-                        Text('${line.docNo} · ${line.prodCode}', style: TextStyle(color: t.muted, fontSize: 12)),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text('Due ${line.outstandingQty.toStringAsFixed(0)}',
-                                  style: const TextStyle(fontWeight: FontWeight.w600)),
-                            ),
-                            if (line.lockedBy != null)
-                              StatusPill(label: 'Held by ${line.lockedBy}', tone: AppTone.warning)
-                            else if ((_received[line.key] ?? 0) == line.outstandingQty)
-                              const StatusPill(label: 'Complete', tone: AppTone.success),
-                          ],
-                        ),
-                        if (line.lockedBy == null) ...[
+              CardGrid(
+                children: [
+                  for (final line in lines)
+                    AppCard(
+                      key: ValueKey(line.key),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(line.description, style: const TextStyle(fontWeight: FontWeight.w700)),
+                          Text('${line.docNo} · ${line.prodCode}', style: TextStyle(color: t.muted, fontSize: 12)),
                           const SizedBox(height: 8),
-                          QtyStepper(qty: _received[line.key] ?? 0, onChanged: (qty) => _setQty(line, qty)),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text('Due ${line.outstandingQty.toStringAsFixed(0)}',
+                                    style: const TextStyle(fontWeight: FontWeight.w600)),
+                              ),
+                              if (line.lockedBy != null)
+                                StatusPill(label: 'Held by ${line.lockedBy}', tone: AppTone.warning)
+                              else if ((_received[line.key] ?? 0) == line.outstandingQty)
+                                const StatusPill(label: 'Complete', tone: AppTone.success),
+                            ],
+                          ),
+                          if (line.lockedBy == null) ...[
+                            const SizedBox(height: 8),
+                            QtyStepper(qty: _received[line.key] ?? 0, onChanged: (qty) => _setQty(line, qty)),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
-                  ),
-                ),
+                ],
+              ),
             ],
           ),
         ),

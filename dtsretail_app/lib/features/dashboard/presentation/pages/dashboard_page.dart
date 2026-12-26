@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
+import '../../../../shared/widgets/panel_columns.dart';
 import '../../../authentication/domain/entities/auth_session.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
 import '../../../pos_shift/presentation/providers/pos_shift_providers.dart';
@@ -73,6 +74,100 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     final sales = overview.asData?.value['sales'] as Map<String, dynamic>?;
     final alerts = (pos?['stockAlerts'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
 
+    final salesCard = _SalesCard(pos: pos, sales: sales);
+    final loadError = [
+      if (overview.hasError || summary.hasError)
+        BannerCard(
+          tone: AppTone.warning,
+          icon: Icons.cloud_off_rounded,
+          title: 'Some figures could not be loaded',
+          message: '${overview.error ?? summary.error} Pull down to retry.',
+        ),
+    ];
+    final kpis = _KpiGrid(
+      cards: [
+        _KpiData('Stock value', figure(summary, 'totalValue'), '${figure(summary, 'productCount')} products',
+            Icons.account_balance_wallet_outlined),
+        _KpiData('Low stock', figure(summary, 'lowStockProducts'), 'need reorder', Icons.inventory_2_outlined),
+        _KpiData('Pending receive', figure(overview, 'pendingUnits', 'receiving'), 'units not in stock',
+            Icons.move_to_inbox_outlined),
+        _KpiData('Open POs', figure(overview, 'openPurchaseOrders', 'receiving'), 'awaiting goods',
+            Icons.receipt_long_outlined),
+        _KpiData('Open counts', count(countsOpen.whenData((r) => r.totalElements)), 'in progress',
+            Icons.fact_check_outlined),
+        _KpiData('Open picks', count(picksOpen.whenData((r) => r.totalElements)), 'in progress',
+            Icons.local_shipping_outlined),
+        _KpiData("Today's shifts", count(shiftsToday), 'POS terminals', Icons.desktop_windows_outlined),
+        _KpiData('Negative stock', figure(summary, 'negativeStockProducts'), 'need checking',
+            Icons.error_outline_rounded),
+      ],
+    );
+    final quickActions = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 8),
+        const SectionHeading('Quick actions'),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            _QuickAction(
+              icon: Icons.fact_check_outlined,
+              label: 'New count',
+              onTap: () => context.go('/stock-counts'),
+            ),
+            const SizedBox(width: 10),
+            _QuickAction(
+              icon: Icons.move_to_inbox_outlined,
+              label: 'Receive stock',
+              onTap: () => context.go('/receive'),
+            ),
+            const SizedBox(width: 10),
+            _QuickAction(
+              icon: Icons.local_shipping_outlined,
+              label: 'New pick',
+              onTap: () => context.go('/stock-picks'),
+            ),
+          ],
+        ),
+      ],
+    );
+    final stockAlerts = [
+      if (alerts.isNotEmpty)
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 8),
+            SectionHeading('Stock alerts', trailing: 'All products', onTrailingTap: () => context.go('/products')),
+            const SizedBox(height: 12),
+            for (final alert in alerts.take(5))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: AppCard(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  onTap: () => context.push(
+                    Uri(path: '/products', queryParameters: {'barcode': '${alert['code']}'}).toString(),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text('${alert['title'] ?? alert['code']}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w600)),
+                      ),
+                      const SizedBox(width: 8),
+                      StatusPill(
+                        label: '${alert['qty']} left',
+                        tone: ((alert['qty'] as num?) ?? 0) < 0 ? AppTone.danger : AppTone.warning,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+    ];
+
     return AppPageScaffold(
       currentPath: '/dashboard',
       eyebrow: 'DTS Retail / Operations',
@@ -103,89 +198,11 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
               ],
             ),
             const SizedBox(height: 12),
-            _SalesCard(pos: pos, sales: sales),
-            if (overview.hasError || summary.hasError) ...[
-              const SizedBox(height: 12),
-              BannerCard(
-                tone: AppTone.warning,
-                icon: Icons.cloud_off_rounded,
-                title: 'Some figures could not be loaded',
-                message: '${overview.error ?? summary.error} Pull down to retry.',
-              ),
-            ],
-            const SizedBox(height: 12),
-            _KpiGrid(
-              cards: [
-                _KpiData('Stock value', figure(summary, 'totalValue'), '${figure(summary, 'productCount')} products',
-                    Icons.account_balance_wallet_outlined),
-                _KpiData('Low stock', figure(summary, 'lowStockProducts'), 'need reorder', Icons.inventory_2_outlined),
-                _KpiData('Pending receive', figure(overview, 'pendingUnits', 'receiving'), 'units not in stock',
-                    Icons.move_to_inbox_outlined),
-                _KpiData('Open POs', figure(overview, 'openPurchaseOrders', 'receiving'), 'awaiting goods',
-                    Icons.receipt_long_outlined),
-                _KpiData('Open counts', count(countsOpen.whenData((r) => r.totalElements)), 'in progress',
-                    Icons.fact_check_outlined),
-                _KpiData('Open picks', count(picksOpen.whenData((r) => r.totalElements)), 'in progress',
-                    Icons.local_shipping_outlined),
-                _KpiData("Today's shifts", count(shiftsToday), 'POS terminals', Icons.desktop_windows_outlined),
-                _KpiData('Negative stock', figure(summary, 'negativeStockProducts'), 'need checking',
-                    Icons.error_outline_rounded),
-              ],
+            PanelColumns(
+              left: [salesCard, ...loadError, quickActions, ...stockAlerts],
+              right: [kpis],
+              single: [salesCard, ...loadError, kpis, quickActions, ...stockAlerts],
             ),
-            const SizedBox(height: 20),
-            const SectionHeading('Quick actions'),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                _QuickAction(
-                  icon: Icons.fact_check_outlined,
-                  label: 'New count',
-                  onTap: () => context.go('/stock-counts'),
-                ),
-                const SizedBox(width: 10),
-                _QuickAction(
-                  icon: Icons.move_to_inbox_outlined,
-                  label: 'Receive stock',
-                  onTap: () => context.go('/receive'),
-                ),
-                const SizedBox(width: 10),
-                _QuickAction(
-                  icon: Icons.local_shipping_outlined,
-                  label: 'New pick',
-                  onTap: () => context.go('/stock-picks'),
-                ),
-              ],
-            ),
-            if (alerts.isNotEmpty) ...[
-              const SizedBox(height: 20),
-              SectionHeading('Stock alerts', trailing: 'All products', onTrailingTap: () => context.go('/products')),
-              const SizedBox(height: 12),
-              for (final alert in alerts.take(5))
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: AppCard(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    onTap: () => context.push(
-                      Uri(path: '/products', queryParameters: {'barcode': '${alert['code']}'}).toString(),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text('${alert['title'] ?? alert['code']}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontWeight: FontWeight.w600)),
-                        ),
-                        const SizedBox(width: 8),
-                        StatusPill(
-                          label: '${alert['qty']} left',
-                          tone: ((alert['qty'] as num?) ?? 0) < 0 ? AppTone.danger : AppTone.warning,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
           ],
         ),
       ),
