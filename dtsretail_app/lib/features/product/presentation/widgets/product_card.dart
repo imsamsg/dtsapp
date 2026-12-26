@@ -15,7 +15,12 @@ Color stockLevelColor(BuildContext context, StockLevel level) {
   };
 }
 
-/// Catalogue result: cover-shaped image, title, codes, price and stock.
+const _pictureWidth = 88.0;
+const _minHeight = 116.0;
+const _textPadding = EdgeInsets.fromLTRB(_pictureWidth + 12, 10, 12, 10);
+
+/// Catalogue result. The picture fills the left side edge to edge, with the
+/// product type over its top and the nett marker over its bottom.
 class ProductCard extends StatelessWidget {
   const ProductCard({super.key, required this.product, required this.onTap});
 
@@ -29,79 +34,93 @@ class ProductCard extends StatelessWidget {
     return AppCard(
       onTap: onTap,
       tone: product.isNettPrice ? AppTone.nett : null,
-      padding: const EdgeInsets.all(12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: EdgeInsets.zero,
+      child: Stack(
         children: [
-          SizedBox(
-            width: 80,
-            height: 108,
-            child: ProductImage(
-              imageUrl: product.imageUrl,
-              heroTag: product.heroTag,
-              borderRadius: AppRadii.control,
-              fallbackIconSize: 30,
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  product.productTitle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, height: 1.3),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  [
-                    product.productTypeCode,
-                    if (product.productBrand.isNotEmpty) product.productBrand,
-                  ].join(' · '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: muted,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${product.productCode} · ${product.uom}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: muted,
-                ),
-                const SizedBox(height: 10),
-                // Wraps so large text sizes and long prices never overflow.
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 6,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      '\$${product.priceWithGst.toStringAsFixed(2)}',
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
-                    ),
-                    if (product.isNettPrice) const NettPill(),
-                    StatusPill(
-                      label: '${product.qtyOnHand.toStringAsFixed(0)} available',
-                      tone: switch (product.stockLevel) {
-                        StockLevel.inStock => AppTone.success,
-                        StockLevel.lowStock => AppTone.warning,
-                        StockLevel.outOfStock => AppTone.danger,
-                      },
-                    ),
-                    if (product.status != ProductStatus.active)
-                      ProductBadge(product: product, kind: ProductBadgeKind.status),
-                  ],
-                ),
-              ],
+          Positioned(left: 0, top: 0, bottom: 0, width: _pictureWidth, child: _picture()),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: _minHeight),
+            child: Padding(
+              padding: _textPadding,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    product.productTitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, height: 1.25),
+                  ),
+                  const SizedBox(height: 3),
+                  if (product.productBrand.isNotEmpty)
+                    Text(product.productBrand, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
+                  Text(
+                    '${product.productCode} · ${product.uom}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: muted,
+                  ),
+                  const SizedBox(height: 6),
+                  // Wraps so large text sizes and long prices never overflow.
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        '\$${product.priceWithGst.toStringAsFixed(2)}',
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+                      ),
+                      StatusPill(
+                        label: '${product.qtyOnHand.toStringAsFixed(0)} available',
+                        tone: stockLevelTone(product.stockLevel),
+                      ),
+                      if (product.status != ProductStatus.active)
+                        ProductBadge(product: product, kind: ProductBadgeKind.status),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ],
       ),
     );
   }
+
+  Widget _picture() => Stack(
+    fit: StackFit.expand,
+    children: [
+      ProductImage(
+        imageUrl: product.imageUrl,
+        heroTag: product.heroTag,
+        borderRadius: AppRadii.card,
+        fallbackIconSize: 30,
+      ),
+      if (product.productTypeCode.isNotEmpty)
+        Positioned(
+          left: 6,
+          right: 6,
+          top: 7,
+          child: Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: const Color(0x99101422),
+                borderRadius: BorderRadius.circular(AppRadii.pill),
+              ),
+              child: Text(
+                product.productTypeCode,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+        ),
+      if (product.isNettPrice) const Positioned(left: 6, right: 6, bottom: 7, child: Center(child: NettPill())),
+    ],
+  );
 }
 
 /// Placeholder with the shape of a [ProductCard], shown while results load.
@@ -111,31 +130,33 @@ class ProductCardSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    Widget block(double width, double height, [double radius = 6]) => Container(
+    Widget block(double? width, double height, [double radius = 6]) => Container(
       width: width,
       height: height,
       decoration: BoxDecoration(color: t.skeleton, borderRadius: BorderRadius.circular(radius)),
     );
     return AppCard(
-      padding: const EdgeInsets.all(12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          block(80, 108, AppRadii.control),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                block(double.infinity, 16),
-                const SizedBox(height: 10),
-                block(120, 12),
-                const SizedBox(height: 30),
-                block(90, 20),
-              ],
+      padding: EdgeInsets.zero,
+      child: SizedBox(
+        height: _minHeight,
+        child: Stack(
+          children: [
+            block(_pictureWidth, _minHeight, AppRadii.card),
+            Padding(
+              padding: _textPadding,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  block(double.infinity, 16),
+                  const SizedBox(height: 10),
+                  block(120, 12),
+                  const Spacer(),
+                  block(90, 20),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

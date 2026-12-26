@@ -23,6 +23,17 @@ class AppColors {
   static const neutral = textSecondary;
   static const accent = Color(0xFF0D9488);
   static const surfaceTint = backgroundLight;
+
+  /// Yellow green NETT marker, the same in both themes as it also sits on pictures.
+  static const nettFill = Color(0xFFC8E632);
+  static const onNettFill = Color(0xFF2A3500);
+
+  /// Behind the signed-in user in the menu and in settings.
+  static const brandGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [primary, Color(0xFF7C3AED)],
+  );
 }
 
 class AppSpacing {
@@ -108,8 +119,8 @@ class AppTokens extends ThemeExtension<AppTokens> {
     warningFg: Color(0xFF8A4B0A),
     dangerBg: Color(0xFFFDECEC),
     dangerFg: Color(0xFFB3263A),
-    nettBg: Color(0xFFD9EFFC),
-    nettFg: Color(0xFF075985),
+    nettBg: Color(0xFFF2F9CF),
+    nettFg: Color(0xFF4D6200),
     skeleton: Color(0xFFE2E5EE),
   );
 
@@ -128,8 +139,8 @@ class AppTokens extends ThemeExtension<AppTokens> {
     warningFg: Color(0xFFF4C46A),
     dangerBg: Color(0xFF3F1F29),
     dangerFg: Color(0xFFFFA3AE),
-    nettBg: Color(0xFF12384F),
-    nettFg: Color(0xFF8FD3FA),
+    nettBg: Color(0xFF2B3518),
+    nettFg: Color(0xFFD5EC6E),
     skeleton: Color(0xFF30394F),
   );
 

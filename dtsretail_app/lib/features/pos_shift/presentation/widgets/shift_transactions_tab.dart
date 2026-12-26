@@ -100,7 +100,6 @@ class _ShiftTransactionsTabState extends ConsumerState<ShiftTransactionsTab> {
     final total = matches.fold(0.0, (sum, bill) => sum + bill.total);
     return CardListView(
       key: const PageStorageKey('shift_transactions'),
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
       gap: 8,
       equalHeight: false,

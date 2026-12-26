@@ -23,13 +23,12 @@ class NettPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(color: t.nettFg, borderRadius: BorderRadius.circular(AppRadii.pill)),
-      child: Text(
+      decoration: BoxDecoration(color: AppColors.nettFill, borderRadius: BorderRadius.circular(AppRadii.pill)),
+      child: const Text(
         'NETT',
-        style: TextStyle(color: t.nettBg, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: .4),
+        style: TextStyle(color: AppColors.onNettFill, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: .4),
       ),
     );
   }

@@ -9,11 +9,6 @@ import 'app_bottom_navigation.dart';
 import 'company_switcher_sheet.dart';
 
 const _resize = Duration(milliseconds: 260);
-const _gradient = LinearGradient(
-  begin: Alignment.topLeft,
-  end: Alignment.bottomRight,
-  colors: [Color(0xFF4338CA), Color(0xFF7C3AED)],
-);
 
 /// Whether the tablet menu is folded down to its icons.
 final sideMenuFoldedProvider = StateProvider<bool>((ref) => false);
@@ -223,7 +218,7 @@ class _UserCard extends StatelessWidget {
       margin: const EdgeInsets.only(top: 8, bottom: 12),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
       decoration: BoxDecoration(
-        gradient: _gradient,
+        gradient: AppColors.brandGradient,
         borderRadius: BorderRadius.circular(AppRadii.card),
         boxShadow: const [BoxShadow(color: Color(0x334338CA), blurRadius: 16, offset: Offset(0, 6))],
       ),
