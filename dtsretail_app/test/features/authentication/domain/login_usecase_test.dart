@@ -36,6 +36,9 @@ class _FakeAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<void> checkPassword(String password, AuthSession session) => throw UnimplementedError();
+
+  @override
   Future<AuthSession> refresh(String refreshToken) => throw UnimplementedError();
 
   @override

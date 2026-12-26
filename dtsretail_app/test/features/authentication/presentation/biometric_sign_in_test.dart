@@ -11,14 +11,15 @@ import 'package:dtsretail_app/features/authentication/domain/entities/company_op
 import 'package:dtsretail_app/features/authentication/domain/repository/auth_repository.dart';
 import 'package:dtsretail_app/features/authentication/presentation/pages/login_page.dart';
 import 'package:dtsretail_app/features/authentication/presentation/providers/auth_providers.dart';
+import 'package:dtsretail_app/features/authentication/presentation/widgets/biometric_sign_in_card.dart';
 
 class _FakeAuthenticator implements BiometricAuthenticator {
-  _FakeAuthenticator({this.available = true});
-  final bool available;
+  _FakeAuthenticator({this.kind = BiometricKind.fingerprintOrFace});
+  final BiometricKind? kind;
   BiometricResult result = BiometricResult.confirmed;
 
   @override
-  Future<bool> isAvailable() async => available;
+  Future<BiometricKind?> available() async => kind;
 
   @override
   Future<BiometricResult> confirm(String reason) async => result;
@@ -27,6 +28,7 @@ class _FakeAuthenticator implements BiometricAuthenticator {
 class _FakeAuthRepository implements AuthRepository {
   Object? error;
   final logins = <(String, String)>[];
+  final checked = <(String, String)>[];
 
   @override
   Future<AuthSession> login({required String username, required String password, String? companyId}) async {
@@ -48,6 +50,12 @@ class _FakeAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<void> checkPassword(String password, AuthSession session) async {
+    if (error != null) throw error!;
+    checked.add((session.loginId, password));
+  }
+
+  @override
   Future<AuthSession> refresh(String refreshToken) => throw UnimplementedError();
   @override
   Future<void> logout(String refreshToken) async {}
@@ -65,7 +73,7 @@ void main() {
   late SavedCredentialsStorage storage;
   late ProviderContainer container;
 
-  Future<void> open(WidgetTester tester, _FakeAuthenticator authenticator, {bool saved = false}) async {
+  Future<void> open(WidgetTester tester, _FakeAuthenticator authenticator, {bool saved = false, Widget page = const LoginPage()}) async {
     await tester.binding.setSurfaceSize(const Size(400, 1300));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     SharedPreferences.setMockInitialValues({});
@@ -82,7 +90,7 @@ void main() {
     );
     addTearDown(container.dispose);
     await tester.pumpWidget(
-      UncontrolledProviderScope(container: container, child: const MaterialApp(home: LoginPage())),
+      UncontrolledProviderScope(container: container, child: MaterialApp(home: page)),
     );
     await tester.pumpAndSettle();
   }
@@ -160,8 +168,60 @@ void main() {
   });
 
   testWidgets('offers nothing on a phone without a fingerprint or face set up', (tester) async {
-    await open(tester, _FakeAuthenticator(available: false), saved: true);
+    await open(tester, _FakeAuthenticator(kind: null), saved: true);
     expect(find.byKey(_button), findsNothing);
     expect(find.byKey(_checkbox), findsNothing);
+  });
+
+  testWidgets('names what the phone has', (tester) async {
+    await open(tester, _FakeAuthenticator(kind: BiometricKind.faceId));
+    expect(find.text('Use Face ID next time'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+
+    await open(tester, _FakeAuthenticator(kind: BiometricKind.touchId), saved: true);
+    expect(find.text('Sign in with Touch ID'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+
+    await open(tester, _FakeAuthenticator(), saved: true);
+    expect(find.text('Use fingerprint or face'), findsOneWidget);
+  });
+
+  testWidgets('settings turns it on only with the right password and a confirmed face', (tester) async {
+    final authenticator = _FakeAuthenticator(kind: BiometricKind.faceId);
+    await open(
+      tester,
+      authenticator,
+      page: const Scaffold(body: BiometricSignInCard(kind: BiometricKind.faceId)),
+    );
+    await container.read(authStateProvider.notifier).login(username: 'demo', password: 'pass');
+    await tester.tap(find.byKey(const Key('biometric_switch')));
+    await tester.pumpAndSettle();
+
+    Future<void> submit(String password) async {
+      await tester.enterText(find.byKey(const Key('biometric_password_field')), password);
+      await tester.tap(find.byKey(const Key('biometric_turn_on_button')));
+      await tester.pumpAndSettle();
+    }
+
+    repository.error = const UnauthorizedException('refused');
+    await submit('wrong');
+    expect(find.text('That password is not right.'), findsOneWidget);
+    expect(container.read(authStateProvider), isA<AuthAuthenticated>());
+
+    repository.error = null;
+    authenticator.result = BiometricResult.notConfirmed;
+    await submit('pass');
+    expect(find.text('Face ID not confirmed. Try again.'), findsOneWidget);
+    expect(await storage.read(), isNull);
+
+    authenticator.result = BiometricResult.confirmed;
+    await submit('pass');
+    expect(repository.checked.last, ('demo', 'pass'));
+    expect(await storage.read(), (username: 'demo', password: 'pass'));
+    expect(find.byKey(const Key('biometric_password_field')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('biometric_switch')));
+    await tester.pumpAndSettle();
+    expect(await storage.read(), isNull);
   });
 }
