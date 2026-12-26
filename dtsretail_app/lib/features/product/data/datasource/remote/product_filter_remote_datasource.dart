@@ -62,6 +62,7 @@ class ProductFilterRemoteDatasource {
         ProductFilterField.category => 'productcategory',
         ProductFilterField.publisher => 'publisher',
         ProductFilterField.binding => 'binding',
+        ProductFilterField.language => 'language',
         ProductFilterField.originCurrency => 'currency',
         ProductFilterField.supplier => throw StateError('Handled above'),
       };

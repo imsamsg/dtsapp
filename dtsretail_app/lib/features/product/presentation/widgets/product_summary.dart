@@ -11,6 +11,7 @@ import 'icon_field.dart';
 import 'product_badge.dart';
 import 'product_image.dart';
 import 'product_image_viewer.dart';
+import 'product_section.dart';
 
 /// Compact top of the product page: photo with stock pills, title, codes and
 /// prices.
@@ -30,22 +31,27 @@ class ProductSummary extends StatelessWidget {
         const SizedBox(height: 12),
         Row(
           children: [
-            Flexible(
-              child: Text(
-                [product.productTypeCode, if (product.productBrand.isNotEmpty) product.productBrand].join(' · '),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: t.muted, fontSize: 12, fontWeight: FontWeight.w600),
+            Expanded(
+              child: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      [product.productTypeCode, if (product.productBrand.isNotEmpty) product.productBrand].join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: t.muted, fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  if (product.status != ProductStatus.active) ...[
+                    const SizedBox(width: 8),
+                    ProductBadge(product: product, kind: ProductBadgeKind.status),
+                  ],
+                ],
               ),
             ),
-            if (product.status != ProductStatus.active) ...[
-              const SizedBox(width: 8),
-              ProductBadge(product: product, kind: ProductBadgeKind.status),
-            ],
-            if (product.isNettPrice) ...[const SizedBox(width: 8), const NettPill()],
+            EditSectionButton(section: ProductSection.basics, product: product),
           ],
         ),
-        const SizedBox(height: 4),
         Text(product.productTitle, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 20, height: 1.25)),
         const SizedBox(height: 8),
         // One row on a phone; wraps rather than cutting a code short.
@@ -110,6 +116,11 @@ class _Photo extends StatelessWidget {
                     fallbackIconSize: 56,
                     fit: BoxFit.contain,
                   ),
+                ),
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: EditSectionButton(section: ProductSection.image, product: product, onPicture: true),
                 ),
                 Positioned(
                   left: 10,
@@ -196,31 +207,43 @@ class _Prices extends StatelessWidget {
         Container(width: 1, height: 36, margin: const EdgeInsets.symmetric(horizontal: 10), color: t.border);
     return AppCard(
       tone: product.isNettPrice ? AppTone.nett : null,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: Row(
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 12),
+      child: Column(
         children: [
-          Expanded(
-            child: IconField(
-              icon: Icons.sell_outlined,
-              label: 'Incl. GST',
-              child: Text('\$${product.priceWithGst.toStringAsFixed(2)}', style: value.copyWith(color: t.primary)),
-            ),
+          Row(
+            children: [
+              Text('Pricing', style: Theme.of(context).textTheme.titleSmall),
+              if (product.isNettPrice) ...[const SizedBox(width: 8), const NettPill()],
+              const Spacer(),
+              EditSectionButton(section: ProductSection.pricing, product: product),
+            ],
           ),
-          line(),
-          Expanded(
-            child: IconField(
-              icon: Icons.receipt_long_outlined,
-              label: 'Excl. GST',
-              child: Text('\$${product.priceWithoutGst.toStringAsFixed(2)}', style: value),
-            ),
-          ),
-          line(),
-          Expanded(
-            child: IconField(
-              icon: Icons.account_balance_wallet_outlined,
-              label: 'Cost',
-              child: CostText('\$${product.cost.toStringAsFixed(2)}', style: value),
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: IconField(
+                  icon: Icons.sell_outlined,
+                  label: 'Incl. GST',
+                  child: Text('\$${product.priceWithGst.toStringAsFixed(2)}', style: value.copyWith(color: t.primary)),
+                ),
+              ),
+              line(),
+              Expanded(
+                child: IconField(
+                  icon: Icons.receipt_long_outlined,
+                  label: 'Excl. GST',
+                  child: Text('\$${product.priceWithoutGst.toStringAsFixed(2)}', style: value),
+                ),
+              ),
+              line(),
+              Expanded(
+                child: IconField(
+                  icon: Icons.account_balance_wallet_outlined,
+                  label: 'Cost',
+                  child: CostText('\$${product.cost.toStringAsFixed(2)}', style: value),
+                ),
+              ),
+            ],
           ),
         ],
       ),

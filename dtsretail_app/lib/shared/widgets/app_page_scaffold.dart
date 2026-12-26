@@ -7,6 +7,7 @@ import '../warehouse/current_warehouse.dart';
 import '../warehouse/warehouse_providers.dart';
 import 'app_bottom_navigation.dart';
 import 'app_drawer.dart';
+import 'app_shell.dart';
 import 'company_switcher_sheet.dart';
 import 'warehouse_picker_sheet.dart';
 
@@ -59,8 +60,9 @@ class AppPageScaffold extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
+    final docked = DockedMenuScope.of(context);
     return Scaffold(
-      drawer: AppDrawer(currentPath: currentPath),
+      drawer: docked ? null : AppDrawer(currentPath: currentPath),
       floatingActionButton: floatingActionButton,
       body: Column(
         children: [
@@ -102,7 +104,7 @@ class AppPageScaffold extends ConsumerWidget {
             ),
         ],
       ),
-      bottomNavigationBar: showBottomNav
+      bottomNavigationBar: showBottomNav && !docked
           ? AppBottomNavigation(currentPath: currentPath)
           : null,
     );
@@ -131,8 +133,8 @@ class _HeaderBar extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Row(
           children: [
-            Builder(
-              builder: (context) => _ActionButton(
+            // The menu is already open beside the screen on tablets.
+            if (showBack || !DockedMenuScope.of(context)) _ActionButton(
                 action: showBack
                     ? AppHeaderAction(
                         icon: Icons.arrow_back_rounded,
@@ -146,7 +148,6 @@ class _HeaderBar extends StatelessWidget {
                         label: 'Menu',
                         onPressed: () => Scaffold.of(context).openDrawer(),
                       ),
-              ),
             ),
             const SizedBox(width: 10),
             Expanded(

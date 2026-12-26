@@ -28,6 +28,7 @@ extension ProductDtoMapper on ProductDto {
       publicationPrice: productOriginPrice ?? 0,
       publicationCurrency: productOriginCurr ?? '',
       publicationDate: _publicationDate,
+      publishedOn: DateTime.tryParse(productPubDate ?? ''),
       pages: pages ?? 0,
       weight: productWeight ?? 0,
       length: productDimLength ?? 0,

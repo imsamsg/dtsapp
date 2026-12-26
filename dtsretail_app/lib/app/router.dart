@@ -21,6 +21,7 @@ import '../features/stock_count/presentation/pages/stock_count_list_page.dart';
 import '../features/stock_pick/presentation/pages/stock_pick_detail_page.dart';
 import '../features/stock_pick/presentation/pages/stock_pick_form_page.dart';
 import '../features/stock_pick/presentation/pages/stock_pick_list_page.dart';
+import '../shared/widgets/app_shell.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
@@ -38,99 +39,108 @@ final routerProvider = Provider<GoRouter>((ref) {
     },
     routes: [
       GoRoute(path: '/login', builder: (context, state) => const LoginPage()),
-      GoRoute(path: '/dashboard', builder: (context, state) => const DashboardPage()),
-      GoRoute(
-        path: '/products',
-        builder: (context, state) => ProductListPage(initialSearch: state.uri.queryParameters['barcode']),
+      ShellRoute(
+        builder: (context, state, child) => AppShell(currentPath: state.uri.path, child: child),
         routes: [
+          GoRoute(path: '/dashboard', builder: (context, state) => const DashboardPage()),
           GoRoute(
-            path: 'filter',
-            builder: (context, state) => ProductFilterPage(initial: state.extra as ProductFilter? ?? const ProductFilter()),
-          ),
-          GoRoute(
-            path: ':companyId/:productTypeCode/:productCode',
-            builder: (context, state) => ProductDetailPage(
-              companyId: state.pathParameters['companyId']!,
-              productTypeCode: state.pathParameters['productTypeCode']!,
-              productCode: state.pathParameters['productCode']!,
-            ),
+            path: '/products',
+            builder: (context, state) => ProductListPage(initialSearch: state.uri.queryParameters['barcode']),
             routes: [
               GoRoute(
-                path: 'edit',
-                builder: (context, state) => ProductEditPage(
+                path: 'filter',
+                builder: (context, state) =>
+                    ProductFilterPage(initial: state.extra as ProductFilter? ?? const ProductFilter()),
+              ),
+              GoRoute(
+                path: ':companyId/:productTypeCode/:productCode',
+                builder: (context, state) => ProductDetailPage(
                   companyId: state.pathParameters['companyId']!,
                   productTypeCode: state.pathParameters['productTypeCode']!,
                   productCode: state.pathParameters['productCode']!,
                 ),
+                routes: [
+                  GoRoute(
+                    path: 'edit',
+                    builder: (context, state) => ProductEditPage(
+                      companyId: state.pathParameters['companyId']!,
+                      productTypeCode: state.pathParameters['productTypeCode']!,
+                      productCode: state.pathParameters['productCode']!,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-        ],
-      ),
-      GoRoute(
-        path: '/stock-counts',
-        builder: (context, state) => const StockCountListPage(),
-        routes: [
           GoRoute(
-            path: 'new',
-            builder: (context, state) => StockCountFormPage(
-              companyId: state.uri.queryParameters['companyId'],
-              branchId: state.uri.queryParameters['branchId'],
-              stockcntId: state.uri.queryParameters['stockcntId'],
-              whseCode: state.uri.queryParameters['whseCode'],
-            ),
+            path: '/stock-counts',
+            builder: (context, state) => const StockCountListPage(),
+            routes: [
+              GoRoute(
+                path: 'new',
+                builder: (context, state) => StockCountFormPage(
+                  companyId: state.uri.queryParameters['companyId'],
+                  branchId: state.uri.queryParameters['branchId'],
+                  stockcntId: state.uri.queryParameters['stockcntId'],
+                  whseCode: state.uri.queryParameters['whseCode'],
+                ),
+              ),
+              GoRoute(
+                path: ':companyId/:branchId/:stockcntId',
+                builder: (context, state) => StockCountDetailPage(
+                  companyId: state.pathParameters['companyId']!,
+                  branchId: state.pathParameters['branchId']!,
+                  stockcntId: state.pathParameters['stockcntId']!,
+                ),
+              ),
+            ],
           ),
           GoRoute(
-            path: ':companyId/:branchId/:stockcntId',
-            builder: (context, state) => StockCountDetailPage(
-              companyId: state.pathParameters['companyId']!,
-              branchId: state.pathParameters['branchId']!,
-              stockcntId: state.pathParameters['stockcntId']!,
-            ),
+            path: '/stock-picks',
+            builder: (context, state) => const StockPickListPage(),
+            routes: [
+              GoRoute(
+                path: 'new',
+                builder: (context, state) => StockPickFormPage(
+                  companyId: state.uri.queryParameters['companyId'],
+                  branchId: state.uri.queryParameters['branchId'],
+                  stockPickId: state.uri.queryParameters['stockPickId'],
+                  whseCode: state.uri.queryParameters['whseCode'],
+                ),
+              ),
+              GoRoute(
+                path: ':companyId/:branchId/:stockPickId',
+                builder: (context, state) => StockPickDetailPage(
+                  companyId: state.pathParameters['companyId']!,
+                  branchId: state.pathParameters['branchId']!,
+                  stockPickId: state.pathParameters['stockPickId']!,
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
-      GoRoute(
-        path: '/stock-picks',
-        builder: (context, state) => const StockPickListPage(),
-        routes: [
           GoRoute(
-            path: 'new',
-            builder: (context, state) => StockPickFormPage(
-              companyId: state.uri.queryParameters['companyId'],
-              branchId: state.uri.queryParameters['branchId'],
-              stockPickId: state.uri.queryParameters['stockPickId'],
-              whseCode: state.uri.queryParameters['whseCode'],
-            ),
+            path: '/pos-shifts',
+            builder: (context, state) => const PosShiftListPage(),
+            routes: [
+              GoRoute(
+                path: 'detail',
+                builder: (context, state) => PosShiftDetailPage(shift: state.extra as PosShift),
+              ),
+            ],
           ),
           GoRoute(
-            path: ':companyId/:branchId/:stockPickId',
-            builder: (context, state) => StockPickDetailPage(
-              companyId: state.pathParameters['companyId']!,
-              branchId: state.pathParameters['branchId']!,
-              stockPickId: state.pathParameters['stockPickId']!,
-            ),
+            path: '/receive',
+            builder: (context, state) => const ReceiveSuppliersPage(),
+            routes: [
+              GoRoute(
+                path: ':suppCode',
+                builder: (context, state) => ReceivePage(suppCode: state.pathParameters['suppCode']!),
+              ),
+            ],
           ),
+          GoRoute(path: '/settings', builder: (context, state) => const SettingsPage()),
         ],
       ),
-      GoRoute(
-        path: '/pos-shifts',
-        builder: (context, state) => const PosShiftListPage(),
-        routes: [
-          GoRoute(
-            path: 'detail',
-            builder: (context, state) => PosShiftDetailPage(shift: state.extra as PosShift),
-          ),
-        ],
-      ),
-      GoRoute(
-        path: '/receive',
-        builder: (context, state) => const ReceiveSuppliersPage(),
-        routes: [
-          GoRoute(path: ':suppCode', builder: (context, state) => ReceivePage(suppCode: state.pathParameters['suppCode']!)),
-        ],
-      ),
-      GoRoute(path: '/settings', builder: (context, state) => const SettingsPage()),
     ],
   );
 });

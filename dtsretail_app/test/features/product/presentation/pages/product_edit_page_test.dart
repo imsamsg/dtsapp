@@ -8,6 +8,9 @@ import 'package:dtsretail_app/features/product/domain/entities/product.dart';
 import 'package:dtsretail_app/features/product/presentation/pages/product_edit_page.dart';
 import 'package:dtsretail_app/features/product/presentation/providers/product_insights_providers.dart';
 import 'package:dtsretail_app/features/product/presentation/providers/product_providers.dart';
+import 'package:dtsretail_app/features/product/domain/entities/product_filter.dart';
+import 'package:dtsretail_app/features/product/presentation/providers/product_filter_providers.dart';
+import 'package:dtsretail_app/features/product/presentation/widgets/product_section.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -48,11 +51,17 @@ void main() {
     ProductImageUploader? upload,
     PickedPhoto? photo,
     double? gstRate = 10,
+    ProductSection? section,
+    Product product = _product,
   }) => ProviderScope(
     overrides: [
       authStateProvider.overrideWith((ref) => _Auth()),
       canViewCostProvider.overrideWith((ref) async => canSeeCost),
       gstRateProvider.overrideWith((ref, companyId) async => gstRate),
+      productFilterOptionsProvider.overrideWith(
+        (ref, args) async => [ProductFilterOption(code: 'X', description: '${args.field.label} X')],
+      ),
+      codeDescriptionProvider.overrideWith((ref, args) async => null),
       productDetailProvider.overrideWith((ref, args) async => _product),
       if (upload != null) productImageUploaderProvider.overrideWithValue(upload),
       photoPickerProvider.overrideWithValue((_, _, {required maxSide, required quality}) async => photo),
@@ -64,7 +73,13 @@ void main() {
         required userId,
       }) async => onSave(changes)),
     ],
-    child: const MaterialApp(home: ProductEditPage(companyId: 'BAS', productTypeCode: 'BOOK', productCode: 'P1')),
+    child: MaterialApp(
+      home: section == null
+          ? const ProductEditPage(companyId: 'BAS', productTypeCode: 'BOOK', productCode: 'P1')
+          : Scaffold(
+              body: EditSectionButton(section: section, product: product),
+            ),
+    ),
   );
 
   Future<void> enter(WidgetTester tester, String key, String text) async {
@@ -179,5 +194,45 @@ void main() {
 
     expect(saved, isFalse);
     expect(find.text('Whole number only').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('a section edits only its own fields', (tester) async {
+    Map<String, dynamic>? sent;
+    // No price without GST yet: the pricing section would fill it in.
+    const product = Product(
+      companyId: 'BAS', productTypeCode: 'BOOK', productCode: 'P1', productBarcode: '111', productTitle: 'Title',
+      productBrand: '', isEnabled: true, isDiscontinued: false, priceWithGst: 2.2, priceWithoutGst: 0, cost: 1,
+      uom: 'PCS', qtyOnHand: 4,
+    );
+    await tester.pumpWidget(
+      page(onSave: (changes) => sent = changes, section: ProductSection.details, product: product),
+    );
+    await tester.tap(find.byTooltip('Edit main info'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('productPriceWgst')), findsNothing);
+    expect(find.byKey(const Key('pages')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('languageCode')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Language X'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('productPubDate')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Discontinued'));
+    await tester.tap(find.text('Discontinued'));
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+
+    final today = DateTime.now();
+    expect(sent, {
+      'languageCode': 'X',
+      'productPubDate': today.toIso8601String().substring(0, 10),
+      'publishMonth': today.month,
+      'publishYear': today.year,
+      'discountinueYN': true,
+    });
+    expect(find.text('Save changes'), findsNothing);
   });
 }

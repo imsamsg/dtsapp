@@ -35,7 +35,7 @@ class AppBottomNavigation extends ConsumerWidget {
                 for (final (icon, label, path) in _items)
                   Expanded(
                     child: path == null
-                        ? _ScanButton(onTap: () => _scan(context, ref))
+                        ? _ScanButton(onTap: () => scanProduct(context, ref))
                         : _NavItem(
                             icon: icon,
                             label: label,
@@ -53,12 +53,13 @@ class AppBottomNavigation extends ConsumerWidget {
       ),
     );
   }
+}
 
-  Future<void> _scan(BuildContext context, WidgetRef ref) async {
-    final barcode = await ref.read(barcodeScannerServiceProvider).scan(context);
-    if (barcode != null && context.mounted) {
-      context.push(Uri(path: '/products', queryParameters: {'barcode': barcode}).toString());
-    }
+/// Scans a barcode and lists the products that carry it.
+Future<void> scanProduct(BuildContext context, WidgetRef ref) async {
+  final barcode = await ref.read(barcodeScannerServiceProvider).scan(context);
+  if (barcode != null && context.mounted) {
+    context.push(Uri(path: '/products', queryParameters: {'barcode': barcode}).toString());
   }
 }
 
@@ -90,12 +91,7 @@ class _ScanButton extends StatelessWidget {
 }
 
 class _NavItem extends StatelessWidget {
-  const _NavItem({
-    required this.icon,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
+  const _NavItem({required this.icon, required this.label, required this.selected, required this.onTap});
 
   final IconData icon;
   final String label;
@@ -121,11 +117,7 @@ class _NavItem extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: color,
-                fontSize: 11,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-              ),
+              style: TextStyle(color: color, fontSize: 11, fontWeight: selected ? FontWeight.w600 : FontWeight.w500),
             ),
             const SizedBox(height: 4),
             Container(

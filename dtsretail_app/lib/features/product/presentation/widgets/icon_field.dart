@@ -43,7 +43,7 @@ class IconField extends StatelessWidget {
   }
 }
 
-/// Lays [children] out two to a row.
+/// Lays [children] out two to a row, or one to a row where there is no space.
 class TwoColumns extends StatelessWidget {
   const TwoColumns({super.key, required this.children, this.spacing = 14});
 
@@ -51,7 +51,17 @@ class TwoColumns extends StatelessWidget {
   final double spacing;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      LayoutBuilder(builder: (context, constraints) => constraints.maxWidth < 250 ? _single() : _pairs());
+
+  Widget _single() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final (index, child) in children.indexed) ...[if (index > 0) SizedBox(height: spacing), child],
+    ],
+  );
+
+  Widget _pairs() {
     return Column(
       children: [
         for (var i = 0; i < children.length; i += 2) ...[

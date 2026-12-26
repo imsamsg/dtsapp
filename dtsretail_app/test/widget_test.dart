@@ -9,6 +9,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:dtsretail_app/app/app.dart';
 import 'package:dtsretail_app/features/authentication/domain/entities/auth_session.dart';
 import 'package:dtsretail_app/features/authentication/presentation/providers/auth_providers.dart';
+import 'package:dtsretail_app/features/settings/presentation/pages/settings_page.dart';
+import 'package:dtsretail_app/shared/widgets/app_bottom_navigation.dart';
+import 'package:dtsretail_app/shared/widgets/app_drawer.dart';
 
 void main() {
   testWidgets('unauthenticated users are redirected to the login screen', (tester) async {
@@ -33,40 +36,67 @@ void main() {
   });
 
   testWidgets('authenticated users land on the dashboard behind AppPageScaffold', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(414, 1500));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
-    final session = AuthSession(
-      loginId: 'jdoe',
-      firstName: 'Jane',
-      lastName: 'Doe',
-      fullName: 'Jane Doe',
-      companyId: 'DTS',
-      branchId: 'HQ',
-      roleName: 'Staff',
-      features: const [],
-      accessToken: 'access',
-      refreshToken: 'refresh',
-      accessTokenExpiresAt: DateTime.now().add(const Duration(hours: 1)),
-    );
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          authStateProvider.overrideWith(
-            (ref) => _FakeAuthStateNotifier(AuthAuthenticated(session), _ReadOnlyRef(container)),
-          ),
-        ],
-        child: const DtsRetailApp(),
-      ),
-    );
+    await tester.pumpWidget(_signedInApp(tester, const Size(414, 1500)));
     await tester.pumpAndSettle();
 
     expect(find.text('Overview'), findsOneWidget); // header title on DashboardPage
     expect(find.textContaining('Jane'), findsOneWidget); // greeting uses the session's first name
     expect(find.byIcon(Icons.menu_rounded), findsWidgets); // menu opens AppDrawer
+    expect(find.byType(AppBottomNavigation), findsOneWidget);
   });
+
+  testWidgets('a tablet keeps the menu open beside the page', (tester) async {
+    await tester.pumpWidget(_signedInApp(tester, const Size(1280, 800)));
+    await tester.pumpAndSettle();
+    expect(find.byType(AppSideMenu), findsOneWidget);
+    expect(find.byType(AppBottomNavigation), findsNothing);
+    expect(find.byIcon(Icons.menu_rounded), findsNothing);
+
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsPage), findsOneWidget);
+    expect(find.byType(AppSideMenu), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Fold menu'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(AppSideMenu)).width, 85);
+  });
+
+  testWidgets('a phone held sideways keeps the drawer', (tester) async {
+    await tester.pumpWidget(_signedInApp(tester, const Size(915, 412)));
+    await tester.pumpAndSettle();
+    expect(find.byType(AppSideMenu), findsNothing);
+  });
+}
+
+Widget _signedInApp(WidgetTester tester, Size size) {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final container = ProviderContainer();
+  addTearDown(container.dispose);
+  final session = AuthSession(
+    loginId: 'jdoe',
+    firstName: 'Jane',
+    lastName: 'Doe',
+    fullName: 'Jane Doe',
+    companyId: 'DTS',
+    branchId: 'HQ',
+    roleName: 'Staff',
+    features: const [],
+    accessToken: 'access',
+    refreshToken: 'refresh',
+    accessTokenExpiresAt: DateTime.now().add(const Duration(hours: 1)),
+  );
+
+  return ProviderScope(
+    overrides: [
+      authStateProvider.overrideWith(
+        (ref) => _FakeAuthStateNotifier(AuthAuthenticated(session), _ReadOnlyRef(container)),
+      ),
+    ],
+    child: const DtsRetailApp(),
+  );
 }
 
 /// Test-only [AuthStateNotifier] that pins [state] to a fixed value and never

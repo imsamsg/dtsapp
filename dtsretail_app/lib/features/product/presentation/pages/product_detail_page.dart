@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/api/api_exception.dart';
 import '../../../../core/widgets/app_error_view.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
+import '../../../../shared/widgets/panel_columns.dart';
 import '../providers/product_providers.dart';
 import '../widgets/product_summary.dart';
 import '../widgets/product_tabs.dart';
@@ -42,9 +43,11 @@ class ProductDetailPage extends ConsumerWidget {
         data: (product) => ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           children: [
-            ProductSummary(product: product, productKey: args),
-            const SizedBox(height: 14),
-            ProductTabs(product: product, productKey: args),
+            PanelColumns(
+              gap: 14,
+              left: [ProductSummary(product: product, productKey: args)],
+              right: [ProductTabs(product: product, productKey: args)],
+            ),
           ],
         ),
         loading: () => const ProductSummarySkeleton(),

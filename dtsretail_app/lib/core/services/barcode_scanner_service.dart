@@ -15,7 +15,7 @@ class BarcodeScannerService {
   const BarcodeScannerService();
 
   Future<String?> scan(BuildContext context) {
-    return Navigator.of(context).push<String>(
+    return Navigator.of(context, rootNavigator: true).push<String>(
       MaterialPageRoute(builder: (_) => const _BarcodeScannerPage()),
     );
   }
