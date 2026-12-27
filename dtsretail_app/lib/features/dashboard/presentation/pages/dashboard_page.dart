@@ -13,6 +13,8 @@ import '../../../pos_shift/presentation/providers/pos_shift_providers.dart';
 import '../../../stock_count/presentation/providers/stock_count_providers.dart';
 import '../../../stock_pick/presentation/providers/stock_pick_providers.dart';
 import '../providers/dashboard_providers.dart';
+import '../../../guided_tour/guided_tour.dart';
+import '../../../guided_tour/tour_targets.dart';
 
 typedef _Branch = ({String companyId, String branchId});
 
@@ -169,13 +171,15 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         ),
     ];
 
-    return AppPageScaffold(
+    return GuidedTourHost(
+      child: AppPageScaffold(
       currentPath: '/dashboard',
       eyebrow: 'DTS Retail / Operations',
       title: 'Overview',
       trailing: [
         AppHeaderAction(
           key: const Key('notifications_button'),
+          tourTarget: TourTargetId.alerts,
           icon: Icons.notifications_none_rounded,
           label: 'Alerts',
           badge: ref.watch(unreadCountProvider).valueOrNull ?? 0,
@@ -216,6 +220,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../../app/app.dart';
 import '../../../../app/constants/api_constants.dart';
@@ -15,6 +16,7 @@ import '../widgets/theme_picker.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
 import '../../../authentication/presentation/providers/biometric_sign_in_provider.dart';
 import '../../../authentication/presentation/widgets/biometric_sign_in_card.dart';
+import '../../../guided_tour/guided_tour_storage.dart';
 import '../../../server_status/server_status.dart';
 import '../../../server_status/server_status_banner.dart';
 
@@ -120,6 +122,17 @@ class SettingsPage extends ConsumerWidget {
                       ),
                       const Divider(indent: 70),
                       const SettingsRow(icon: Icons.dns_outlined, title: 'Server', value: ApiConstants.baseUrl),
+                      const Divider(indent: 70),
+                      SettingsRow(
+                        key: const Key('take_tour_again'),
+                        icon: Icons.explore_outlined,
+                        title: 'Take the tour again',
+                        value: 'A quick look at the main buttons on the overview.',
+                        onTap: () {
+                          ref.read(guidedTourRequestProvider.notifier).state++;
+                          context.go('/dashboard');
+                        },
+                      ),
                     ],
                   ),
                 ),
