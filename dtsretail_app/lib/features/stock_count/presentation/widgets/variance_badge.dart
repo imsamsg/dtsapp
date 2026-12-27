@@ -15,9 +15,12 @@ Variance? varianceOf(StockCountLine line) {
 
 /// System quantity plus the Short / Excess / Match result for one line.
 class VarianceBadge extends StatelessWidget {
-  const VarianceBadge({super.key, required this.line});
+  const VarianceBadge({super.key, required this.line, this.compact = false});
 
   final StockCountLine line;
+
+  /// One slim line of text instead of a pill.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -29,6 +32,24 @@ class VarianceBadge extends StatelessWidget {
       Variance.excess => ('Excess +${formatQty(v)}', AppTone.warning),
       Variance.match => ('Match', AppTone.success),
     };
+    if (compact) {
+      return Row(
+        children: [
+          Text(
+            label,
+            style: TextStyle(color: toneColors(context, tone).$2, fontSize: 12, fontWeight: FontWeight.w700),
+          ),
+          Flexible(
+            child: Text(
+              ' · System ${formatQty(line.compQty!)}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: muted,
+            ),
+          ),
+        ],
+      );
+    }
     return Row(
       children: [
         Expanded(child: Text('System ${formatQty(line.compQty!)}', style: muted)),

@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../app/theme/app_theme.dart';
 import '../../../../core/services/barcode_scanner_service.dart';
 import '../../../../core/widgets/app_error_view.dart';
+import '../../../../shared/widgets/added_items.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
+import '../../../../shared/widgets/app_toast.dart';
 import '../../../../shared/widgets/empty_results_view.dart';
+import '../../../../shared/widgets/panel_columns.dart';
+import '../../../../shared/widgets/totals_panel.dart';
 import '../../../authentication/domain/entities/auth_session.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
 import '../../../product/domain/entities/product.dart';
@@ -14,7 +17,7 @@ import '../../../product/presentation/providers/product_providers.dart';
 import '../../domain/entities/stock_count_line.dart';
 import '../providers/stock_count_providers.dart';
 import '../../../../shared/warehouse/warehouse_providers.dart';
-import '../widgets/barcode_scan_line_entry.dart';
+import '../widgets/stock_count_line_card.dart';
 import '../widgets/variance_badge.dart';
 import '../widgets/variance_review_sheet.dart';
 
@@ -39,7 +42,14 @@ class StockCountFormPage extends ConsumerStatefulWidget {
 
 class _StockCountFormPageState extends ConsumerState<StockCountFormPage> {
   final _formKey = GlobalKey<FormState>();
+  final _scrollController = ScrollController();
+  final _searchController = TextEditingController();
+
+  /// Oldest first. Shown newest first.
   final List<StockCountLine> _lines = [];
+
+  /// The item added last, outlined in the list. Null until one is added.
+  StockCountLine? _latest;
   bool _isSaving = false;
   String? _errorMessage;
 
@@ -84,6 +94,13 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> {
       _loadingExisting = true;
       Future.microtask(_loadExisting);
     }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadExisting() async {
@@ -164,82 +181,65 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> {
       );
     }
 
-    final warehousesAsync = ref.watch(warehousesProvider(session.companyId));
-    final totalUnits = _lines.fold<double>(0, (sum, line) => sum + line.countQty);
+    final shown = _shownLines();
+    final counted = _lines.fold<double>(0, (sum, line) => sum + line.countQty);
+    final variance = _lines.fold<double>(0, (sum, line) => sum + (line.variance ?? 0));
 
     return _shell(
       Form(
         key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(20),
+        child: Column(
           children: [
-            warehousesAsync.when(
-              data: (warehouses) {
-                final code = _warehouseCode;
-                final match = warehouses.where((w) => w.code == code);
-                final label = match.isNotEmpty ? '${match.first.code} · ${match.first.description}' : (code ?? '');
-                return AppCard(
-                  child: Row(
-                    children: [
-                      Icon(Icons.warehouse_outlined, color: context.tokens.primary),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Warehouse', style: TextStyle(color: context.tokens.muted, fontSize: 12)),
-                            const SizedBox(height: 2),
-                            Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
-                          ],
-                        ),
-                      ),
-                    ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(_sidePadding, 10, _sidePadding, 0),
+              child: TotalsPanel(
+                warehouse: _warehouseLabel(session.companyId),
+                totals: [
+                  (key: const Key('total_items'), label: 'Total items', value: '${_lines.length}'),
+                  (key: const Key('total_counted'), label: 'Total counted', value: formatQty(counted)),
+                  (
+                    key: const Key('total_variance'),
+                    label: 'Variance',
+                    value: '${variance > 0 ? '+' : ''}${formatQty(variance)}',
                   ),
-                );
-              },
-              loading: () => const LinearProgressIndicator(),
-              error: (error, _) => Text('Could not load warehouse info: $error'),
-            ),
-            if (_errorMessage != null) ...[
-              const SizedBox(height: 12),
-              BannerCard(tone: AppTone.danger, icon: Icons.error_outline_rounded, title: _errorMessage!),
-            ],
-            const SizedBox(height: 20),
-            SectionHeading(
-              'Product lines (${_lines.length})',
-              trailing: '${totalUnits.toStringAsFixed(totalUnits % 1 == 0 ? 0 : 1)} units',
-            ),
-            const SizedBox(height: 12),
-            if (_lines.isNotEmpty) ...[
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final (value, label) in const [
-                    (null, 'All'),
-                    (Variance.short, 'Short'),
-                    (Variance.excess, 'Excess'),
-                    (Variance.match, 'Match'),
-                  ])
-                    ChoiceChip(
-                      label: Text(
-                        '$label ${value == null ? _lines.length : _lines.where((l) => varianceOf(l) == value).length}',
-                      ),
-                      selected: _filter == value,
-                      onSelected: (_) => setState(() => _filter = value),
-                    ),
                 ],
               ),
-              const SizedBox(height: 8),
-            ],
-            IgnorePointer(
-              ignoring: _approved,
-              child: BarcodeScanLineEntry(
-                lines: _lines,
-                isVisible: _filter == null ? null : (line) => varianceOf(line) == _filter,
-                onScanPressed: () => _scanAndAddLine(session.companyId),
-                onSearchPressed: () => _openProductPicker(session.companyId),
-                onQtyChanged: (index, qty) => setState(() => _lines[index] = _lines[index].copyWith(countQty: qty)),
-                onRemove: (index) => setState(() => _lines.removeAt(index)),
+            ),
+            if (_errorMessage != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(_sidePadding, 8, _sidePadding, 0),
+                child: BannerCard(tone: AppTone.danger, icon: Icons.error_outline_rounded, title: _errorMessage!),
+              ),
+            Expanded(
+              child: CardListView(
+                controller: _scrollController,
+                padding: const EdgeInsets.fromLTRB(_sidePadding, 10, _sidePadding, 16),
+                gap: 8,
+                header: IgnorePointer(
+                  ignoring: _approved || _isSaving,
+                  child: AddedItemsHeader(
+                    onScanPressed: () => _scanAndAddLine(session.companyId),
+                    onSearchPressed: () => _openProductPicker(session.companyId),
+                    searchController: _searchController,
+                    onSearchChanged: () => setState(() {}),
+                    shownCount: shown.length,
+                    totalCount: _lines.length,
+                    filters: _varianceChips(),
+                  ),
+                ),
+                itemCount: shown.length,
+                itemBuilder: (_, position) {
+                  final line = shown[position];
+                  return IgnorePointer(
+                    ignoring: _approved || _isSaving,
+                    child: StockCountLineCard(
+                      line: line,
+                      isLatest: _isSame(line, _latest),
+                      onQtyChanged: (qty) => _changeQty(line, qty),
+                      onRemove: () => _removeLine(line),
+                    ),
+                  );
+                },
               ),
             ),
           ],
@@ -258,6 +258,86 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> {
                 ),
               ],
             ),
+    );
+  }
+
+  static const _sidePadding = 12.0;
+
+  /// Where the toast sits: just above the bottom buttons.
+  static const _toastBottom = 80.0;
+
+  String _warehouseLabel(String companyId) {
+    final code = _warehouseCode ?? '';
+    final warehouses = ref.watch(warehousesProvider(companyId)).asData?.value ?? const [];
+    final match = warehouses.where((w) => w.code == code);
+    return match.isEmpty ? code : '${match.first.code} · ${match.first.description}';
+  }
+
+  Widget _varianceChips() {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final (value, label) in const [
+            (null, 'All'),
+            (Variance.short, 'Short'),
+            (Variance.excess, 'Excess'),
+            (Variance.match, 'Match'),
+          ])
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: ChoiceChip(
+                showCheckmark: false,
+                labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                label: Text(
+                  '$label ${value == null ? _lines.length : _lines.where((l) => varianceOf(l) == value).length}',
+                ),
+                selected: _filter == value,
+                onSelected: (_) => setState(() => _filter = value),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// The lines that pass the search and the variance filter, newest first.
+  List<StockCountLine> _shownLines() => [
+    for (final line in _lines.reversed)
+      if ((_filter == null || varianceOf(line) == _filter) &&
+          matchesItemSearch(_searchController.text, [line.productTitle, line.productCode, line.barcode]))
+        line,
+  ];
+
+  static bool _isSame(StockCountLine line, StockCountLine? other) =>
+      other != null && line.isProduct(other.productTypeCode, other.productCode);
+
+  // Matched by product: a stock read can replace the line while it is on screen.
+  int _indexOf(StockCountLine line) => _lines.indexWhere((other) => _isSame(other, line));
+
+  void _changeQty(StockCountLine line, double qty) {
+    final index = _indexOf(line);
+    if (index != -1) setState(() => _lines[index] = _lines[index].copyWith(countQty: qty));
+  }
+
+  void _removeLine(StockCountLine line) {
+    final index = _indexOf(line);
+    if (index == -1) return;
+    final removed = _lines[index];
+    setState(() => _lines.removeAt(index));
+    showAppToast(
+      context,
+      icon: Icons.delete_outline_rounded,
+      title: 'Item removed',
+      message: removed.productTitle,
+      bottom: _toastBottom,
+      onUndo: () {
+        // Too late once the count is being saved. If the item was scanned
+        // again in the meantime, the new line stands.
+        if (!mounted || _isSaving || _approved || _indexOf(removed) != -1) return;
+        setState(() => _lines.insert(index.clamp(0, _lines.length), removed));
+        if (removed.compQty == null) _refreshOnHand([removed]);
+      },
     );
   }
 
@@ -285,7 +365,13 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> {
         return;
       }
 
-      _addOrMergeProduct(product);
+      final line = _addOrMergeProduct(product);
+      showAppToast(
+        context,
+        title: line.countQty == 1 ? 'Item added' : 'Item added · qty ${formatQty(line.countQty)}',
+        message: line.productTitle,
+        bottom: _toastBottom,
+      );
     } catch (error) {
       if (!mounted) return;
       setState(() => _errorMessage = 'Failed to look up product: $error');
@@ -300,39 +386,35 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> {
     );
   }
 
-  /// A product is uniquely identified by (productTypeCode, productCode) —
-  /// the same composite key `BarcodeScanLineEntry` uses for its list item
-  /// `ValueKey`s. If this product is already in `_lines`, bump its qty
-  /// instead of appending a second line: appending would create two
-  /// `StockCountLine`s with an identical `ValueKey`, which Flutter's list
-  /// reconciliation (used by the `Column` `BarcodeScanLineEntry` renders
-  /// into) rejects as a duplicate sibling key. Merging also matches real
-  /// usage — rescanning or re-picking the same item expects the qty to go
-  /// up, not a second row for the same product. Shared by both the barcode
-  /// scan path and the product picker's `onProductSelected` callback, so
-  /// both drive identical behavior.
-  void _addOrMergeProduct(Product product) {
-    setState(() {
-      _errorMessage = null;
-      final existingIndex = _lines.indexWhere(
-        (line) => line.productTypeCode == product.productTypeCode && line.productCode == product.productCode,
-      );
-      if (existingIndex != -1) {
-        final existing = _lines[existingIndex];
-        _lines[existingIndex] = existing.copyWith(countQty: existing.countQty + 1);
-      } else {
-        final line = StockCountLine(
+  /// Counts one more of [product], from a scan or the product search. The line
+  /// moves to the top of the list, also when the product was already there.
+  StockCountLine _addOrMergeProduct(Product product) {
+    final existingIndex = _lines.indexWhere(
+      (line) => line.isProduct(product.productTypeCode, product.productCode),
+    );
+    final existing = existingIndex == -1 ? null : _lines[existingIndex];
+    final line = existing?.copyWith(countQty: existing.countQty + 1) ??
+        StockCountLine(
           productCode: product.productCode,
           productTypeCode: product.productTypeCode,
           productTitle: product.productTitle,
           priceWithGst: product.priceWithGst,
           cost: product.cost,
           countQty: 1,
+          barcode: product.productBarcode,
         );
-        _lines.add(line);
-        _refreshOnHand([line]);
-      }
+    setState(() {
+      _errorMessage = null;
+      if (existing != null) _lines.removeAt(existingIndex);
+      _lines.add(line);
+      _latest = line;
+      // Otherwise the new item could be hidden.
+      _searchController.clear();
+      _filter = null;
     });
+    if (existing == null) _refreshOnHand([line]);
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
+    return line;
   }
 
   /// Reads current system stock for [targets]. Returns false if any read failed.

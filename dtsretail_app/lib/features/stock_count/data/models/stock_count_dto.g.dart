@@ -22,6 +22,8 @@ StockCountDto _$StockCountDtoFromJson(Map<String, dynamic> json) =>
       details: (json['details'] as List<dynamic>?)
           ?.map((e) => StockCountLineDto.fromJson(e as Map<String, dynamic>))
           .toList(),
+      createdBy: json['createdBy'] as String?,
+      updatedBy: json['updatedBy'] as String?,
     );
 
 Map<String, dynamic> _$StockCountDtoToJson(StockCountDto instance) =>
@@ -38,6 +40,8 @@ Map<String, dynamic> _$StockCountDtoToJson(StockCountDto instance) =>
       'totalVarQty': instance.totalVarQty,
       'dateUpdated': instance.dateUpdated,
       'details': instance.details,
+      if (instance.createdBy case final value?) 'createdBy': value,
+      if (instance.updatedBy case final value?) 'updatedBy': value,
     };
 
 StockCountSearchResponseDto _$StockCountSearchResponseDtoFromJson(

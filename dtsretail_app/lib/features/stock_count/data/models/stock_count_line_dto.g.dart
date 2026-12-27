@@ -16,6 +16,7 @@ StockCountLineDto _$StockCountLineDtoFromJson(Map<String, dynamic> json) =>
       countQty: (json['countQty'] as num).toDouble(),
       compQty: (json['compQty'] as num?)?.toDouble(),
       varQty: (json['varQty'] as num?)?.toDouble(),
+      productBarcode: json['productBarcode'] as String?,
     );
 
 Map<String, dynamic> _$StockCountLineDtoToJson(StockCountLineDto instance) =>

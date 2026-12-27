@@ -12,6 +12,7 @@ import 'package:dtsretail_app/features/stock_count/domain/entities/stock_count_l
 import 'package:dtsretail_app/features/stock_count/domain/repository/stock_count_repository.dart';
 import 'package:dtsretail_app/features/stock_count/presentation/pages/stock_count_form_page.dart';
 import 'package:dtsretail_app/features/stock_count/presentation/providers/stock_count_providers.dart';
+import 'package:dtsretail_app/features/stock_count/presentation/widgets/stock_count_line_card.dart';
 import 'package:dtsretail_app/shared/warehouse/warehouse.dart';
 import 'package:dtsretail_app/shared/warehouse/warehouse_providers.dart';
 
@@ -445,8 +446,9 @@ void main() {
       await tester.tap(find.text('Scan barcode'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('Scanned Product'), findsOneWidget);
-      expect(find.text('1'), findsOneWidget);
+      expect(find.text('Item added'), findsOneWidget);
+      expect(_inCard('Scanned Product'), findsOneWidget);
+      expect(_inCard('1'), findsOneWidget);
 
       // Second scan of the same barcode/product must merge into the existing
       // line (qty -> 2) rather than adding a second ListTile with the same
@@ -455,8 +457,8 @@ void main() {
       await tester.tap(find.text('Scan barcode'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('Scanned Product'), findsOneWidget);
-      expect(find.text('2'), findsOneWidget);
+      expect(_inCard('Scanned Product'), findsOneWidget);
+      expect(_inCard('2'), findsOneWidget);
     });
 
     testWidgets('picking the same product twice via the picker merges into one line', (tester) async {
@@ -502,14 +504,115 @@ void main() {
 
       await tester.tap(find.text('Back'));
       await tester.pumpAndSettle();
-      await tester.pump(const Duration(seconds: 2)); // let the toast go away
-      await tester.pumpAndSettle();
 
-      expect(find.text('Scanned Product'), findsOneWidget);
-      expect(find.text('2'), findsOneWidget);
+      expect(_inCard('Scanned Product'), findsOneWidget);
+      expect(_inCard('2'), findsOneWidget);
+    });
+
+    testWidgets('a removed item can be undone, and is left out of the saved count', (tester) async {
+      final repo = await _pumpEdit(tester);
+      expect(_total('total_items', '2'), findsOneWidget);
+      expect(_total('total_counted', '8'), findsOneWidget);
+      expect(_total('total_variance', '+2'), findsOneWidget);
+
+      await tester.drag(find.text('Existing Product'), const Offset(-600, 0));
+      await tester.pumpAndSettle();
+      expect(_titles(tester), ['Second Product']);
+      expect(_total('total_counted', '5'), findsOneWidget);
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(_titles(tester), ['Second Product', 'Existing Product']);
+
+      await tester.drag(find.text('Existing Product'), const Offset(-600, 0));
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      final saved = repo.updateCalls.single['lines']! as List<StockCountLine>;
+      expect(saved.map((line) => line.productCode), ['P009']);
+    });
+
+    testWidgets('the search works with the variance filter, and a scan clears both', (tester) async {
+      await _pumpEdit(tester);
+      await tester.enterText(find.byKey(const Key('filter_items')), '9780');
+      await tester.pumpAndSettle();
+      expect(_titles(tester), ['Second Product']);
+      expect(find.text('1 of 2 items'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Match 1'));
+      await tester.tap(find.text('Match 1'));
+      await tester.pumpAndSettle();
+      expect(find.text('No added item matches "9780"'), findsOneWidget);
+
+      await tester.tap(find.text('Scan barcode'));
+      await tester.pumpAndSettle();
+      expect(_titles(tester), ['Scanned Product', 'Second Product', 'Existing Product']);
+      final cards = tester.widgetList<StockCountLineCard>(find.byType(StockCountLineCard));
+      expect(cards.map((card) => card.isLatest), [true, false, false]);
     });
   });
 }
+
+const _secondLine = StockCountLine(
+  productCode: 'P009',
+  productTypeCode: 'BOOK',
+  productTitle: 'Second Product',
+  priceWithGst: 20,
+  cost: 5,
+  countQty: 5,
+  barcode: '9780001',
+);
+
+/// The form on a phone, editing a count that holds two items.
+Future<_FakeStockCountRepository> _pumpEdit(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(390, 844);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final repo = _FakeStockCountRepository({
+    'SC001': const StockCount(
+      companyId: 'BAS',
+      branchId: 'BAS1',
+      stockcntId: 'SC001',
+      cntType: 'CNT',
+      status: 'OPEN',
+      stockcntDate: '2020-08-02',
+      whseCode: 'BBPOS',
+      totalItems: 2,
+      totalCountQty: 8,
+      totalVarQty: 0,
+      dateUpdated: '2020-08-02',
+      lines: [_existingLine, _secondLine],
+    ),
+  });
+  final container = ProviderContainer();
+  addTearDown(container.dispose);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        stockOnHandProvider.overrideWithValue(_onHand),
+        stockCountRepositoryProvider.overrideWithValue(repo),
+        productRepositoryProvider.overrideWithValue(_FakeProductRepository(_scannedProduct)),
+        barcodeScannerServiceProvider.overrideWithValue(_FakeBarcodeScannerService('1234567890')),
+        authStateProvider.overrideWith((ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container))),
+        warehousesProvider('BAS').overrideWith((ref) async => _warehouses),
+      ],
+      child: const MaterialApp(
+        home: StockCountFormPage(companyId: 'BAS', branchId: 'BAS1', stockcntId: 'SC001'),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return repo;
+}
+
+List<String> _titles(WidgetTester tester) => tester
+    .widgetList<StockCountLineCard>(find.byType(StockCountLineCard))
+    .map((card) => card.line.productTitle)
+    .toList();
+
+Finder _inCard(String text) => find.descendant(of: find.byType(StockCountLineCard), matching: find.text(text));
+
+Finder _total(String key, String value) => find.descendant(of: find.byKey(Key(key)), matching: find.text(value));
 
 AuthAuthenticated _authenticatedState() {
   return AuthAuthenticated(
