@@ -54,6 +54,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
   Widget build(BuildContext context) {
     final inbox = ref.watch(inboxProvider(_unreadOnly));
     final unread = ref.watch(unreadCountProvider).valueOrNull ?? 0;
+    final hasItems = inbox.valueOrNull?.isNotEmpty ?? false;
     return AppPageScaffold(
       currentPath: '/notifications',
       eyebrow: 'Your alerts',
@@ -68,6 +69,13 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
             icon: Icons.done_all_rounded,
             label: 'Read all',
             onPressed: () => _run(_inbox.markAllRead()),
+          ),
+        if (hasItems)
+          AppHeaderAction(
+            key: const Key('clear_all_button'),
+            icon: Icons.delete_sweep_outlined,
+            label: 'Clear all',
+            onPressed: _clearAll,
           ),
       ],
       body: Column(
@@ -114,6 +122,27 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
       );
     },
   );
+
+  Future<void> _clearAll() async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Clear all notifications?'),
+        content: const Text('They are removed from this list for good.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(
+            key: const Key('confirm_clear_all'),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Clear all'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    // Clears both tabs, whichever is shown.
+    await _run(ref.read(inboxProvider(false).notifier).clearAll());
+  }
 
   Future<void> _delete(AppNotification item) async {
     final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
