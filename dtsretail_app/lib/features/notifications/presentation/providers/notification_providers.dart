@@ -36,6 +36,23 @@ class InboxNotifier extends AutoDisposeFamilyAsyncNotifier<List<AppNotification>
     () => ref.read(notificationRepositoryProvider).setRead(id, isRead: isRead),
   );
 
+  /// Takes it off the list at once and puts it back if the server refuses.
+  Future<void> delete(int id) async {
+    final link = ref.keepAlive();
+    final before = state;
+    state = state.whenData((items) => items.where((item) => item.id != id).toList());
+    try {
+      await ref.read(notificationRepositoryProvider).delete(id);
+      ref.invalidate(unreadCountProvider);
+      ref.invalidate(inboxProvider(!arg));
+    } catch (_) {
+      state = before;
+      rethrow;
+    } finally {
+      link.close();
+    }
+  }
+
   Future<void> markAllRead() =>
       _change((item) => item.withRead(true), ref.read(notificationRepositoryProvider).markAllRead);
 

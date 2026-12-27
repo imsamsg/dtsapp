@@ -20,59 +20,62 @@ class NotificationCard extends StatelessWidget {
     final time = item.happenedAt;
     return AppCard(
       onTap: onTap,
-      padding: const EdgeInsets.fromLTRB(14, 8, 4, 12),
+      padding: const EdgeInsets.fromLTRB(12, 8, 0, 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 40,
-            height: 40,
-            margin: const EdgeInsets.only(top: 4),
-            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
-            child: Icon(icon, size: 20, color: fg),
+            width: 32,
+            height: 32,
+            margin: const EdgeInsets.only(top: 2),
+            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
+            child: Icon(icon, size: 17, color: fg),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 9),
+                      child: Text(
+                        item.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 14, fontWeight: item.isRead ? FontWeight.w600 : FontWeight.w800),
+                      ),
+                    ),
+                    if (time != null)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 8),
                         child: Text(
-                          item.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 15, fontWeight: item.isRead ? FontWeight.w600 : FontWeight.w800),
+                          formatNotificationTime(time, short: true),
+                          style: TextStyle(color: t.muted, fontSize: 11.5),
                         ),
                       ),
-                    ),
-                    IconButton(
-                      tooltip: item.isRead ? 'Mark as unread' : 'Mark as read',
-                      onPressed: onToggleRead,
-                      constraints: const BoxConstraints.tightFor(width: 48, height: 40),
-                      padding: EdgeInsets.zero,
-                      icon: Icon(
-                        item.isRead ? Icons.circle_outlined : Icons.circle,
-                        size: 12,
-                        color: item.isRead ? t.muted : t.primary,
-                      ),
-                    ),
                   ],
                 ),
-                Text(_detail, style: TextStyle(color: t.muted, fontSize: 13, height: 1.35)),
-                if (chips.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Wrap(spacing: 6, runSpacing: 6, children: chips),
-                ],
-                if (time != null) ...[
-                  const SizedBox(height: 8),
-                  Text(formatNotificationTime(time), style: TextStyle(color: t.muted, fontSize: 12)),
-                ],
+                const SizedBox(height: 2),
+                Text(
+                  _detail,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: t.muted, fontSize: 12.5),
+                ),
+                if (chips.isNotEmpty) ...[const SizedBox(height: 6), Wrap(spacing: 6, runSpacing: 4, children: chips)],
               ],
+            ),
+          ),
+          IconButton(
+            tooltip: item.isRead ? 'Mark as unread' : 'Mark as read',
+            onPressed: onToggleRead,
+            constraints: const BoxConstraints.tightFor(width: 40, height: 36),
+            padding: EdgeInsets.zero,
+            icon: Icon(
+              item.isRead ? Icons.circle_outlined : Icons.circle,
+              size: 10,
+              color: item.isRead ? t.muted : t.primary,
             ),
           ),
         ],
@@ -114,11 +117,12 @@ class NotificationCard extends StatelessWidget {
   }
 }
 
-String formatNotificationTime(DateTime time, {DateTime? now}) {
+/// [short] drops "Today, " so it fits beside the title.
+String formatNotificationTime(DateTime time, {DateTime? now, bool short = false}) {
   final today = now ?? DateTime.now();
   final clock = DateFormat('h:mm a').format(time);
   bool isDay(DateTime day) => time.year == day.year && time.month == day.month && time.day == day.day;
-  if (isDay(today)) return 'Today, $clock';
+  if (isDay(today)) return short ? clock : 'Today, $clock';
   if (isDay(DateTime(today.year, today.month, today.day - 1))) return 'Yesterday, $clock';
   return '${DateFormat(time.year == today.year ? 'd MMM' : 'd MMM yyyy').format(time)}, $clock';
 }

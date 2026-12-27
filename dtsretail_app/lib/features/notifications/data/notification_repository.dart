@@ -26,6 +26,10 @@ class NotificationRepository {
   Future<void> setRead(int id, {required bool isRead}) =>
       guardApiCall(() => _dio.post<Object?>('/notifications/$id/${isRead ? 'read' : 'unread'}'));
 
+  /// Removes it from the user's list. The server keeps a record, so the same
+  /// event never comes back.
+  Future<void> delete(int id) => guardApiCall(() => _dio.delete<Object?>('/notifications/$id'));
+
   Future<void> markAllRead() => guardApiCall(() => _dio.post<Object?>('/notifications/read-all'));
 
   Future<void> registerDevice({
