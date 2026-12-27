@@ -88,6 +88,12 @@ class _Repository implements NotificationRepository {
   }
 
   @override
+  Future<void> delete(int id) async {
+    if (fails) throw const NetworkException('Unable to reach the server.');
+    items.removeWhere((item) => item.id == id);
+  }
+
+  @override
   Future<void> markAllRead() async {
     for (final (index, item) in items.indexed) {
       items[index] = item.withRead(true);
@@ -157,7 +163,9 @@ class _Shifts implements PosShiftRepository {
     String? terminalId,
     DateTime? fromDate,
     DateTime? toDate,
-  }) async => [for (final no in ['13', '14']) _shift(no)];
+  }) async => [
+    for (final no in ['13', '14']) _shift(no),
+  ];
 }
 
 PosShift _shift(String shiftNo) => PosShift(
@@ -237,7 +245,10 @@ void main() {
   group('inbox', () {
     testWidgets('shows the unread count, the figures and plain messages', (tester) async {
       await pumpApp(tester);
-      expect(find.descendant(of: find.byKey(const Key('notifications_button')), matching: find.text('1')), findsOneWidget);
+      expect(
+        find.descendant(of: find.byKey(const Key('notifications_button')), matching: find.text('1')),
+        findsOneWidget,
+      );
 
       await tester.tap(find.byKey(const Key('notifications_button')));
       await tester.pumpAndSettle();
@@ -276,6 +287,24 @@ void main() {
       await tester.tap(find.text('Unread'));
       await tester.pumpAndSettle();
       expect(find.text('All caught up'), findsOneWidget);
+    });
+
+    testWidgets('a swipe to the left deletes it', (tester) async {
+      await openInbox(tester);
+      await tester.drag(find.text('Fineliner Pen has 2 left.'), const Offset(-600, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Fineliner Pen has 2 left.'), findsNothing);
+      expect(find.text('Notification deleted'), findsOneWidget);
+      expect(repository.items.map((item) => item.id), [1]);
+    });
+
+    testWidgets('a refused delete brings the row back', (tester) async {
+      await openInbox(tester);
+      repository.fails = true;
+      await tester.drag(find.text('Fineliner Pen has 2 left.'), const Offset(-600, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Fineliner Pen has 2 left.'), findsOneWidget);
+      expect(find.text('Unable to reach the server.'), findsOneWidget);
     });
 
     testWidgets('a refused change is taken back and explained', (tester) async {
@@ -389,8 +418,12 @@ class _Server implements HttpClientAdapter {
   @override
   Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? body, Future<void>? cancel) async {
     calls.add('${options.path} ${options.headers['Authorization']}');
-    return ResponseBody.fromString('{}', 200, headers: {
-      Headers.contentTypeHeader: ['application/json'],
-    });
+    return ResponseBody.fromString(
+      '{}',
+      200,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
   }
 }

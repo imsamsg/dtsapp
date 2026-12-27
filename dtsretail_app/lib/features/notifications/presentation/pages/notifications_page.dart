@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../core/widgets/app_error_view.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
@@ -19,6 +20,10 @@ class NotificationsPage extends ConsumerStatefulWidget {
 
 class _NotificationsPageState extends ConsumerState<NotificationsPage> {
   bool _unreadOnly = false;
+
+  /// Changes when a refused delete puts rows back, so they are built afresh
+  /// instead of as already swiped away.
+  int _restored = 0;
 
   InboxNotifier get _inbox => ref.read(inboxProvider(_unreadOnly).notifier);
 
@@ -82,10 +87,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
               skipError: true,
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, _) => AppErrorView(message: '$error', onRetry: () => refreshNotifications(ref)),
-              data: (items) => RefreshIndicator(
-                onRefresh: _refresh,
-                child: items.isEmpty ? _empty() : _list(items),
-              ),
+              data: (items) => RefreshIndicator(onRefresh: _refresh, child: items.isEmpty ? _empty() : _list(items)),
             ),
           ),
         ],
@@ -95,18 +97,35 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
 
   Widget _list(List<AppNotification> items) => CardListView(
     padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-    gap: 10,
+    gap: 6,
     itemCount: items.length,
     itemBuilder: (_, index) {
       final item = items[index];
-      return NotificationCard(
-        key: ValueKey(item.id),
-        item: item,
-        onTap: () => _open(item),
-        onToggleRead: () => _run(_inbox.setRead(item.id, isRead: !item.isRead)),
+      return Dismissible(
+        key: ValueKey('notification_${item.id}_$_restored'),
+        direction: DismissDirection.endToStart,
+        background: const _DeleteBackground(),
+        onDismissed: (_) => _delete(item),
+        child: NotificationCard(
+          item: item,
+          onTap: () => _open(item),
+          onToggleRead: () => _run(_inbox.setRead(item.id, isRead: !item.isRead)),
+        ),
       );
     },
   );
+
+  Future<void> _delete(AppNotification item) async {
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    try {
+      await _inbox.delete(item.id);
+      messenger.showSnackBar(const SnackBar(content: Text('Notification deleted'), duration: Duration(seconds: 2)));
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _restored++);
+      messenger.showSnackBar(SnackBar(content: Text('$error')));
+    }
+  }
 
   /// Scrolls, so it can still be pulled down to refresh.
   Widget _empty() => LayoutBuilder(
@@ -124,4 +143,30 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
       ),
     ),
   );
+}
+
+/// Shown behind a card while it is swiped away.
+class _DeleteBackground extends StatelessWidget {
+  const _DeleteBackground();
+
+  @override
+  Widget build(BuildContext context) {
+    final (bg, fg) = toneColors(context, AppTone.danger);
+    return Container(
+      alignment: Alignment.centerRight,
+      padding: const EdgeInsets.only(right: 20),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadii.card)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'Delete',
+            style: TextStyle(color: fg, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(width: 8),
+          Icon(Icons.delete_outline_rounded, color: fg),
+        ],
+      ),
+    );
+  }
 }
