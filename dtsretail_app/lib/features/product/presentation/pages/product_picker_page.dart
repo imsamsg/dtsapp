@@ -6,6 +6,7 @@ import '../../../../core/api/api_exception.dart';
 import '../../../../core/widgets/app_error_view.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
+import '../../../../shared/widgets/app_toast.dart';
 import '../../../../shared/widgets/empty_results_view.dart';
 import '../../../../shared/widgets/panel_columns.dart';
 import '../../domain/entities/product.dart';
@@ -70,9 +71,7 @@ class _ProductPickerPageState extends ConsumerState<ProductPickerPage> {
   void _selectProduct(Product product) {
     widget.onProductSelected(product);
     setState(() => _addedCount++);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Added: ${product.productTitle}'), duration: const Duration(seconds: 1)),
-    );
+    showAppToast(context, title: 'Item added', message: product.productTitle, bottom: 52);
   }
 
   @override
@@ -93,7 +92,7 @@ class _ProductPickerPageState extends ConsumerState<ProductPickerPage> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
             child: BannerCard(
               tone: AppTone.info,
               icon: Icons.info_outline_rounded,
@@ -102,7 +101,7 @@ class _ProductPickerPageState extends ConsumerState<ProductPickerPage> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
             child: PanelColumns(
               left: [
                 AppSearchField(
@@ -165,6 +164,8 @@ class _ProductPickerPageState extends ConsumerState<ProductPickerPage> {
 
     return CardListView(
       controller: _scrollController,
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
+      gap: 8,
       itemCount: state.items.length,
       itemBuilder: (_, index) {
         final product = state.items[index];

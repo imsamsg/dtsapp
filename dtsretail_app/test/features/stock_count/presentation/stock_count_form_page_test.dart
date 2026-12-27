@@ -502,6 +502,8 @@ void main() {
 
       await tester.tap(find.text('Back'));
       await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 2)); // let the toast go away
+      await tester.pumpAndSettle();
 
       expect(find.text('Scanned Product'), findsOneWidget);
       expect(find.text('2'), findsOneWidget);

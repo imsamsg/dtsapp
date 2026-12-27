@@ -336,7 +336,7 @@ ThemeData _buildTheme({required Brightness brightness}) {
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: t.text,
-      contentTextStyle: TextStyle(color: t.bg),
+      contentTextStyle: TextStyle(fontFamily: _fontFamily, color: t.bg),
       shape: RoundedRectangleBorder(borderRadius: radius),
     ),
     dividerTheme: DividerThemeData(color: t.border, space: 1, thickness: 1),

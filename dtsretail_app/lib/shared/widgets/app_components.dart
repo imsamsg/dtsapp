@@ -414,6 +414,7 @@ class TintedButton extends StatelessWidget {
           foregroundColor: fg,
           disabledBackgroundColor: bg.withValues(alpha: .5),
           minimumSize: Size.fromHeight(height),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
