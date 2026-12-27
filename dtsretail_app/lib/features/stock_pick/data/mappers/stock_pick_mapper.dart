@@ -9,18 +9,22 @@ extension StockPickLineDtoMapper on StockPickLineDto {
       productCode: productCode,
       productTypeCode: prodType,
       productTitle: productTitle ?? '',
-      priceWithGst: priceWgst ?? 0,
+      priceWithGst: prodInfoDto?.priceWgst ?? priceWgst ?? 0,
+      priceWithoutGst: priceWogst,
+      barcode: prodInfoDto?.barcode ?? '',
       cost: unitCost ?? 0,
       qty: qty,
     );
   }
 
-  static StockPickLineDto fromDomain(StockPickLine line) {
+  static StockPickLineDto fromDomain(StockPickLine line, {int lineNo = StockPickLineDto.newLine}) {
     return StockPickLineDto(
+      lineNo: lineNo,
       productCode: line.productCode,
       prodType: line.productTypeCode,
       productTitle: line.productTitle,
       priceWgst: line.priceWithGst,
+      priceWogst: line.priceWithoutGst,
       unitCost: line.cost,
       qty: line.qty,
     );
@@ -56,11 +60,14 @@ extension StockPickSearchResponseDtoMapper on StockPickSearchResponseDto {
   }
 }
 
+/// [lineNos] gives the stored line each of [lines] overwrites. Without it every
+/// line is new.
 StockPickDto stockPickToCreateDto({
   required String companyId,
   required String branchId,
   required String whseCode,
   required List<StockPickLine> lines,
+  List<int>? lineNos,
 }) {
   return StockPickDto(
     companyId: companyId,
@@ -68,6 +75,29 @@ StockPickDto stockPickToCreateDto({
     type: 'PDA',
     status: 'OPEN',
     whseCode: whseCode,
-    details: lines.map(StockPickLineDtoMapper.fromDomain).toList(),
+    details: [
+      for (final (index, line) in lines.indexed)
+        StockPickLineDtoMapper.fromDomain(line, lineNo: lineNos?[index] ?? StockPickLineDto.newLine),
+    ],
   );
+}
+
+/// Matches the lines on screen to the stored ones. A line keeps the number of
+/// its own product, then a new line takes over a removed one, and what is left
+/// is [removed] and has to be deleted.
+({List<int> lineNos, List<StockPickLineDto> removed}) matchStoredLines(
+  List<StockPickLine> lines,
+  List<StockPickLineDto> stored,
+) {
+  final free = [...stored];
+  final lineNos = List<int?>.filled(lines.length, null);
+  for (final (index, line) in lines.indexed) {
+    // From the end: the server deletes the first line of a product.
+    final match = free.lastIndexWhere((dto) => line.isProduct(dto.prodType, dto.productCode));
+    if (match != -1) lineNos[index] = free.removeAt(match).lineNo;
+  }
+  for (var index = 0; index < lines.length; index++) {
+    lineNos[index] ??= free.isEmpty ? StockPickLineDto.newLine : free.removeAt(0).lineNo;
+  }
+  return (lineNos: [for (final lineNo in lineNos) lineNo ?? StockPickLineDto.newLine], removed: free);
 }

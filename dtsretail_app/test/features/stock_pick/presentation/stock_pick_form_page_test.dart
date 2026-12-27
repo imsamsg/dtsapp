@@ -13,6 +13,7 @@ import 'package:dtsretail_app/features/stock_pick/domain/entities/stock_pick_lin
 import 'package:dtsretail_app/features/stock_pick/domain/repository/stock_pick_repository.dart';
 import 'package:dtsretail_app/features/stock_pick/presentation/pages/stock_pick_form_page.dart';
 import 'package:dtsretail_app/features/stock_pick/presentation/providers/stock_pick_providers.dart';
+import 'package:dtsretail_app/features/stock_pick/presentation/widgets/stock_pick_line_card.dart';
 import 'package:dtsretail_app/shared/warehouse/warehouse.dart';
 import 'package:dtsretail_app/shared/warehouse/warehouse_providers.dart';
 
@@ -428,14 +429,18 @@ void main() {
       await tester.tap(find.text('Scan barcode'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('Scanned Product'), findsOneWidget);
-      expect(find.text('1'), findsOneWidget);
+      expect(find.text('Item added'), findsOneWidget);
+      expect(_inCard('Scanned Product'), findsOneWidget);
+      expect(_total('total_qty', '1'), findsOneWidget);
 
       await tester.tap(find.text('Scan barcode'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('Scanned Product'), findsOneWidget);
-      expect(find.text('2'), findsOneWidget);
+      expect(find.text('Item added · qty 2'), findsOneWidget);
+      expect(_inCard('Scanned Product'), findsOneWidget);
+      expect(_total('total_items', '1'), findsOneWidget);
+      expect(_total('total_qty', '2'), findsOneWidget);
+      expect(_total('total_price', r'$24.00'), findsOneWidget);
     });
 
     testWidgets('picking the same product twice via the picker merges into one line', (tester) async {
@@ -475,11 +480,123 @@ void main() {
       await tester.tap(find.text('Back'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Scanned Product'), findsOneWidget);
-      expect(find.text('2'), findsOneWidget);
+      expect(_inCard('Scanned Product'), findsOneWidget);
+      expect(_total('total_qty', '2'), findsOneWidget);
+    });
+
+    testWidgets('a scanned item goes to the top, outlined, and clears the search', (tester) async {
+      await _pumpEdit(tester);
+      expect(_titles(tester), ['Second Product', 'Existing Product']);
+
+      await tester.enterText(find.byKey(const Key('filter_items')), 'second');
+      await tester.pumpAndSettle();
+      expect(_titles(tester), ['Second Product']);
+      expect(find.text('1 of 2 items'), findsOneWidget);
+      // The totals stay those of the whole pick.
+      expect(_total('total_items', '2'), findsOneWidget);
+
+      await tester.tap(find.text('Scan barcode'));
+      await tester.pumpAndSettle();
+      expect(_titles(tester), ['Scanned Product', 'Second Product', 'Existing Product']);
+      final cards = tester.widgetList<StockPickLineCard>(find.byType(StockPickLineCard)).toList();
+      expect(cards.map((card) => card.isLatest), [true, false, false]);
+    });
+
+    testWidgets('the search finds an added item by barcode and says when nothing matches', (tester) async {
+      await _pumpEdit(tester);
+      await tester.enterText(find.byKey(const Key('filter_items')), '9780');
+      await tester.pumpAndSettle();
+      expect(_titles(tester), ['Second Product']);
+
+      await tester.enterText(find.byKey(const Key('filter_items')), 'zzz');
+      await tester.pumpAndSettle();
+      expect(find.text('No added item matches "zzz"'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Clear search'));
+      await tester.pumpAndSettle();
+      expect(_titles(tester), hasLength(2));
+    });
+
+    testWidgets('swiping left removes an item and Undo puts it back', (tester) async {
+      final repo = await _pumpEdit(tester);
+      expect(_total('total_price', r'$50.00'), findsOneWidget);
+
+      await tester.drag(find.text('Existing Product'), const Offset(-600, 0));
+      await tester.pumpAndSettle();
+      expect(_titles(tester), ['Second Product']);
+      expect(_total('total_price', r'$20.00'), findsOneWidget);
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(_titles(tester), ['Second Product', 'Existing Product']);
+
+      await tester.drag(find.text('Existing Product'), const Offset(-600, 0));
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      final saved = repo.updateCalls.single['lines']! as List<StockPickLine>;
+      expect(saved.map((line) => line.productCode), ['P009']);
     });
   });
 }
+
+const _secondLine = StockPickLine(
+  productCode: 'P009',
+  productTypeCode: 'BOOK',
+  productTitle: 'Second Product',
+  priceWithGst: 20,
+  cost: 5,
+  qty: 1,
+  barcode: '9780001',
+);
+
+/// The form on a phone, editing a pick that holds two items.
+Future<_FakeStockPickRepository> _pumpEdit(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(390, 844);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final repo = _FakeStockPickRepository({
+    'IP001': const StockPick(
+      companyId: 'BAS',
+      branchId: 'BAS1',
+      stockPickId: 'IP001',
+      status: 'OPEN',
+      whseCode: 'BBPOS',
+      stockPickDate: '2026-07-24',
+      totalItems: 2,
+      totalQty: 4,
+      totalNettPrice: 50,
+      totalNettCost: 20,
+      dateUpdated: '2026-07-24T10:00:00',
+      lines: [_existingLine, _secondLine],
+    ),
+  });
+  final container = ProviderContainer();
+  addTearDown(container.dispose);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        stockPickRepositoryProvider.overrideWithValue(repo),
+        productRepositoryProvider.overrideWithValue(_FakeProductRepository(_scannedProduct)),
+        barcodeScannerServiceProvider.overrideWithValue(_FakeBarcodeScannerService('1234567890')),
+        warehousesProvider('BAS').overrideWith((ref) async => _warehouses),
+        authStateProvider.overrideWith((ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container))),
+      ],
+      child: const MaterialApp(
+        home: StockPickFormPage(companyId: 'BAS', branchId: 'BAS1', stockPickId: 'IP001'),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return repo;
+}
+
+List<String> _titles(WidgetTester tester) =>
+    tester.widgetList<StockPickLineCard>(find.byType(StockPickLineCard)).map((card) => card.line.productTitle).toList();
+
+Finder _inCard(String text) => find.descendant(of: find.byType(StockPickLineCard), matching: find.text(text));
+
+Finder _total(String key, String value) => find.descendant(of: find.byKey(Key(key)), matching: find.text(value));
 
 AuthAuthenticated _authenticatedState() {
   return AuthAuthenticated(

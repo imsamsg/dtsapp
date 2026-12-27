@@ -63,4 +63,27 @@ class StockPickRemoteDatasource {
       await _dio.delete('/inventory/stock-picks/$companyId/$branchId/$stockPickId');
     });
   }
+
+  /// Deletes the first line of the product. Deletes the whole pick when it is
+  /// the only line.
+  Future<void> deleteLine({
+    required String companyId,
+    required String branchId,
+    required String stockPickId,
+    required String prodTypeCode,
+    required String productCode,
+  }) {
+    return guardApiCall(() async {
+      await _dio.post(
+        '/inventory/stock-picks/delete-terminal-item',
+        queryParameters: {
+          'companyId': companyId,
+          'branchId': branchId,
+          'stockPickId': stockPickId,
+          'prodTypeCode': prodTypeCode,
+          'productCode': productCode,
+        },
+      );
+    });
+  }
 }

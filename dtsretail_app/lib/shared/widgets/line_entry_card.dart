@@ -4,8 +4,8 @@ import 'app_components.dart';
 import 'panel_columns.dart';
 import 'qty_stepper.dart';
 
-/// Scan / search buttons plus one card per document line, shared by the stock
-/// count and stock pick forms. Each line is `(title, code, qty)`.
+/// Scan / search buttons plus one card per document line, for the stock count
+/// form. Each line is `(title, code, qty)`.
 class LineEntryList extends StatelessWidget {
   const LineEntryList({
     super.key,
@@ -33,27 +33,7 @@ class LineEntryList extends StatelessWidget {
     final t = context.tokens;
     return Column(
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: TintedButton(
-                label: 'Scan barcode',
-                icon: Icons.qr_code_scanner_rounded,
-                height: 48,
-                onPressed: onScanPressed,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: TintedButton(
-                label: 'Search product',
-                icon: Icons.playlist_add_rounded,
-                height: 48,
-                onPressed: onSearchPressed,
-              ),
-            ),
-          ],
-        ),
+        AddItemButtons(onScanPressed: onScanPressed, onSearchPressed: onSearchPressed),
         const SizedBox(height: 12),
         CardGrid(
           children: [
@@ -109,6 +89,39 @@ class LineEntryList extends StatelessWidget {
                   ),
                 ),
           ],
+        ),
+      ],
+    );
+  }
+}
+
+/// The two ways to add an item: scan it or search for it.
+class AddItemButtons extends StatelessWidget {
+  const AddItemButtons({super.key, required this.onScanPressed, required this.onSearchPressed});
+
+  final VoidCallback onScanPressed;
+  final VoidCallback onSearchPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: TintedButton(
+            label: 'Scan barcode',
+            icon: Icons.qr_code_scanner_rounded,
+            height: 48,
+            onPressed: onScanPressed,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: TintedButton(
+            label: 'Search product',
+            icon: Icons.playlist_add_rounded,
+            height: 48,
+            onPressed: onSearchPressed,
+          ),
         ),
       ],
     );

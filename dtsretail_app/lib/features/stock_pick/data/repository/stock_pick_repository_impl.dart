@@ -55,7 +55,26 @@ class StockPickRepositoryImpl implements StockPickRepository {
     required String whseCode,
     required List<StockPickLine> lines,
   }) async {
-    final requestDto = stockPickToCreateDto(companyId: companyId, branchId: branchId, whseCode: whseCode, lines: lines);
+    final stored = await _remote.getDetail(companyId: companyId, branchId: branchId, stockPickId: stockPickId);
+    final match = matchStoredLines(lines, stored.details ?? const []);
+    // The update only adds and changes lines, so removed ones go first. At
+    // least one line always stays: deleting the last one deletes the pick.
+    for (final line in match.removed) {
+      await _remote.deleteLine(
+        companyId: companyId,
+        branchId: branchId,
+        stockPickId: stockPickId,
+        prodTypeCode: line.prodType,
+        productCode: line.productCode,
+      );
+    }
+    final requestDto = stockPickToCreateDto(
+      companyId: companyId,
+      branchId: branchId,
+      whseCode: whseCode,
+      lines: lines,
+      lineNos: match.lineNos,
+    );
     final resultDto = await _remote.update(requestDto, companyId: companyId, branchId: branchId, stockPickId: stockPickId);
     return resultDto.toDomain();
   }
