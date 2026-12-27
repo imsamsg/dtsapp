@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../app/theme/app_theme.dart';
 import '../../features/authentication/presentation/providers/auth_providers.dart';
+import '../../features/guided_tour/tour_targets.dart';
 import '../../features/server_status/server_status_banner.dart';
 import '../warehouse/current_warehouse.dart';
 import '../warehouse/warehouse_providers.dart';
@@ -21,6 +22,7 @@ class AppHeaderAction {
     required this.onPressed,
     this.key,
     this.badge = 0,
+    this.tourTarget,
   });
 
   final IconData icon;
@@ -30,6 +32,9 @@ class AppHeaderAction {
 
   /// Count shown on the icon. Hidden at zero.
   final int badge;
+
+  /// Marks this button for the guided tour.
+  final TourTargetId? tourTarget;
 }
 
 /// Shared mobile shell: header (eyebrow + title), warehouse switcher strip,
@@ -67,7 +72,10 @@ class AppPageScaffold extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
     final docked = DockedMenuScope.of(context);
-    return Scaffold(
+    return TourTargetScope(
+      // The tour runs on the overview only.
+      enabled: currentPath == '/dashboard',
+      child: Scaffold(
       drawer: docked ? null : AppDrawer(currentPath: currentPath),
       floatingActionButton: floatingActionButton,
       body: Column(
@@ -89,11 +97,19 @@ class AppPageScaffold extends ConsumerWidget {
                       padding: EdgeInsets.only(left: 12, right: 16),
                       child: Row(
                         children: [
-                          _CompanyChip(),
                           Expanded(
-                            child: Align(alignment: Alignment.centerLeft, child: _WarehouseStrip()),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: TourTarget(
+                                id: TourTargetId.workspace,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [_CompanyChip(), Flexible(child: _WarehouseStrip())],
+                                ),
+                              ),
+                            ),
                           ),
-                          ServerStatusIndicator(),
+                          TourTarget(id: TourTargetId.serverStatus, child: ServerStatusIndicator()),
                         ],
                       ),
                     ),
@@ -116,6 +132,7 @@ class AppPageScaffold extends ConsumerWidget {
       bottomNavigationBar: showBottomNav && !docked
           ? AppBottomNavigation(currentPath: currentPath)
           : null,
+      ),
     );
   }
 }
@@ -155,6 +172,7 @@ class _HeaderBar extends StatelessWidget {
                     : AppHeaderAction(
                         icon: Icons.menu_rounded,
                         label: 'Menu',
+                        tourTarget: TourTargetId.menu,
                         onPressed: () => Scaffold.of(context).openDrawer(),
                       ),
             ),
@@ -200,7 +218,8 @@ class _ActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return InkWell(
+    final target = action.tourTarget;
+    final button = InkWell(
       key: action.key,
       onTap: action.onPressed,
       borderRadius: BorderRadius.circular(AppRadii.control),
@@ -228,6 +247,7 @@ class _ActionButton extends StatelessWidget {
         ),
       ),
     );
+    return target == null ? button : TourTarget(id: target, child: button);
   }
 }
 

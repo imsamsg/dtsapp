@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../app/theme/app_theme.dart';
 import '../../core/services/barcode_scanner_service.dart';
+import '../../features/guided_tour/tour_targets.dart';
 
 class AppBottomNavigation extends ConsumerWidget {
   const AppBottomNavigation({super.key, required this.currentPath});
@@ -35,7 +36,7 @@ class AppBottomNavigation extends ConsumerWidget {
                 for (final (icon, label, path) in _items)
                   Expanded(
                     child: path == null
-                        ? _ScanButton(onTap: () => scanProduct(context, ref))
+                        ? TourTarget(id: TourTargetId.scan, child: _ScanButton(onTap: () => scanProduct(context, ref)))
                         : _NavItem(
                             icon: icon,
                             label: label,
