@@ -89,7 +89,10 @@ class _BarcodeScannerPageState extends ConsumerState<_BarcodeScannerPage> with W
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
+      // Without this the page takes the height of its only sized child, the top
+      // bar, and the camera shrinks to a strip at the top.
       body: Stack(
+        fit: StackFit.expand,
         children: [
           Positioned.fill(
             child: MobileScanner(
@@ -105,10 +108,13 @@ class _BarcodeScannerPageState extends ConsumerState<_BarcodeScannerPage> with W
           ),
           ValueListenableBuilder(
             valueListenable: _controller,
-            builder: (context, state, _) => ScannerTopBar(
-              onClose: () => Navigator.of(context).pop(),
-              torchOn: state.torchState == TorchState.on,
-              onTorch: state.isRunning && state.torchState != TorchState.unavailable ? _controller.toggleTorch : null,
+            builder: (context, state, _) => Align(
+              alignment: Alignment.topCenter,
+              child: ScannerTopBar(
+                onClose: () => Navigator.of(context).pop(),
+                torchOn: state.torchState == TorchState.on,
+                onTorch: state.isRunning && state.torchState != TorchState.unavailable ? _controller.toggleTorch : null,
+              ),
             ),
           ),
         ],
