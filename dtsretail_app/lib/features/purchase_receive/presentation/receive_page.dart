@@ -4,20 +4,31 @@ import '../../../app/theme/app_theme.dart';
 import '../../../core/services/barcode_scanner_service.dart';
 import '../../../core/widgets/app_error_view.dart';
 import '../../../shared/warehouse/current_warehouse.dart';
+import '../../../shared/widgets/added_items.dart';
 import '../../../shared/widgets/app_components.dart';
 import '../../../shared/widgets/app_page_scaffold.dart';
+import '../../../shared/widgets/app_toast.dart';
+import '../../../shared/widgets/empty_results_view.dart';
 import '../../../shared/widgets/panel_columns.dart';
-import '../../../shared/widgets/qty_stepper.dart';
-import '../../../shared/widgets/warehouse_picker_sheet.dart';
+import '../../../shared/widgets/totals_panel.dart';
 import '../../authentication/domain/entities/auth_session.dart';
 import '../../authentication/presentation/providers/auth_providers.dart';
+import '../../pos_shift/presentation/shift_format.dart';
+import '../../product/domain/entities/product.dart';
+import '../../product/domain/product_search_key.dart';
+import '../../product/presentation/providers/product_providers.dart';
 import '../data/receive_repository.dart';
 import '../domain/receive_models.dart';
 import 'document_photo.dart';
-import 'receive_review_sheet.dart';
+import 'invoice_form.dart';
+import 'line_price_sheet.dart';
+import 'open_orders_page.dart';
+import 'order_choice_sheet.dart';
+import 'order_line_tile.dart';
 import 'scan_review_page.dart';
 
-/// Tick off what arrived against one supplier's open order lines.
+/// Receives one supplier invoice: its amounts first, then its items until
+/// they add up to the subtotal.
 class ReceivePage extends ConsumerStatefulWidget {
   const ReceivePage({super.key, required this.suppCode});
 
@@ -28,8 +39,14 @@ class ReceivePage extends ConsumerStatefulWidget {
 }
 
 class _ReceivePageState extends ConsumerState<ReceivePage> {
-  final Map<String, double> _received = {};
-  final _docNo = TextEditingController();
+  SupplierInvoice? _invoice;
+  bool _editingInvoice = true;
+
+  /// Newest first.
+  final List<ReceiveLine> _lines = [];
+  String? _latestKey;
+  final _filter = TextEditingController();
+  final _scroll = ScrollController();
   String? _message;
   bool _busy = false;
 
@@ -37,176 +54,308 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
   String? _receiveId;
   bool _approved = false;
 
+  static const _toastBottom = 80.0;
+
   @override
   void dispose() {
-    _docNo.dispose();
+    _filter.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
-  /// Nothing above the outstanding quantity can be received here.
-  void _setQty(PoLine line, double qty) =>
-      setState(() => _received[line.key] = qty.clamp(0, line.outstandingQty).toDouble());
+  void _say(String message) => setState(() => _message = message);
 
-  Future<void> _scan(List<PoLine> lines) async {
-    final code = await ref.read(barcodeScannerServiceProvider).scan(context);
-    if (code == null || !mounted) return;
-    final matches = lines.where((l) => l.matches(code) && l.lockedBy == null);
-    final open = matches.where((l) => (_received[l.key] ?? 0) < l.outstandingQty).firstOrNull;
+  /// Runs [work] with the page blocked, and shows what went wrong.
+  Future<T?> _load<T>(String failure, Future<T> Function() work) async {
     setState(() {
-      _message = matches.isEmpty
-          ? '$code is not on an open order from this supplier.'
-          : open == null
-          ? '$code is already fully ticked off.'
-          : null;
+      _busy = true;
+      _message = null;
     });
-    if (open != null) _setQty(open, (_received[open.key] ?? 0) + 1);
+    try {
+      return await work();
+    } catch (error) {
+      if (mounted) _message = '$failure: $error';
+      return null;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
-  Future<void> _scanDocument(List<PoLine> lines) async {
+  // Adding items
+
+  Future<void> _scan(SupplierKey supplier) async {
+    final code = (await ref.read(barcodeScannerServiceProvider).scan(context))?.trim();
+    if (code == null || code.isEmpty || !mounted) return;
+
+    // Scanned before with room left: one more of the same.
+    final again = _lines.where((l) => l.matches(code) && l.canTakeMore).firstOrNull;
+    if (again != null) {
+      _put(again.copyWith(qty: again.qty + 1));
+      return;
+    }
+
+    final lines = await _load('Could not look up $code', () async {
+      final found = await ref
+          .read(receiveRepositoryProvider)
+          .findLines(supplier.companyId, supplier.branchId, supplier.suppCode, code);
+      // The server also returns codes that only contain the scanned one.
+      return found.where((l) => l.matches(code)).toList();
+    });
+    if (lines == null || !mounted) return;
+    if (lines.isEmpty) return _addWithoutOrder(supplier, code);
+
+    final currency = _invoice!.currCode;
+    final added = {for (final l in _lines) l.key};
+    String? blocked(PoLine l) => orderLineBlock(l, currCode: currency, isAdded: added.contains(l.key));
+    final free = [for (final l in lines) if (blocked(l) == null) l];
+    if (free.isEmpty) {
+      return _say(
+        lines.every((l) => added.contains(l.key))
+            ? 'Everything due for $code is already added.'
+            : '$code cannot be added. ${blocked(lines.firstWhere((l) => !added.contains(l.key)))}.',
+      );
+    }
+    final picked = lines.length == 1
+        ? lines.single
+        : await showModalBottomSheet<PoLine>(
+            context: context,
+            isScrollControlled: true,
+            builder: (_) => OrderChoiceSheet(lines: lines, currCode: currency, addedKeys: added),
+          );
+    if (picked != null && mounted) _put(ReceiveLine.fromOrder(picked, 1));
+  }
+
+  Future<void> _openOrders(SupplierKey supplier) async {
+    final result = await Navigator.of(context).push<OpenOrdersResult>(
+      MaterialPageRoute(
+        builder: (_) => OpenOrdersPage(
+          supplier: supplier,
+          currCode: _invoice!.currCode,
+          addedKeys: {for (final l in _lines) l.key},
+        ),
+      ),
+    );
+    if (result == null || !mounted) return;
+    if (result.missingCode case final code?) return _addWithoutOrder(supplier, code);
+    setState(() {
+      _message = null;
+      _latestKey = null;
+      _lines.insertAll(0, [for (final line in result.lines) ReceiveLine.fromOrder(line, line.outstandingQty)]);
+    });
+  }
+
+  /// Delivered but on no open order: allowed for the supplier's own products,
+  /// as on the web. The server raises the order when stock is updated.
+  Future<void> _addWithoutOrder(SupplierKey supplier, String code) async {
+    final found = await _load('Could not look up $code', () async {
+      final product = await _findProduct(supplier.companyId, code);
+      if (product == null) return (product: null, price: null);
+      final price = await ref
+          .read(receiveRepositoryProvider)
+          .supplierPrice(supplier.companyId, supplier.suppCode, product.productTypeCode, product.productCode);
+      return (product: product, price: price);
+    });
+    if (found == null || !mounted) return;
+    final (:product, :price) = found;
+    if (product == null) return _say('No product has the code $code.');
+    if (price == null) {
+      return _say('${product.productTitle} is not on an open order, and is not linked to this supplier.');
+    }
+    final currency = _invoice!.currCode;
+    final samePrice = price.currCode.isEmpty || price.currCode == currency;
+    final line = ReceiveLine(
+      prodTypeCode: product.productTypeCode,
+      prodCode: product.productCode,
+      description: product.productTitle,
+      barcode: product.productBarcode,
+      qty: 1,
+      unitPrice: samePrice ? price.price : 0,
+      discInd: price.discInd,
+      discVal: samePrice ? price.discVal : 0,
+    );
+    if (_lines.any((l) => l.key == line.key)) return _say('${line.description} is already added.');
+    final add = await showAppDialog<bool>(
+      context,
+      icon: Icons.playlist_add_rounded,
+      tone: AppTone.warning,
+      title: 'Not on an open order',
+      message: '${line.description} is not on an open order from this supplier. '
+          'If you add it, an order is created for it when the stock is updated.',
+      actions: [
+        FilledButton(
+          onPressed: () => Navigator.of(context, rootNavigator: true).pop(true),
+          child: const Text('Add without an order'),
+        ),
+        TintedButton(label: 'Do not add', onPressed: () => Navigator.of(context, rootNavigator: true).pop(false)),
+      ],
+    );
+    if (add != true || !mounted) return;
+    _put(line);
+    if (line.unitPrice == 0) await _editPrice(line);
+  }
+
+  Future<Product?> _findProduct(String companyId, String code) async {
+    final byBarcode = await ref.read(findProductByBarcodeUsecaseProvider)(companyId: companyId, barcode: code);
+    if (byBarcode != null) return byBarcode;
+    final result = await ref
+        .read(productRepositoryProvider)
+        .search(companyId: companyId, searchString: code, searchKey: ProductSearchKey.code, page: 0, size: 50);
+    return result.items.where((p) => p.productCode.toUpperCase() == code.toUpperCase()).firstOrNull;
+  }
+
+  Future<void> _scanDocument(SupplierKey supplier) async {
     final DocumentPhoto? photo;
     try {
       photo = await ref.read(documentPhotoProvider)(context);
     } catch (error) {
       // Camera or gallery access refused.
-      if (mounted) setState(() => _message = 'Could not get a photo: $error');
+      if (mounted) _say('Could not get a photo: $error');
       return;
     }
     if (photo == null || !mounted) return;
     // shortcut: the server keeps Spring's 1 MB upload limit; raise it there if sharper photos are needed.
     if (photo.bytes.length > 1024 * 1024) {
-      setState(() => _message = 'That photo is too large. Take it again closer to the page.');
-      return;
+      return _say('That photo is too large. Take it again closer to the page.');
     }
-    setState(() {
-      _busy = true;
-      _message = null;
-    });
-    try {
-      final scanned = await ref.read(receiveRepositoryProvider).scanDocument(photo.bytes, photo.name);
-      if (!mounted) return;
-      setState(() => _busy = false);
-      if (scanned.isEmpty) {
-        setState(() => _message = 'No item lines were found. Retake the photo flat and in good light.');
-        return;
-      }
-      final quantities = await Navigator.of(context).push<Map<String, double>>(
-        MaterialPageRoute(builder: (_) => ScanReviewPage(scanned: scanned, orderLines: lines)),
-      );
-      if (quantities == null || !mounted) return;
-      for (final line in lines) {
-        final qty = quantities[line.key];
-        if (qty != null) _setQty(line, qty);
-      }
-    } catch (error) {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _message = 'Could not read the document: $error';
-        });
-      }
-    }
-  }
-
-  Future<void> _review(AuthSession session, List<PoLine> lines) async {
-    final picked = [for (final l in lines) if ((_received[l.key] ?? 0) > 0) l];
-    if (picked.isEmpty) {
-      setState(() => _message = 'Enter a received quantity first.');
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _message = null;
-    });
-    final PoTerms terms;
-    try {
+    final read = await _load('Could not read the document', () async {
       final repo = ref.read(receiveRepositoryProvider);
-      final all = await Future.wait([
-        for (final (docNo, subDocNo) in {for (final l in picked) (l.docNo, l.subDocNo)})
-          repo.terms(session.companyId, session.branchId, docNo, subDocNo),
-      ]);
-      // One receipt has one currency, rate and tax.
-      if (all.toSet().length > 1 || {for (final l in picked) l.gstRate}.length > 1) {
-        throw 'These orders differ in currency, rate or tax. Receive them separately.';
-      }
-      terms = all.first;
-    } catch (error) {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _message = '$error';
-        });
-      }
-      return;
+      final scanned = await repo.scanDocument(photo!.bytes, photo.name);
+      if (scanned.isEmpty) return (scanned: scanned, lines: const <PoLine>[]);
+      final lines = await repo.outstandingLines(supplier.companyId, supplier.branchId, supplier.suppCode);
+      return (scanned: scanned, lines: [for (final l in lines) if (l.isIn(_invoice!.currCode)) l]);
+    });
+    if (read == null || !mounted) return;
+    if (read.scanned.isEmpty) {
+      return _say('No item lines were found. Retake the photo flat and in good light.');
     }
-    if (!mounted) return;
-    setState(() => _busy = false);
-
-    final warehouse = ref.read(currentWarehouseProvider) ?? picked.first.warehouse;
-    final choice = await showModalBottomSheet<ReceiveChoice>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => ReceiveReviewSheet(
-        lines: lines,
-        received: _received,
-        currCode: terms.currCode,
-        initialRate: picked.first.gstRate,
-        initialWarehouse: warehouse,
-        pickWarehouse: (current) => _pickWarehouse(session, current),
-      ),
+    final quantities = await Navigator.of(context).push<Map<String, double>>(
+      MaterialPageRoute(builder: (_) => ScanReviewPage(scanned: read.scanned, orderLines: read.lines)),
     );
-    if (choice == null || !mounted) return;
+    if (quantities == null || !mounted) return;
+    setState(() {
+      _latestKey = null;
+      for (final order in read.lines) {
+        final qty = quantities[order.key]?.clamp(0, order.outstandingQty).toDouble();
+        if (qty == null || qty == 0) continue;
+        final index = _lines.indexWhere((l) => l.key == order.key);
+        if (index == -1) {
+          _lines.insert(0, ReceiveLine.fromOrder(order, qty));
+        } else {
+          _lines[index] = _lines[index].copyWith(qty: qty);
+        }
+      }
+    });
+  }
 
-    await _submit(
-      session,
-      () => buildReceivePayload(
-        companyId: session.companyId,
-        branchId: session.branchId,
-        suppCode: widget.suppCode,
-        warehouseCode: choice.warehouse,
-        currCode: terms.currCode,
-        exchRate: terms.exchRate,
-        gstCode: terms.gstCode,
-        supplierDocNo: _docNo.text.trim(),
-        date: DateTime.now(),
-        totals: ReceiveTotals(lines, _received, choice.gstRate),
-        received: _received,
-      ),
+  /// Puts [line] on top, in place of the same line if it is already there.
+  void _put(ReceiveLine line) {
+    setState(() {
+      _message = null;
+      _lines
+        ..removeWhere((l) => l.key == line.key)
+        ..insert(0, line);
+      _latestKey = line.key;
+      _filter.clear();
+    });
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    showAppToast(
+      context,
+      title: line.qty == 1 ? 'Item added' : 'Item added · qty ${formatQuantity(line.qty)}',
+      message: line.description,
+      bottom: _toastBottom,
     );
   }
 
-  Future<String?> _pickWarehouse(AuthSession session, String? current) async {
-    String? picked;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => WarehousePickerSheet(
-        companyId: session.companyId,
-        branchId: session.branchId,
-        title: 'Receive into',
-        confirmLabel: 'Use warehouse',
-        initialCode: current,
-        onWarehouseSelected: (code) => picked = code,
-      ),
-    );
-    return picked;
+  void _replace(ReceiveLine line) {
+    final index = _lines.indexWhere((l) => l.key == line.key);
+    if (index != -1) setState(() => _lines[index] = line);
   }
 
-  Future<void> _submit(AuthSession session, Map<String, dynamic> Function() payload) async {
+  void _remove(ReceiveLine line) {
+    final index = _lines.indexWhere((l) => l.key == line.key);
+    if (index == -1) return;
+    setState(() => _lines.removeAt(index));
+    showAppToast(
+      context,
+      icon: Icons.delete_outline_rounded,
+      title: 'Item removed',
+      message: line.description,
+      bottom: _toastBottom,
+      onUndo: () {
+        // Added again in the meantime: the new line stands.
+        if (!mounted || _lines.any((l) => l.key == line.key)) return;
+        setState(() => _lines.insert(index.clamp(0, _lines.length), line));
+      },
+    );
+  }
+
+  Future<void> _editPrice(ReceiveLine line) async {
+    final changed = await showModalBottomSheet<ReceiveLine>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => LinePriceSheet(line: line, currCode: _invoice!.currCode),
+    );
+    if (changed != null && mounted) _replace(changed);
+  }
+
+  // Finishing
+
+  Future<void> _complete(AuthSession session, SupplierTerms terms) async {
+    final invoice = _invoice!;
+    final money = '${invoice.currCode} ';
+    final confirmed = await showAppDialog<bool>(
+      context,
+      icon: Icons.inventory_rounded,
+      title: 'Complete this receipt?',
+      message: 'The stock is added to ${invoice.warehouse}. This cannot be undone from the app.',
+      summary: [
+        ('Invoice', invoice.number),
+        ('Subtotal', '$money${formatAmount(invoice.subTotal)}'),
+        ('GST', '$money${formatAmount(invoice.gst)}'),
+        ('Charges', '$money${formatAmount(invoice.chargesTotal)}'),
+        ('Total', '$money${formatAmount(invoice.total)}'),
+      ],
+      actions: [
+        FilledButton(
+          onPressed: () => Navigator.of(context, rootNavigator: true).pop(true),
+          child: const Text('Complete and add stock'),
+        ),
+        TintedButton(label: 'Not yet', onPressed: () => Navigator.of(context, rootNavigator: true).pop(false)),
+      ],
+    );
+    if (confirmed == true && mounted) await _submit(session, terms);
+  }
+
+  Future<void> _submit(AuthSession session, SupplierTerms terms) async {
     final repo = ref.read(receiveRepositoryProvider);
     setState(() {
       _busy = true;
       _message = null;
     });
     try {
-      _receiveId ??= await repo.create(payload(), session.loginId);
+      _receiveId ??= await repo.create(
+        buildReceivePayload(
+          companyId: session.companyId,
+          branchId: session.branchId,
+          suppCode: widget.suppCode,
+          gstCode: terms.gstCode,
+          shipMode: terms.shipMode,
+          creditTerm: terms.creditTerm,
+          today: DateTime.now(),
+          invoice: _invoice!,
+          // In the order they were added.
+          lines: _lines.reversed.toList(),
+        ),
+        session.loginId,
+      );
       if (!_approved) {
         await repo.approve(session.companyId, session.branchId, _receiveId!, session.loginId);
         _approved = true;
       }
       await repo.updateStock(session.companyId, session.branchId, _receiveId!, session.loginId);
-      ref.invalidate(outstandingLinesProvider);
-      ref.invalidate(suppliersToReceiveProvider);
       if (!mounted) return;
+      ref.invalidate(openOrdersProvider);
+      ref.invalidate(suppliersToReceiveProvider);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Stock received on $_receiveId')));
       Navigator.of(context).pop();
     } catch (error) {
@@ -220,112 +369,281 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     }
   }
 
+  // Leaving
+
+  Future<void> _onBack() async {
+    if (_busy) return;
+    if (!_editingInvoice && _receiveId == null) return setState(() => _editingInvoice = true);
+    final leave = await showAppDialog<bool>(
+      context,
+      icon: Icons.warning_amber_rounded,
+      tone: AppTone.warning,
+      title: _receiveId == null ? 'Leave without receiving?' : 'Leave $_receiveId unfinished?',
+      message: _receiveId == null
+          ? 'The invoice and its items are not saved.'
+          : 'It is saved, but the stock is not updated yet. You can finish it on the web.',
+      actions: [
+        FilledButton(
+          onPressed: () => Navigator.of(context, rootNavigator: true).pop(false),
+          child: const Text('Stay here'),
+        ),
+        TintedButton(
+          label: 'Leave',
+          tone: AppTone.danger,
+          onPressed: () => Navigator.of(context, rootNavigator: true).pop(true),
+        ),
+      ],
+    );
+    if (leave == true && mounted) Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authStateProvider);
     if (auth is! AuthAuthenticated) return const SizedBox.shrink();
     final session = auth.session;
-    final query = (companyId: session.companyId, branchId: session.branchId, suppCode: widget.suppCode);
-    final async = ref.watch(outstandingLinesProvider(query));
-    final lines = async.asData?.value ?? const <PoLine>[];
-    final t = context.tokens;
+    final supplier = (companyId: session.companyId, branchId: session.branchId, suppCode: widget.suppCode);
+    final terms = ref.watch(supplierTermsProvider(supplier));
+    final loaded = terms.asData?.value;
+    final invoice = _editingInvoice ? null : _invoice;
 
-    return AppPageScaffold(
-      currentPath: '/receive',
-      eyebrow: widget.suppCode,
-      title: 'Receive stock',
-      showBack: true,
-      showWarehouse: false,
-      bottomBar: lines.isEmpty
-          ? null
-          : _busy
-          ? const Center(heightFactor: 1.5, child: CircularProgressIndicator())
-          : _receiveId != null
-          ? FilledButton(onPressed: () => _submit(session, () => const {}), child: const Text('Retry'))
-          : FilledButton(onPressed: () => _review(session, lines), child: const Text('Review receipt')),
-      body: async.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => AppErrorView(
-          message: '$error',
-          onRetry: () => ref.invalidate(outstandingLinesProvider(query)),
+    return PopScope(
+      canPop: _invoice == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _onBack();
+      },
+      child: AppPageScaffold(
+        currentPath: '/receive',
+        eyebrow: loaded?.name ?? widget.suppCode,
+        title: invoice == null ? 'Receive · 1 Invoice' : 'Receive · 2 Items',
+        showBack: true,
+        showWarehouse: false,
+        bottomBar: invoice == null || loaded == null ? null : _bottomBar(session, loaded, invoice),
+        body: terms.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => AppErrorView(
+            message: '$error',
+            onRetry: () => ref.invalidate(supplierTermsProvider(supplier)),
+          ),
+          data: (terms) => invoice == null
+              ? InvoiceForm(
+                  supplier: supplier,
+                  terms: terms,
+                  initialWarehouse: ref.read(currentWarehouseProvider),
+                  initial: _invoice,
+                  hasItems: _lines.isNotEmpty,
+                  onDone: (invoice) => setState(() {
+                    _invoice = invoice;
+                    _editingInvoice = false;
+                  }),
+                )
+              : IgnorePointer(ignoring: _busy || _receiveId != null, child: _items(supplier, invoice)),
         ),
-        data: (lines) => IgnorePointer(
-          ignoring: _busy || _receiveId != null,
-          child: ListView(
-            padding: const EdgeInsets.all(20),
+      ),
+    );
+  }
+
+  Widget _bottomBar(AuthSession session, SupplierTerms terms, SupplierInvoice invoice) {
+    if (_busy) return const Center(heightFactor: 1.5, child: CircularProgressIndicator());
+    if (_receiveId != null) {
+      return FilledButton(onPressed: () => _submit(session, terms), child: const Text('Retry'));
+    }
+    final ready = matchDifference(invoice, _lines) == 0 && !_lines.any((l) => l.isOver);
+    return FilledButton(
+      onPressed: ready ? () => _complete(session, terms) : null,
+      child: const Text('Complete receipt'),
+    );
+  }
+
+  Widget _items(SupplierKey supplier, SupplierInvoice invoice) {
+    final shown = [
+      for (final l in _lines)
+        if (matchesItemSearch(_filter.text, [l.description, l.prodCode, l.barcode, l.order?.docNo ?? ''])) l,
+    ];
+    final difference = matchDifference(invoice, _lines);
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Semantics(
+                button: true,
+                label: 'Change invoice',
+                child: GestureDetector(
+                  onTap: () => setState(() => _editingInvoice = true),
+                  child: TotalsPanel(
+                    warehouse: '${invoice.warehouse} · ${invoice.number} · amounts in ${invoice.currCode}',
+                    totals: [
+                      (key: const Key('total_items'), label: 'Items', value: '${_lines.length}'),
+                      (key: const Key('total_goods'), label: 'Items total', value: formatAmount(itemsTotal(_lines))),
+                      (key: const Key('total_invoice'), label: 'Invoice subtotal', value: formatAmount(invoice.subTotal)),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              _MatchStatus(difference: difference, currCode: invoice.currCode, isOver: _lines.any((l) => l.isOver)),
               if (_message != null) ...[
+                const SizedBox(height: 8),
                 BannerCard(tone: AppTone.warning, icon: Icons.info_outline_rounded, title: _message!),
-                const SizedBox(height: 12),
               ],
-              PanelColumns(
-                left: [
-                  TextField(controller: _docNo, decoration: const InputDecoration(labelText: 'Supplier document no.')),
-                ],
-                right: [
-                  OutlinedButton.icon(
-                    onPressed: () => _scanDocument(lines),
-                    icon: const Icon(Icons.document_scanner_outlined),
-                    label: const Text('Scan supplier document'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: TintedButton(label: 'Scan item', icon: Icons.qr_code_scanner_rounded, onPressed: () => _scan(lines)),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TintedButton(
-                      label: 'All arrived',
-                      icon: Icons.done_all_rounded,
-                      onPressed: () => setState(() {
-                        for (final l in lines) {
-                          if (l.lockedBy == null) _received[l.key] = l.outstandingQty;
-                        }
-                      }),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              CardGrid(
-                children: [
-                  for (final line in lines)
-                    AppCard(
-                      key: ValueKey(line.key),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(line.description, style: const TextStyle(fontWeight: FontWeight.w700)),
-                          Text('${line.docNo} · ${line.prodCode}', style: TextStyle(color: t.muted, fontSize: 12)),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text('Due ${line.outstandingQty.toStringAsFixed(0)}',
-                                    style: const TextStyle(fontWeight: FontWeight.w600)),
-                              ),
-                              if (line.lockedBy != null)
-                                StatusPill(label: 'Held by ${line.lockedBy}', tone: AppTone.warning)
-                              else if ((_received[line.key] ?? 0) == line.outstandingQty)
-                                const StatusPill(label: 'Complete', tone: AppTone.success),
-                            ],
-                          ),
-                          if (line.lockedBy == null) ...[
-                            const SizedBox(height: 8),
-                            QtyStepper(qty: _received[line.key] ?? 0, onChanged: (qty) => _setQty(line, qty)),
-                          ],
-                        ],
-                      ),
-                    ),
-                ],
-              ),
             ],
           ),
         ),
+        Expanded(
+          child: CardListView(
+            controller: _scroll,
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
+            gap: 8,
+            header: _header(supplier, shown.length),
+            itemCount: shown.length,
+            itemBuilder: (_, index) => _itemCard(shown[index], invoice.currCode),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _header(SupplierKey supplier, int shownCount) {
+    final t = context.tokens;
+    final search = _filter.text.trim();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: TintedButton(
+                label: 'Scan item',
+                icon: Icons.qr_code_scanner_rounded,
+                height: 48,
+                onPressed: () => _scan(supplier),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: TintedButton(
+                label: 'Purchase orders',
+                icon: Icons.receipt_long_outlined,
+                height: 48,
+                onPressed: () => _openOrders(supplier),
+              ),
+            ),
+          ],
+        ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            onPressed: () => _scanDocument(supplier),
+            icon: const Icon(Icons.document_scanner_outlined, size: 18),
+            label: const Text('Read items from a photo'),
+          ),
+        ),
+        if (_lines.isEmpty)
+          const EmptyResultsView(message: 'No items yet. Scan an item, or choose from the purchase orders.')
+        else ...[
+          AppSearchField(
+            fieldKey: const Key('filter_items'),
+            controller: _filter,
+            hint: 'Find in added items',
+            onChanged: (_) => setState(() {}),
+            onClear: search.isEmpty ? null : () => setState(_filter.clear),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            search.isEmpty
+                ? 'New items go on top · swipe left to remove'
+                : shownCount == 0
+                ? 'No added item matches "$search"'
+                : '$shownCount of ${_lines.length} items',
+            style: TextStyle(color: t.muted, fontSize: 12),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _itemCard(ReceiveLine line, String currCode) {
+    final t = context.tokens;
+    final order = line.order;
+    return AddedItemCard(
+      key: ValueKey(line.key),
+      id: line.key,
+      title: line.description,
+      subtitle: order == null
+          ? 'No order · ${line.prodCode}'
+          : '${order.docNo} · ${formatQuantity(order.outstandingQty)} due · ${line.prodCode}',
+      qty: line.qty,
+      isLatest: line.key == _latestKey,
+      onQtyChanged: (qty) => _replace(line.copyWith(qty: qty < 0 ? 0 : qty)),
+      onRemove: () => _remove(line),
+      detail: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          InkWell(
+            onTap: () => _editPrice(line),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      '${formatAmount(line.unitNett)} each · $currCode ${formatAmount(line.amount)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: t.text, fontSize: 13, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Icon(Icons.edit_outlined, size: 16, color: t.primary, semanticLabel: 'Change price'),
+                ],
+              ),
+            ),
+          ),
+          if (line.isOver)
+            Text(
+              'Only ${formatQuantity(order!.outstandingQty)} due on this order',
+              style: TextStyle(color: t.dangerFg, fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Says whether the items add up to the invoice, and by how much they are off.
+class _MatchStatus extends StatelessWidget {
+  const _MatchStatus({required this.difference, required this.currCode, required this.isOver});
+
+  final double difference;
+  final String currCode;
+
+  /// An item has more than its order still has due.
+  final bool isOver;
+
+  @override
+  Widget build(BuildContext context) {
+    final amount = '$currCode ${formatAmount(difference.abs())}';
+    final (tone, icon, text) = switch (difference) {
+      0 when isOver => (AppTone.warning, Icons.error_outline_rounded, 'Amounts match, but an item is over its order'),
+      0 => (AppTone.success, Icons.check_circle_rounded, 'Items match the invoice subtotal'),
+      < 0 => (AppTone.info, Icons.pending_outlined, '$amount still to add'),
+      _ => (AppTone.danger, Icons.error_outline_rounded, '$amount more than the invoice'),
+    };
+    final (bg, fg) = toneColors(context, tone);
+    return Container(
+      key: const Key('match_status'),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadii.control)),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: fg),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text, style: TextStyle(color: fg, fontSize: 13, fontWeight: FontWeight.w700))),
+        ],
       ),
     );
   }

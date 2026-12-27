@@ -1,9 +1,13 @@
 import 'package:intl/intl.dart';
 
 final _money = NumberFormat.currency(symbol: r'$', decimalDigits: 2);
+final _amount = NumberFormat('#,##0.00');
 final _quantity = NumberFormat('#,##0.##');
 
 String formatMoney(double value) => _money.format(value);
+
+/// Money without a symbol, for amounts in another currency.
+String formatAmount(double value) => _amount.format(value);
 
 String formatQuantity(num value) => _quantity.format(value);
 

@@ -165,9 +165,11 @@ class _HeaderBar extends StatelessWidget {
                     ? AppHeaderAction(
                         icon: Icons.arrow_back_rounded,
                         label: 'Back',
-                        onPressed: () => Navigator.of(context).canPop()
-                            ? Navigator.of(context).pop()
-                            : context.go('/dashboard'),
+                        onPressed: () async {
+                          // Asks the page first, so a PopScope can hold it.
+                          final handled = await Navigator.of(context).maybePop();
+                          if (!handled && context.mounted) context.go('/dashboard');
+                        },
                       )
                     : AppHeaderAction(
                         icon: Icons.menu_rounded,
