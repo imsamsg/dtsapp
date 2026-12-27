@@ -1,6 +1,7 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
-/// Aiming box with a moving beam, drawn over the camera preview. It is a guide
+/// Aiming box with a beam that sweeps from top to bottom, drawn over the camera preview. It is a guide
 /// only: a barcode anywhere in the preview is still read.
 class ScanFrameOverlay extends StatefulWidget {
   const ScanFrameOverlay({super.key});
@@ -10,7 +11,7 @@ class ScanFrameOverlay extends StatefulWidget {
 }
 
 class _ScanFrameOverlayState extends State<ScanFrameOverlay> with SingleTickerProviderStateMixin {
-  late final _beam = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800), value: .5);
+  late final _beam = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200), value: .5);
 
   @override
   void didChangeDependencies() {
@@ -18,7 +19,7 @@ class _ScanFrameOverlayState extends State<ScanFrameOverlay> with SingleTickerPr
     if (MediaQuery.disableAnimationsOf(context)) {
       _beam.value = .5;
     } else if (!_beam.isAnimating) {
-      _beam.repeat(reverse: true);
+      _beam.repeat();
     }
   }
 
@@ -33,11 +34,11 @@ class _ScanFrameOverlayState extends State<ScanFrameOverlay> with SingleTickerPr
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest;
-        final width = (size.width * .8).clamp(0.0, 360.0);
+        final width = math.min(size.width * .86, 460.0);
         final box = Rect.fromCenter(
-          center: Offset(size.width / 2, size.height * .44),
+          center: Offset(size.width / 2, size.height * .47),
           width: width,
-          height: width * .62,
+          height: math.min(width * .72, size.height * .55),
         );
         return Stack(
           children: [
@@ -81,35 +82,41 @@ class _ScanFramePainter extends CustomPainter {
         ..addRRect(frame),
       Paint()..color = const Color(0xA6000000),
     );
+    canvas.drawRRect(
+      frame,
+      Paint()
+        ..color = const Color(0x8CFFFFFF)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5,
+    );
     _paintBeam(canvas, frame);
     _paintCorners(canvas);
   }
 
   void _paintBeam(Canvas canvas, RRect frame) {
-    final y = box.top + 16 + (box.height - 32) * Curves.easeInOut.transform(beam.value);
-    final glow = Rect.fromLTRB(box.left, y - 22, box.right, y + 22);
+    final t = beam.value;
+    final y = box.top + box.height * t;
+    // Fades at both ends, so the jump back to the top does not show.
+    final strength = (math.min(t, 1 - t) / .1).clamp(0.0, 1.0);
+    final trail = Rect.fromLTRB(box.left, y - box.height * .3, box.right, y);
     canvas
       ..save()
       ..clipRRect(frame)
       ..drawRect(
-        glow,
+        trail,
         Paint()
           ..shader = LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [
-              _beamColor.withValues(alpha: 0),
-              _beamColor.withValues(alpha: .4),
-              _beamColor.withValues(alpha: 0),
-            ],
-          ).createShader(glow),
+            colors: [_beamColor.withValues(alpha: 0), _beamColor.withValues(alpha: .45 * strength)],
+          ).createShader(trail),
       )
       ..drawLine(
-        Offset(box.left + 14, y),
-        Offset(box.right - 14, y),
+        Offset(box.left + 10, y),
+        Offset(box.right - 10, y),
         Paint()
-          ..color = _beamColor
-          ..strokeWidth = 2.5
+          ..color = _beamColor.withValues(alpha: strength)
+          ..strokeWidth = 3
           ..strokeCap = StrokeCap.round,
       )
       ..restore();
