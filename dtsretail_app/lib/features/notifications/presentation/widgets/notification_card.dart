@@ -2,12 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../shared/widgets/app_components.dart';
+import '../../../../shared/widgets/grouped_list.dart';
 import '../../domain/app_notification.dart';
 
 class NotificationCard extends StatelessWidget {
-  const NotificationCard({super.key, required this.item, required this.onTap, required this.onToggleRead});
+  const NotificationCard({
+    super.key,
+    required this.item,
+    required this.place,
+    required this.onTap,
+    required this.onToggleRead,
+  });
 
   final AppNotification item;
+  final RowPlace place;
   final VoidCallback onTap;
   final VoidCallback onToggleRead;
 
@@ -18,66 +26,63 @@ class NotificationCard extends StatelessWidget {
     final (bg, fg) = toneColors(context, tone);
     final chips = _chips;
     final time = item.happenedAt;
-    return AppCard(
+    return GroupedRow(
+      first: place.first,
+      last: place.last,
       onTap: onTap,
-      padding: const EdgeInsets.fromLTRB(12, 8, 0, 8),
+      padding: EdgeInsets.fromLTRB(12, context.rowGap, 0, context.rowGap),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 32,
-            height: 32,
-            margin: const EdgeInsets.only(top: 2),
+            width: 34,
+            height: 34,
             decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
-            child: Icon(icon, size: 17, color: fg),
+            child: Icon(icon, size: 18, color: fg),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        item.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 14, fontWeight: item.isRead ? FontWeight.w600 : FontWeight.w800),
-                      ),
-                    ),
-                    if (time != null)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 8),
-                        child: Text(
-                          formatNotificationTime(time, short: true),
-                          style: TextStyle(color: t.muted, fontSize: 11.5),
-                        ),
-                      ),
-                  ],
+                Text(
+                  item.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 14, fontWeight: item.isRead ? FontWeight.w600 : FontWeight.w800),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   _detail,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: t.muted, fontSize: 12.5),
+                  style: TextStyle(color: t.muted, fontSize: 12),
                 ),
-                if (chips.isNotEmpty) ...[const SizedBox(height: 6), Wrap(spacing: 6, runSpacing: 4, children: chips)],
+                if (chips.isNotEmpty) ...[const SizedBox(height: 5), Wrap(spacing: 6, runSpacing: 4, children: chips)],
               ],
             ),
           ),
-          IconButton(
-            tooltip: item.isRead ? 'Mark as unread' : 'Mark as read',
-            onPressed: onToggleRead,
-            constraints: const BoxConstraints.tightFor(width: 40, height: 36),
-            padding: EdgeInsets.zero,
-            icon: Icon(
-              item.isRead ? Icons.circle_outlined : Icons.circle,
-              size: 10,
-              color: item.isRead ? t.muted : t.primary,
-            ),
+          const SizedBox(width: 8),
+          Column(
+            children: [
+              if (time != null)
+                Text(
+                  formatNotificationTime(time, short: true),
+                  style: TextStyle(color: t.muted, fontSize: 12),
+                ),
+              IconButton(
+                tooltip: item.isRead ? 'Mark as unread' : 'Mark as read',
+                onPressed: onToggleRead,
+                constraints: const BoxConstraints.tightFor(width: 44, height: 36),
+                padding: EdgeInsets.zero,
+                icon: Icon(
+                  item.isRead ? Icons.circle_outlined : Icons.circle,
+                  size: 10,
+                  color: item.isRead ? t.muted : t.primary,
+                ),
+              ),
+            ],
           ),
+          const SizedBox(width: 8),
         ],
       ),
     );
@@ -117,12 +122,12 @@ class NotificationCard extends StatelessWidget {
   }
 }
 
-/// [short] drops "Today, " so it fits beside the title.
+/// [short] leaves out "Today" and "Yesterday", which the list has as headings.
 String formatNotificationTime(DateTime time, {DateTime? now, bool short = false}) {
   final today = now ?? DateTime.now();
   final clock = DateFormat('h:mm a').format(time);
   bool isDay(DateTime day) => time.year == day.year && time.month == day.month && time.day == day.day;
   if (isDay(today)) return short ? clock : 'Today, $clock';
-  if (isDay(DateTime(today.year, today.month, today.day - 1))) return 'Yesterday, $clock';
+  if (isDay(DateTime(today.year, today.month, today.day - 1))) return short ? clock : 'Yesterday, $clock';
   return '${DateFormat(time.year == today.year ? 'd MMM' : 'd MMM yyyy').format(time)}, $clock';
 }

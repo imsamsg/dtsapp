@@ -1,83 +1,50 @@
 import 'package:flutter/material.dart';
 import '../../app/theme/app_theme.dart';
 
-/// Warehouse and three running totals above the items of a document. The last
-/// total gets the most room.
-class TotalsPanel extends StatelessWidget {
-  const TotalsPanel({super.key, required this.warehouse, required this.totals});
+typedef PanelTotal = ({Key? key, String label, String value});
 
-  final String warehouse;
-  final List<({Key key, String label, String value})> totals;
+/// Running totals above a list, on one slim gradient strip.
+class TotalsPanel extends StatelessWidget {
+  const TotalsPanel({super.key, required this.totals});
+
+  final List<PanelTotal> totals;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
         gradient: AppColors.brandGradient,
         borderRadius: BorderRadius.circular(AppRadii.card),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.warehouse_outlined, size: 14, color: Colors.white),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  warehouse,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w500),
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            for (final (index, total) in totals.indexed) ...[
+              if (index > 0)
+                Container(
+                  width: 1,
+                  margin: const EdgeInsets.only(left: 6, right: 12),
+                  color: Colors.white.withValues(alpha: .3),
                 ),
-              ),
+              _Total(key: total.key, label: total.label, value: total.value),
             ],
-          ),
-          const SizedBox(height: 8),
-          IntrinsicHeight(
-            child: Row(
-              children: [
-                for (final (index, total) in totals.indexed) ...[
-                  if (index > 0) const _Line(),
-                  _Total(
-                    key: total.key,
-                    label: total.label,
-                    value: total.value,
-                    flex: index == totals.length - 1 ? 3 : 2,
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
-class _Line extends StatelessWidget {
-  const _Line();
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 1,
-    margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-    color: Colors.white.withValues(alpha: .3),
-  );
-}
-
 class _Total extends StatelessWidget {
-  const _Total({super.key, required this.label, required this.value, required this.flex});
+  const _Total({super.key, required this.label, required this.value});
 
   final String label;
   final String value;
-  final int flex;
 
   @override
   Widget build(BuildContext context) {
     return Expanded(
-      flex: flex,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -86,10 +53,14 @@ class _Total extends StatelessWidget {
             fit: BoxFit.scaleDown,
             child: Text(
               value,
-              style: const TextStyle(color: Colors.white, fontSize: 21, height: 1.2, fontWeight: FontWeight.w700),
+              maxLines: 1,
+              style: const TextStyle(color: Colors.white, fontSize: 19, height: 1.2, fontWeight: FontWeight.w700),
             ),
           ),
-          Text(label, maxLines: 1, style: const TextStyle(color: Colors.white, fontSize: 11)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(label, maxLines: 1, style: const TextStyle(color: Colors.white, fontSize: 12)),
+          ),
         ],
       ),
     );

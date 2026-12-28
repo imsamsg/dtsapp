@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:dtsretail_app/core/widgets/scanned_items_panel.dart';
 import 'package:dtsretail_app/core/services/barcode_scanner_service.dart';
 import 'package:dtsretail_app/features/authentication/domain/entities/auth_session.dart';
 import 'package:dtsretail_app/features/authentication/presentation/providers/auth_providers.dart';
@@ -148,6 +149,13 @@ class _FakeBarcodeScannerService implements BarcodeScannerService {
 
   @override
   Future<String?> scan(BuildContext context) async => barcode;
+
+  @override
+  Future<void> scanMany(
+    BuildContext context, {
+    required String title,
+    required Future<ScanOutcome> Function(String code) onCode,
+  }) async => onCode(barcode);
 }
 
 /// Fake [ProductRepository] whose `search` always resolves to the same
@@ -254,7 +262,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('No warehouse was selected. Please start again from Stock Counts.'), findsOneWidget);
-      expect(find.text('Save'), findsNothing);
+      expect(find.text('Save draft'), findsNothing);
       expect(fakeRepo.createCalls, isEmpty);
     });
 
@@ -276,13 +284,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('New Stock Count'), findsOneWidget);
+      expect(find.text('Stock count'), findsOneWidget);
       expect(find.textContaining('BBPOS · Main Warehouse'), findsOneWidget);
 
-      await tester.tap(find.text('Save'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Add at least one line to save this count.'), findsOneWidget);
+      final save = find.ancestor(of: find.text('Save draft'), matching: find.bySubtype<ButtonStyleButton>());
+      expect(tester.widget<ButtonStyleButton>(save).enabled, isFalse);
       expect(fakeRepo.createCalls, isEmpty);
     });
 
@@ -324,10 +330,10 @@ void main() {
 
       // Existing line loaded from the freshly-fetched detail; warehouse now read-only.
       expect(find.text('Existing Product'), findsOneWidget);
-      expect(find.text('Edit Stock Count'), findsOneWidget);
+      expect(find.text('Stock count'), findsOneWidget);
       expect(find.textContaining('BBPOS · Main Warehouse'), findsOneWidget);
 
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.text('Save draft'));
       await tester.pumpAndSettle();
 
       expect(fakeRepo.updateCalls, hasLength(1));
@@ -361,8 +367,8 @@ void main() {
         findsOneWidget,
       );
       // No form controls or Save button are rendered while blocked.
-      expect(find.text('Save'), findsNothing);
-      expect(find.text('Scan barcode'), findsNothing);
+      expect(find.text('Save draft'), findsNothing);
+      expect(find.text('Scan'), findsNothing);
       expect(fakeRepo.updateCalls, isEmpty);
     });
 
@@ -391,12 +397,12 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Scan barcode'));
+      await tester.tap(find.text('Scan'));
       await tester.pumpAndSettle();
       expect(find.text('Short 2'), findsOneWidget);
-      await tester.tap(find.text('Review variance'));
+      await tester.tap(find.text('Review 1'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Submit & update stock'));
+      await tester.tap(find.text('Update stock'));
       await tester.pumpAndSettle();
       return fakeRepo;
     }
@@ -415,7 +421,7 @@ void main() {
 
       expect(find.textContaining('Saved as SC_NEW, not approved'), findsOneWidget);
       expect(repo.actions, isEmpty);
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.text('Save draft'));
       await tester.pumpAndSettle();
       expect(repo.createCalls, hasLength(1));
       expect(repo.updateCalls, hasLength(1));
@@ -443,10 +449,9 @@ void main() {
       await tester.pumpAndSettle();
 
       // First scan adds a new line with qty 1.
-      await tester.tap(find.text('Scan barcode'));
+      await tester.tap(find.text('Scan'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('Item added'), findsOneWidget);
       expect(_inCard('Scanned Product'), findsOneWidget);
       expect(_inCard('1'), findsOneWidget);
 
@@ -454,11 +459,24 @@ void main() {
       // line (qty -> 2) rather than adding a second ListTile with the same
       // ValueKey (productTypeCode_productCode), which would otherwise throw
       // a duplicate GlobalKey/duplicate-key FlutterError during reconciliation.
-      await tester.tap(find.text('Scan barcode'));
+      await tester.tap(find.text('Scan'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(_inCard('Scanned Product'), findsOneWidget);
       expect(_inCard('2'), findsOneWidget);
+    });
+
+    testWidgets('a barcode sent by a hardware scanner adds the item and empties the box', (tester) async {
+      final repo = await _pumpEdit(tester);
+      final box = find.byKey(const Key('filter_items'));
+      await tester.enterText(box, '1234567890');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Item added'), findsOneWidget);
+      expect(_titles(tester), ['Scanned Product', 'Second Product', 'Existing Product']);
+      expect(tester.widget<TextField>(box).controller!.text, isEmpty);
+      expect(repo.updateCalls, isEmpty);
     });
 
     testWidgets('picking the same product twice via the picker merges into one line', (tester) async {
@@ -481,15 +499,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Search product'));
+      // Nothing added matches, so the search offers all products.
+      await tester.enterText(find.byKey(const Key('filter_items')), 'anything');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Search all products for "anything"'));
       await tester.pumpAndSettle();
 
-      // The picker's search resolves to the same fixed product regardless
-      // of search string (see _FakeProductRepository above), so any text
-      // is enough to bring up a result to tap.
-      await tester.enterText(find.byType(TextField), 'anything');
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.pumpAndSettle();
 
       await tester.tap(find.text('Scanned Product').first);
       await tester.pump();
@@ -502,7 +517,7 @@ void main() {
       await tester.pump();
       expect(tester.takeException(), isNull);
 
-      await tester.tap(find.text('Back'));
+      await tester.tap(find.text('Done · 2 added'));
       await tester.pumpAndSettle();
 
       expect(_inCard('Scanned Product'), findsOneWidget);
@@ -526,7 +541,7 @@ void main() {
 
       await tester.drag(find.text('Existing Product'), const Offset(-600, 0));
       await tester.pumpAndSettle(const Duration(seconds: 5));
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.text('Save draft'));
       await tester.pumpAndSettle();
       final saved = repo.updateCalls.single['lines']! as List<StockCountLine>;
       expect(saved.map((line) => line.productCode), ['P009']);
@@ -544,7 +559,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('No added item matches "9780"'), findsOneWidget);
 
-      await tester.tap(find.text('Scan barcode'));
+      await tester.tap(find.text('Scan'));
       await tester.pumpAndSettle();
       expect(_titles(tester), ['Scanned Product', 'Second Product', 'Existing Product']);
       final cards = tester.widgetList<StockCountLineCard>(find.byType(StockCountLineCard));

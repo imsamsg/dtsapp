@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/storage/remembered_username_storage.dart';
 import '../../../../shared/widgets/app_components.dart';
-import '../../../../shared/widgets/panel_columns.dart';
 import '../../../../core/services/biometric_authenticator.dart';
 import '../providers/auth_providers.dart';
 import '../providers/biometric_sign_in_provider.dart';
@@ -25,6 +24,12 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   bool _useBiometrics = false;
   String? _biometricMessage;
 
+  /// Who signed in here last, when they asked to be remembered.
+  String? _rememberedUser;
+
+  /// Set once someone else wants to sign in.
+  bool _isOtherUser = false;
+
   @override
   void initState() {
     super.initState();
@@ -36,6 +41,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     final saved = storage.read();
     if (saved != null && mounted) {
       setState(() {
+        _rememberedUser = saved;
         _usernameController.text = saved;
         _rememberMe = true;
       });
@@ -49,43 +55,49 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     super.dispose();
   }
 
+  /// The user this phone expects, who then needs no username field.
+  String? _returningUser(BiometricSignInState biometrics) =>
+      _isOtherUser ? null : (biometrics.isOn ? biometrics.username : _rememberedUser);
+
+  void _useOtherUser() => setState(() {
+    _isOtherUser = true;
+    _rememberMe = false;
+    _useBiometrics = false;
+    _biometricMessage = null;
+    _usernameController.clear();
+    _passwordController.clear();
+  });
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final authState = ref.watch(authStateProvider);
     final isLoading = authState is AuthLoading;
-    final errorMessage = _biometricMessage ??
-        (authState is AuthUnauthenticated ? authState.errorMessage : null);
+    final errorMessage = _biometricMessage ?? (authState is AuthUnauthenticated ? authState.errorMessage : null);
     final biometrics = ref.watch(biometricSignInProvider);
+    final returningUser = _returningUser(biometrics);
+    final offersBiometrics = returningUser != null && biometrics.isOn;
 
     return Scaffold(
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(28, 24, 28, 24),
-          child: Form(
-            key: _formKey,
-            child: AutofillGroup(
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 32, 24, 16),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: (constraints.maxHeight - 48).clamp(0, double.infinity)),
               child: Center(
+                heightFactor: 1,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 960),
-                  child: PanelColumns(
-                    gap: 24,
-                    left: const [_Brand(), _HeroCard()],
-                    right: [
-                      Column(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Form(
+                    key: _formKey,
+                    child: AutofillGroup(
+                      child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text(
-                            'Welcome back',
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            biometrics.isOn
-                                ? 'Continue as ${biometrics.username}.'
-                                : 'Sign in with your warehouse account.',
-                            style: TextStyle(color: t.muted, fontSize: 14),
-                          ),
+                          const _Brand(),
+                          const SizedBox(height: 36),
+                          _Welcome(username: returningUser),
                           const SizedBox(height: 20),
                           if (errorMessage != null) ...[
                             BannerCard(
@@ -95,10 +107,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                             ),
                             const SizedBox(height: 16),
                           ],
-                          if (biometrics.isOn) ...[
+                          if (offersBiometrics) ...[
                             FilledButton(
                               key: const Key('biometric_login_button'),
-                              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(60)),
+                              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
                               onPressed: isLoading ? null : _signInWithBiometrics,
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
@@ -109,7 +121,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                 ],
                               ),
                             ),
-                            const SizedBox(height: 20),
+                            const SizedBox(height: 16),
                             Row(
                               children: [
                                 const Expanded(child: Divider()),
@@ -120,93 +132,62 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                 const Expanded(child: Divider()),
                               ],
                             ),
-                            const SizedBox(height: 20),
+                            const SizedBox(height: 16),
                           ],
-                          TextFormField(
-                            key: const Key('username_field'),
-                            controller: _usernameController,
-                            autofillHints: const [AutofillHints.username],
-                            textInputAction: TextInputAction.next,
-                            decoration: const InputDecoration(
-                              labelText: 'Username',
-                              suffixIcon: Icon(Icons.person_outline_rounded),
+                          if (returningUser == null) ...[
+                            TextFormField(
+                              key: const Key('username_field'),
+                              controller: _usernameController,
+                              autofillHints: const [AutofillHints.username],
+                              textInputAction: TextInputAction.next,
+                              decoration: const InputDecoration(
+                                labelText: 'Username',
+                                suffixIcon: Icon(Icons.person_outline_rounded),
+                              ),
+                              validator: (value) => (value == null || value.isEmpty) ? 'Username is required' : null,
                             ),
-                            validator: (value) => (value == null || value.isEmpty)
-                                ? 'Username is required'
-                                : null,
-                          ),
-                          const SizedBox(height: 14),
+                            const SizedBox(height: 12),
+                          ],
                           TextFormField(
                             key: const Key('password_field'),
                             controller: _passwordController,
                             obscureText: _obscurePassword,
                             autofillHints: const [AutofillHints.password],
+                            textInputAction: TextInputAction.done,
+                            onFieldSubmitted: (_) {
+                              if (!isLoading) _submit();
+                            },
                             decoration: InputDecoration(
                               labelText: 'Password',
                               suffixIcon: IconButton(
                                 key: const Key('password_visibility_toggle'),
-                                icon: Icon(
-                                  _obscurePassword
-                                      ? Icons.visibility_off_outlined
-                                      : Icons.visibility_outlined,
-                                ),
-                                tooltip: _obscurePassword
-                                    ? 'Show password'
-                                    : 'Hide password',
-                                onPressed: () => setState(
-                                  () => _obscurePassword = !_obscurePassword,
-                                ),
+                                icon: Icon(_obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                                tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                                onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                               ),
                             ),
-                            validator: (value) => (value == null || value.isEmpty)
-                                ? 'Password is required'
-                                : null,
+                            validator: (value) => (value == null || value.isEmpty) ? 'Password is required' : null,
                           ),
-                          const SizedBox(height: 10),
-                          InkWell(
-                            onTap: () => setState(() => _rememberMe = !_rememberMe),
-                            child: Row(
-                              children: [
-                                Checkbox(
-                                  key: const Key('remember_me_checkbox'),
-                                  value: _rememberMe,
-                                  onChanged: (value) =>
-                                      setState(() => _rememberMe = value ?? false),
-                                ),
-                                const Text(
-                                  'Remember username',
-                                  style: TextStyle(fontSize: 14),
-                                ),
-                              ],
+                          const SizedBox(height: 8),
+                          if (returningUser == null)
+                            _CheckRow(
+                              boxKey: const Key('remember_me_checkbox'),
+                              label: 'Remember username',
+                              value: _rememberMe,
+                              onChanged: (value) => setState(() => _rememberMe = value),
                             ),
-                          ),
                           if (biometrics.isAvailable && !biometrics.isOn)
-                            InkWell(
-                              onTap: () =>
-                                  setState(() => _useBiometrics = !_useBiometrics),
-                              child: Row(
-                                children: [
-                                  Checkbox(
-                                    key: const Key('biometric_checkbox'),
-                                    value: _useBiometrics,
-                                    onChanged: (value) => setState(
-                                      () => _useBiometrics = value ?? false,
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: Text(
-                                      'Use ${biometrics.kind!.label} next time',
-                                      style: const TextStyle(fontSize: 14),
-                                    ),
-                                  ),
-                                ],
-                              ),
+                            _CheckRow(
+                              boxKey: const Key('biometric_checkbox'),
+                              label: 'Use ${biometrics.kind!.label} next time',
+                              value: _useBiometrics,
+                              onChanged: (value) => setState(() => _useBiometrics = value),
                             ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 8),
                           FilledButton(
                             key: const Key('login_button'),
                             // Second choice while the button above is offered.
-                            style: biometrics.isOn
+                            style: offersBiometrics
                                 ? FilledButton.styleFrom(backgroundColor: t.tint, foregroundColor: t.primary)
                                 : null,
                             onPressed: isLoading ? null : _submit,
@@ -219,49 +200,32 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                         width: 18,
                                         child: CircularProgressIndicator(
                                           strokeWidth: 2,
-                                          color: biometrics.isOn ? t.primary : Colors.white,
+                                          color: offersBiometrics ? t.primary : Colors.white,
                                         ),
                                       ),
                                       const SizedBox(width: 12),
-                                      const Text('Signing In...'),
+                                      const Text('Signing in…'),
                                     ],
                                   )
-                                : const Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(Icons.arrow_forward_rounded, size: 18),
-                                      SizedBox(width: 8),
-                                      Text('Sign in'),
-                                    ],
-                                  ),
+                                : const Text('Sign in'),
                           ),
-                          const SizedBox(height: 18),
-                          Center(
-                            child: Text(
-                              'Need access? Contact your administrator',
-                              style: TextStyle(
-                                color: t.primary,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                              ),
+                          if (returningUser != null) ...[
+                            const SizedBox(height: 12),
+                            TextButton(
+                              key: const Key('other_user_button'),
+                              onPressed: isLoading ? null : _useOtherUser,
+                              child: const Text('Use a different user'),
                             ),
-                          ),
-                          const SizedBox(height: 18),
-                          Divider(color: t.border),
-                          const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              Icon(Icons.verified_user_outlined, size: 18, color: t.muted),
-                              const SizedBox(width: 8),
-                              Text(
-                                'Secure workspace',
-                                style: TextStyle(color: t.muted, fontSize: 12),
-                              ),
-                            ],
+                          ],
+                          const SizedBox(height: 24),
+                          Text(
+                            'Need access? Contact your administrator',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: t.muted, fontSize: 13),
                           ),
                         ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -275,8 +239,14 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   Future<void> _signInWithBiometrics() async {
     FocusScope.of(context).unfocus();
     setState(() => _biometricMessage = null);
+    final username = ref.read(biometricSignInProvider).username;
     final message = await ref.read(biometricSignInProvider.notifier).signIn();
-    if (mounted && message != null) setState(() => _biometricMessage = message);
+    if (!mounted || message == null) return;
+    setState(() {
+      _biometricMessage = message;
+      // Turned off after a refused password: the username stays filled in.
+      if (!ref.read(biometricSignInProvider).isOn) _usernameController.text = username ?? '';
+    });
   }
 
   Future<void> _submit() async {
@@ -301,7 +271,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       }
     }
 
-    final username = _usernameController.text.trim();
+    final username = _returningUser(ref.read(biometricSignInProvider)) ?? _usernameController.text.trim();
     final password = _passwordController.text;
     final useBiometrics = _useBiometrics;
     await ref
@@ -335,7 +305,7 @@ class _Brand extends StatelessWidget {
           'DTS Retail',
           style: TextStyle(
             color: t.text,
-            fontSize: 24,
+            fontSize: 20,
             fontWeight: FontWeight.w800,
           ),
         ),
@@ -344,52 +314,63 @@ class _Brand extends StatelessWidget {
   }
 }
 
-class _HeroCard extends StatelessWidget {
-  const _HeroCard();
+class _Welcome extends StatelessWidget {
+  const _Welcome({required this.username});
+
+  /// Null when anyone may sign in.
+  final String? username;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: t.tint,
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    final name = username;
+    return Row(
+      children: [
+        if (name != null) ...[
+          CircleAvatar(
+            radius: 24,
+            backgroundColor: t.tint,
+            child: Text(
+              name.characters.first.toUpperCase(),
+              style: TextStyle(color: t.primary, fontSize: 18, fontWeight: FontWeight.w700),
+            ),
+          ),
+          const SizedBox(width: 14),
+        ],
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.warehouse_outlined, size: 44, color: t.primary),
+              Text('Welcome back', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 2),
               Text(
-                'YOUR SHIFT, CONNECTED',
-                style: TextStyle(
-                  color: t.primary,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                ),
+                name == null ? 'Sign in with your warehouse account.' : 'Signing in as $name',
+                style: TextStyle(color: t.muted, fontSize: 14),
               ),
             ],
           ),
-          const SizedBox(height: 20),
-          Text(
-            'Good work starts here.',
-            style: TextStyle(
-              color: t.primary,
-              fontSize: 30,
-              height: 1.25,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            'Stock, picks and shifts.\nOne clear view of your warehouse.',
-            style: TextStyle(color: t.primary, fontSize: 14, height: 1.5),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
+}
+
+class _CheckRow extends StatelessWidget {
+  const _CheckRow({required this.boxKey, required this.label, required this.value, required this.onChanged});
+
+  final Key boxKey;
+  final String label;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: () => onChanged(!value),
+    child: Row(
+      children: [
+        Checkbox(key: boxKey, value: value, onChanged: (value) => onChanged(value ?? false)),
+        Expanded(child: Text(label, style: const TextStyle(fontSize: 14))),
+      ],
+    ),
+  );
 }

@@ -29,5 +29,5 @@ class StockPickStatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      StatusPill(label: status, tone: stockPickStatusTone(status));
+      StatusPill(label: statusText(status), tone: stockPickStatusTone(status));
 }

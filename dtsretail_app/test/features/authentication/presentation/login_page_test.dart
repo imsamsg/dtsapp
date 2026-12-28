@@ -213,7 +213,7 @@ void main() {
     expect(storage.read(), isNull);
   });
 
-  testWidgets('prefills the username and checks Remember Me when one was previously remembered', (tester) async {
+  testWidgets('a remembered user needs only the password, and can switch to another user', (tester) async {
     await _phoneSurface(tester);
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -235,12 +235,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('sam.tan'), findsOneWidget);
-    final checkbox = tester.widget<Checkbox>(find.byKey(const Key('remember_me_checkbox')));
-    expect(checkbox.value, isTrue);
+    expect(find.text('Signing in as sam.tan'), findsOneWidget);
+    expect(find.byKey(const Key('username_field')), findsNothing);
+    await tester.tap(find.byKey(const Key('other_user_button')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextFormField>(find.byKey(const Key('username_field'))).controller!.text, isEmpty);
+    expect(find.byKey(const Key('remember_me_checkbox')), findsOneWidget);
   });
 
-  testWidgets('clears a previously remembered username after a successful login when Remember Me is unchecked', (tester) async {
+  testWidgets('clears the remembered username when another user signs in with Remember Me unchecked', (tester) async {
     await _phoneSurface(tester);
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -280,14 +283,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Username is prefilled and checkbox is checked from previous storage
-    expect(find.text('sam.tan'), findsOneWidget);
-    final checkboxBefore = tester.widget<Checkbox>(find.byKey(const Key('remember_me_checkbox')));
-    expect(checkboxBefore.value, isTrue);
-
-    // Uncheck the Remember Me checkbox
-    await tester.tap(find.byKey(const Key('remember_me_checkbox')));
-    await tester.pump();
+    await tester.tap(find.byKey(const Key('other_user_button')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('username_field')), 'sam.tan');
+    final checkbox = tester.widget<Checkbox>(find.byKey(const Key('remember_me_checkbox')));
+    expect(checkbox.value, isFalse);
 
     // Fill in password and submit
     await tester.enterText(find.byKey(const Key('password_field')), 'secret');

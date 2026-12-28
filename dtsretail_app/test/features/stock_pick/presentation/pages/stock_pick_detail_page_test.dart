@@ -120,10 +120,10 @@ void main() {
     await tester.pumpWidget(buildPage(_FakeStockPickRepository(detail: _openPick)));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('OPEN'), findsWidgets);
-    expect(find.text('BBPOS'), findsOneWidget);
+    expect(find.text('Open'), findsOneWidget);
+    expect(find.textContaining('BBPOS'), findsOneWidget);
     expect(find.text('Existing Product'), findsOneWidget);
-    expect(find.text('Qty: 3.0'), findsOneWidget);
+    expect(find.text('Qty 3'), findsOneWidget);
   });
 
   testWidgets('shows an error view on failure', (tester) async {
@@ -139,7 +139,7 @@ void main() {
     await tester.pumpWidget(buildPage(_FakeStockPickRepository(detail: _openPick)));
     await tester.pumpAndSettle();
 
-    expect(find.text('Edit'), findsOneWidget);
+    expect(find.text('Continue pick'), findsOneWidget);
     expect(find.byIcon(Icons.delete_outline), findsOneWidget);
   });
 
@@ -147,7 +147,7 @@ void main() {
     await tester.pumpWidget(buildPage(_FakeStockPickRepository(detail: _closedPick), stockPickId: 'IP0002'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Edit'), findsNothing);
+    expect(find.text('Continue pick'), findsNothing);
     expect(find.byIcon(Icons.delete_outline), findsNothing);
   });
 

@@ -46,7 +46,7 @@ class _ScanFrameOverlayState extends State<ScanFrameOverlay> with SingleTickerPr
               child: RepaintBoundary(child: CustomPaint(painter: _ScanFramePainter(box, _beam))),
             ),
             Positioned(
-              top: box.bottom + 24,
+              top: box.bottom + 16,
               left: 24,
               right: 24,
               child: const Text(

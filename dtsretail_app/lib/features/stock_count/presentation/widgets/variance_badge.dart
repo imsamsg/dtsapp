@@ -13,47 +13,54 @@ Variance? varianceOf(StockCountLine line) {
   return v < 0 ? Variance.short : (v > 0 ? Variance.excess : Variance.match);
 }
 
-/// System quantity plus the Short / Excess / Match result for one line.
-class VarianceBadge extends StatelessWidget {
-  const VarianceBadge({super.key, required this.line, this.compact = false});
+/// With a sign, so a gain cannot be read as a quantity.
+String formatSignedQty(double qty) => '${qty > 0 ? '+' : (qty < 0 ? '−' : '')}${formatQty(qty.abs())}';
+
+/// Short, Excess or Match for one line.
+class VarianceLabel extends StatelessWidget {
+  const VarianceLabel({super.key, required this.line, this.pill = false});
 
   final StockCountLine line;
+  final bool pill;
 
-  /// One slim line of text instead of a pill.
-  final bool compact;
+  @override
+  Widget build(BuildContext context) {
+    final units = formatQty((line.variance ?? 0).abs());
+    final (label, tone) = switch (varianceOf(line)) {
+      null => ('–', AppTone.neutral),
+      Variance.short => ('Short $units', AppTone.danger),
+      Variance.excess => ('Excess $units', AppTone.warning),
+      Variance.match => ('Match', AppTone.success),
+    };
+    if (pill) return StatusPill(label: label, tone: tone);
+    return Text(
+      label,
+      style: TextStyle(color: toneColors(context, tone).$2, fontSize: 12, fontWeight: FontWeight.w700),
+    );
+  }
+}
+
+/// [VarianceLabel] and the system quantity, on one slim line.
+class VarianceBadge extends StatelessWidget {
+  const VarianceBadge({super.key, required this.line});
+
+  final StockCountLine line;
 
   @override
   Widget build(BuildContext context) {
     final muted = TextStyle(color: context.tokens.muted, fontSize: 12);
-    final v = line.variance;
-    if (v == null) return Text('System stock not loaded', style: muted);
-    final (label, tone) = switch (varianceOf(line)!) {
-      Variance.short => ('Short ${formatQty(-v)}', AppTone.danger),
-      Variance.excess => ('Excess +${formatQty(v)}', AppTone.warning),
-      Variance.match => ('Match', AppTone.success),
-    };
-    if (compact) {
-      return Row(
-        children: [
-          Text(
-            label,
-            style: TextStyle(color: toneColors(context, tone).$2, fontSize: 12, fontWeight: FontWeight.w700),
-          ),
-          Flexible(
-            child: Text(
-              ' · System ${formatQty(line.compQty!)}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: muted,
-            ),
-          ),
-        ],
-      );
-    }
+    if (line.variance == null) return Text('System stock not loaded', style: muted);
     return Row(
       children: [
-        Expanded(child: Text('System ${formatQty(line.compQty!)}', style: muted)),
-        StatusPill(label: label, tone: tone),
+        VarianceLabel(line: line),
+        Flexible(
+          child: Text(
+            ' · System ${formatQty(line.compQty!)}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: muted,
+          ),
+        ),
       ],
     );
   }

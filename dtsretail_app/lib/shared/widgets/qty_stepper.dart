@@ -10,13 +10,13 @@ import '../../app/theme/app_theme.dart';
 /// `didUpdateWidget` while unfocused — it never clobbers text the user is
 /// actively editing.
 class QtyStepper extends StatefulWidget {
-  const QtyStepper({super.key, required this.qty, required this.onChanged, this.compact = false});
+  const QtyStepper({super.key, required this.qty, required this.onChanged, this.onTint = false});
 
   final double qty;
   final ValueChanged<double> onChanged;
 
-  /// Smaller, to sit beside the item on one row.
-  final bool compact;
+  /// Lighter, for a row that is tinted itself.
+  final bool onTint;
 
   @override
   State<QtyStepper> createState() => _QtyStepperState();
@@ -33,6 +33,22 @@ class _QtyStepperState extends State<QtyStepper> {
   void initState() {
     super.initState();
     _controller = TextEditingController(text: _format(widget.qty));
+    _focusNode.addListener(_onFocusChanged);
+  }
+
+  /// Typing replaces the number. Leaving puts back the quantity in use, so an
+  /// emptied box never hides it.
+  void _onFocusChanged() {
+    if (_focusNode.hasFocus) {
+      _controller.selection = TextSelection(baseOffset: 0, extentOffset: _controller.text.length);
+    } else {
+      _controller.text = _format(widget.qty);
+    }
+  }
+
+  void _onTyped(String value) {
+    final qty = double.tryParse(value);
+    if (qty != null && qty.isFinite && qty >= 0) widget.onChanged(qty);
   }
 
   @override
@@ -59,55 +75,50 @@ class _QtyStepperState extends State<QtyStepper> {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final buttonSize = widget.compact ? const BoxConstraints.tightFor(width: 40, height: 40) : null;
-    final buttonPadding = widget.compact ? EdgeInsets.zero : null;
-    final iconSize = widget.compact ? 20.0 : null;
-    final buttonStyle = widget.compact
-        ? IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap)
-        : null;
+    // Out of the Tab order, so Tab goes from one quantity to the next.
+    Widget button(String tooltip, IconData icon, VoidCallback? onPressed) => ExcludeFocus(
+      child: IconButton(
+        tooltip: tooltip,
+        constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+        padding: EdgeInsets.zero,
+        iconSize: 20,
+        style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+        icon: Icon(icon, color: t.primary),
+        onPressed: onPressed,
+      ),
+    );
     return Container(
+      width: 136,
       decoration: BoxDecoration(
-        color: t.tint,
+        color: widget.onTint ? t.surface : t.tint,
         borderRadius: BorderRadius.circular(AppRadii.control),
       ),
       child: Row(
         children: [
-          IconButton(
-            tooltip: 'Decrease quantity',
-            constraints: buttonSize,
-            padding: buttonPadding,
-            iconSize: iconSize,
-            style: buttonStyle,
-            icon: Icon(Icons.remove_rounded, color: t.primary),
-            onPressed: widget.qty <= 0 ? null : () => widget.onChanged(widget.qty - 1),
+          button(
+            'Decrease quantity',
+            Icons.remove_rounded,
+            widget.qty <= 0 ? null : () => widget.onChanged(widget.qty > 1 ? widget.qty - 1 : 0),
           ),
           Expanded(
             child: TextFormField(
               controller: _controller,
               focusNode: _focusNode,
-              keyboardType: TextInputType.number,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: widget.compact ? 15 : 18, fontWeight: FontWeight.w700),
-              decoration: InputDecoration(
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              decoration: const InputDecoration(
                 filled: false,
-                contentPadding: widget.compact ? const EdgeInsets.symmetric(vertical: 8) : null,
+                contentPadding: EdgeInsets.symmetric(vertical: 10),
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
                 isDense: true,
               ),
-              onChanged: (value) => widget.onChanged(double.tryParse(value) ?? widget.qty),
+              onChanged: _onTyped,
             ),
           ),
-          IconButton(
-            tooltip: 'Increase quantity',
-            constraints: buttonSize,
-            padding: buttonPadding,
-            iconSize: iconSize,
-            style: buttonStyle,
-            icon: Icon(Icons.add_rounded, color: t.primary),
-            onPressed: () => widget.onChanged(widget.qty + 1),
-          ),
+          button('Increase quantity', Icons.add_rounded, () => widget.onChanged(widget.qty + 1)),
         ],
       ),
     );

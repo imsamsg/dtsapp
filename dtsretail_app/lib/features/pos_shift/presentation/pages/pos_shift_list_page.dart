@@ -7,11 +7,14 @@ import '../../../../core/widgets/app_error_view.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
 import '../../../../shared/widgets/empty_results_view.dart';
-import '../../../../shared/widgets/panel_columns.dart';
+import '../../../../shared/widgets/grouped_list.dart';
+import '../../../../shared/widgets/totals_panel.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
+import '../../domain/entities/pos_shift.dart';
 import '../../domain/entities/pos_terminal.dart';
 import '../providers/pos_shift_list_notifier.dart';
 import '../providers/pos_shift_providers.dart';
+import '../shift_format.dart';
 import '../widgets/pos_shift_card.dart';
 
 class PosShiftListPage extends ConsumerStatefulWidget {
@@ -108,12 +111,6 @@ class _PosShiftListPageState extends ConsumerState<PosShiftListPage> {
     if (picked != null) setState(() => _toDate = picked);
   }
 
-  String _formatDate(DateTime date) =>
-      '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-
-  String get _dateLabel =>
-      _fromDate == _toDate ? _formatDate(_fromDate) : '${_formatDate(_fromDate)} → ${_formatDate(_toDate)}';
-
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authStateProvider);
@@ -130,7 +127,6 @@ class _PosShiftListPageState extends ConsumerState<PosShiftListPage> {
 
     return AppPageScaffold(
       currentPath: '/pos-shifts',
-      eyebrow: 'Terminal operations',
       title: 'POS shifts',
       trailing: [
         AppHeaderAction(
@@ -142,21 +138,21 @@ class _PosShiftListPageState extends ConsumerState<PosShiftListPage> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
             child: Row(
               children: [
-                Flexible(
+                Expanded(
                   child: _FilterPill(
                     icon: Icons.keyboard_arrow_down_rounded,
                     label: terminalName,
                     onTap: () => _openFilters(terminals),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Flexible(
+                const SizedBox(width: 8),
+                Expanded(
                   child: _FilterPill(
                     icon: Icons.calendar_month_outlined,
-                    label: _dateLabel,
+                    label: formatDateRange(_fromDate, _toDate),
                     onTap: () => _openFilters(terminals),
                   ),
                 ),
@@ -221,7 +217,7 @@ class _PosShiftListPageState extends ConsumerState<PosShiftListPage> {
                               await _pickFromDate();
                               setSheetState(() {});
                             },
-                            child: Text('From: ${_formatDate(_fromDate)}'),
+                            child: Text('From: ${formatDateRange(_fromDate, _fromDate)}'),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -231,7 +227,7 @@ class _PosShiftListPageState extends ConsumerState<PosShiftListPage> {
                               await _pickToDate();
                               setSheetState(() {});
                             },
-                            child: Text('To: ${_formatDate(_toDate)}'),
+                            child: Text('To: ${formatDateRange(_toDate, _toDate)}'),
                           ),
                         ),
                       ],
@@ -296,34 +292,59 @@ class _PosShiftListPageState extends ConsumerState<PosShiftListPage> {
       child: ListView(
         controller: _scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(20, 6, 20, 20),
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
         children: [
-          AppCard(
-            child: Row(
-              children: [
-                _Summary(value: '${state.allItems.length}', label: 'Shifts'),
-                _Summary(value: '$openNow', label: 'Open now'),
-                _Summary(value: totalSales.toStringAsFixed(2), label: 'Total sales'),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          CardGrid(
-            children: [
-              for (final shift in state.visibleItems)
-                PosShiftCard(shift: shift, onTap: () => context.push('/pos-shifts/detail', extra: shift)),
+          TotalsPanel(
+            totals: [
+              (key: null, label: 'Shifts', value: '${state.allItems.length}'),
+              (key: null, label: 'Open now', value: '$openNow'),
+              (key: null, label: 'Total sales', value: formatMoney(totalSales)),
             ],
           ),
+          for (final MapEntry(key: day, value: shifts) in _byDay(state.visibleItems).entries) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(2, 14, 2, 8),
+              child: SectionHeading(
+                _dayHeading(day),
+                trailing: formatMoney(
+                  state.allItems.where((s) => s.shiftDateStr == day).fold(0, (sum, s) => sum + s.totalSales),
+                ),
+              ),
+            ),
+            GroupedRows(
+              itemCount: shifts.length,
+              itemBuilder: (context, index, place) => PosShiftCard(
+                shift: shifts[index],
+                place: place,
+                onTap: () => context.push('/pos-shifts/detail', extra: shifts[index]),
+              ),
+            ),
+          ],
           Padding(
-            padding: const EdgeInsets.only(top: 14),
+            padding: const EdgeInsets.fromLTRB(2, 10, 2, 0),
             child: Text(
-              '$totalBills transactions across ${state.allItems.length} shifts',
+              '$totalBills ${totalBills == 1 ? 'transaction' : 'transactions'} across '
+              '${state.allItems.length} ${state.allItems.length == 1 ? 'shift' : 'shifts'}',
               style: TextStyle(color: context.tokens.muted, fontSize: 12),
             ),
           ),
         ],
       ),
     );
+  }
+
+  /// In the order the server sent them.
+  Map<String, List<PosShift>> _byDay(List<PosShift> shifts) {
+    final days = <String, List<PosShift>>{};
+    for (final shift in shifts) {
+      (days[shift.shiftDateStr] ??= []).add(shift);
+    }
+    return days;
+  }
+
+  String _dayHeading(String day) {
+    final date = DateTime.tryParse(day);
+    return date == null ? day : formatDayHeading(date);
   }
 }
 
@@ -338,49 +359,30 @@ class _FilterPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     return Material(
-      color: t.tint,
-      borderRadius: BorderRadius.circular(AppRadii.control),
+      color: t.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadii.control),
+        side: BorderSide(color: t.border),
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(AppRadii.control),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           child: Row(
-            mainAxisSize: MainAxisSize.min,
             children: [
               Icon(icon, size: 18, color: t.primary),
               const SizedBox(width: 6),
-              Flexible(
+              Expanded(
                 child: Text(
                   label,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: t.primary, fontWeight: FontWeight.w700, fontSize: 14),
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                 ),
               ),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _Summary extends StatelessWidget {
-  const _Summary({required this.value, required this.label});
-
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 2),
-          Text(label, style: TextStyle(fontSize: 12, color: context.tokens.muted)),
-        ],
       ),
     );
   }

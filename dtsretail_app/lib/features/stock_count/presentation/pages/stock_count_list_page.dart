@@ -7,7 +7,7 @@ import '../../../../shared/warehouse/current_warehouse.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
 import '../../../../shared/widgets/empty_results_view.dart';
-import '../../../../shared/widgets/panel_columns.dart';
+import '../../../../shared/widgets/grouped_list.dart';
 import '../../../../shared/widgets/warehouse_picker_sheet.dart';
 import '../../../authentication/domain/entities/auth_session.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
@@ -48,7 +48,6 @@ class _StockCountListPageState extends ConsumerState<StockCountListPage> {
 
     return AppPageScaffold(
       currentPath: '/stock-counts',
-      eyebrow: 'Inventory',
       title: 'Stock counts',
       trailing: [
         AppHeaderAction(
@@ -60,7 +59,7 @@ class _StockCountListPageState extends ConsumerState<StockCountListPage> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
             child: SegmentedTabs(
               labels: [for (final tab in _tabs) tab.$2],
               selected: _tab,
@@ -85,30 +84,18 @@ class _StockCountListPageState extends ConsumerState<StockCountListPage> {
                 }
                 return RefreshIndicator(
                   onRefresh: () => ref.refresh(stockCountSearchProvider(query).future),
-                  child: ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(20, 6, 20, 20),
-                    children: [
-                      CardGrid(
-                        children: [
-                          for (final stockCount in result.items)
-                            StockCountCard(
-                              stockCount: stockCount,
-                              onTap: () => context.push(
-                                '/stock-counts/${stockCount.companyId}/${stockCount.branchId}/${stockCount.stockcntId}',
-                              ),
-                            ),
-                        ],
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 18),
-                        child: FilledButton.icon(
-                          onPressed: () => _openWarehousePicker(session),
-                          icon: const Icon(Icons.add_rounded),
-                          label: const Text('Create stock count'),
+                  child: GroupedListView(
+                    itemCount: result.items.length,
+                    itemBuilder: (_, index, place) {
+                      final stockCount = result.items[index];
+                      return StockCountCard(
+                        stockCount: stockCount,
+                        place: place,
+                        onTap: () => context.push(
+                          '/stock-counts/${stockCount.companyId}/${stockCount.branchId}/${stockCount.stockcntId}',
                         ),
-                      ),
-                    ],
+                      );
+                    },
                   ),
                 );
               },

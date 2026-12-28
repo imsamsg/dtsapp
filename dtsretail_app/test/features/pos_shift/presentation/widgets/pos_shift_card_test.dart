@@ -36,17 +36,16 @@ PosShift _shift({String? logOffDateTimeStr = '2026-07-20 17:00:00', double amoun
 
 void main() {
   testWidgets('shows terminal name, shift number, status, and date', (tester) async {
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: PosShiftCard(shift: _shift(), onTap: () {}))));
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: PosShiftCard(place: (first: true, last: true, wide: false), shift: _shift(), onTap: () {}))));
 
     expect(find.textContaining('Main Counter'), findsOneWidget);
     expect(find.textContaining('202507003'), findsOneWidget);
-    expect(find.text('CLOSED'), findsOneWidget);
-    expect(find.text('2026-07-20'), findsOneWidget);
+    expect(find.textContaining('Closed '), findsOneWidget);
   });
 
   testWidgets('calls onTap when tapped', (tester) async {
     var tapped = false;
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: PosShiftCard(shift: _shift(), onTap: () => tapped = true))));
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: PosShiftCard(place: (first: true, last: true, wide: false), shift: _shift(), onTap: () => tapped = true))));
 
     await tester.tap(find.byType(PosShiftCard));
     expect(tapped, isTrue);
@@ -54,17 +53,17 @@ void main() {
 
   testWidgets('shows OPEN for a shift with no logoff time', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: PosShiftCard(shift: _shift(logOffDateTimeStr: null), onTap: () {}))),
+      MaterialApp(home: Scaffold(body: PosShiftCard(place: (first: true, last: true, wide: false), shift: _shift(logOffDateTimeStr: null), onTap: () {}))),
     );
 
-    expect(find.text('OPEN'), findsOneWidget);
+    expect(find.text('Open'), findsOneWidget);
   });
 
   testWidgets('shows the variance figure', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: PosShiftCard(shift: _shift(amountVariance: -2.5), onTap: () {}))),
+      MaterialApp(home: Scaffold(body: PosShiftCard(place: (first: true, last: true, wide: false), shift: _shift(amountVariance: -2.5), onTap: () {}))),
     );
 
-    expect(find.text('-2.50'), findsOneWidget);
+    expect(find.text(r'Cash short $2.50'), findsOneWidget);
   });
 }

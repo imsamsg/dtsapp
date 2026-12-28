@@ -120,7 +120,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.lastTerminalId, isNull);
 
-    await tester.tap(find.text('Filters'));
+    await tester.tap(find.byTooltip('Filters'));
     await tester.pumpAndSettle();
     await tester.tap(find.byType(DropdownButtonFormField<String?>));
     await tester.pumpAndSettle();
@@ -135,7 +135,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('From:'), findsNothing);
 
-    await tester.tap(find.text('Filters'));
+    await tester.tap(find.byTooltip('Filters'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Custom'));
     await tester.pumpAndSettle();

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:dio/dio.dart';
+import 'package:dtsretail_app/core/widgets/scanned_items_panel.dart';
 import 'package:dtsretail_app/core/services/barcode_scanner_service.dart';
 import 'package:dtsretail_app/features/authentication/domain/entities/auth_session.dart';
 import 'package:dtsretail_app/features/authentication/presentation/providers/auth_providers.dart';
@@ -129,6 +130,13 @@ class _Scanner implements BarcodeScannerService {
 
   @override
   Future<String?> scan(BuildContext context) async => next;
+
+  @override
+  Future<void> scanMany(
+    BuildContext context, {
+    required String title,
+    required Future<ScanOutcome> Function(String code) onCode,
+  }) async => onCode(next);
 }
 
 class _Auth extends StateNotifier<AuthState> implements AuthStateNotifier {
@@ -233,7 +241,7 @@ void main() {
     await tester.pump();
     expect(find.text('Must be within 0.05 of 9.00'), findsOneWidget);
     await _tap(tester, 'Next: add items');
-    expect(find.text('Scan item'), findsNothing);
+    expect(find.text('Scan'), findsNothing);
 
     await tester.enterText(find.byKey(const Key('gst_amount')), '9.03');
     await _tap(tester, 'Add charge');
@@ -248,7 +256,7 @@ void main() {
     expect(find.text('USD 129.03'), findsOneWidget);
 
     await _tap(tester, 'Next: add items');
-    expect(find.text('Scan item'), findsOneWidget);
+    expect(find.text('Scan'), findsOneWidget);
   });
 
   testWidgets('nothing is loaded until a scan, and the user picks the order when there are several', (tester) async {
@@ -259,7 +267,7 @@ void main() {
     expect(find.text('Item P1'), findsNothing);
     expect(_canComplete(tester), isFalse);
 
-    await _tap(tester, 'Scan item');
+    await _tap(tester, 'Scan');
     expect(find.text('Which order is this for?'), findsOneWidget);
     // BP11 contains BP1 but is another product.
     expect(find.text('PO3'), findsNothing);
@@ -268,7 +276,7 @@ void main() {
     expect(_canComplete(tester), isFalse);
 
     // The same item again goes on the same order without asking.
-    await _tap(tester, 'Scan item');
+    await _tap(tester, 'Scan');
     expect(find.text('Items match the invoice subtotal'), findsOneWidget);
     expect(repo.actions, ['find BP1']);
     expect(_canComplete(tester), isTrue);
@@ -283,12 +291,12 @@ void main() {
     final repo = _FakeRepo([_line('PO1', 1, curr: 'EUR')]);
     final scanner = await _open(tester, repo);
     await _enterInvoice(tester, subTotal: '20');
-    await _tap(tester, 'Scan item');
+    await _tap(tester, 'Scan');
     expect(find.text('BP1 cannot be added. Ordered in EUR, invoice is in USD.'), findsOneWidget);
 
     repo.lines.add(_line('PO2', 1, code: 'P2', lockedBy: 'PM9'));
     scanner.next = 'BP2';
-    await _tap(tester, 'Scan item');
+    await _tap(tester, 'Scan');
     expect(find.text('BP2 cannot be added. Order is held by receipt PM9.'), findsOneWidget);
   });
 
@@ -299,7 +307,7 @@ void main() {
     await _tap(tester, 'Purchase orders');
     expect(repo.actions, isEmpty);
     await _tap(tester, 'PO1');
-    await _tap(tester, 'Select all');
+    await _tap(tester, 'Select all 2');
     await _tap(tester, 'Add 2 items');
     expect(find.text('Items match the invoice subtotal'), findsOneWidget);
 
@@ -315,7 +323,7 @@ void main() {
   testWidgets('an item over its order blocks completing even when the amounts match', (tester) async {
     await _open(tester, _FakeRepo([_line('PO1', 1, due: 1)]));
     await _enterInvoice(tester, subTotal: '20');
-    await _tap(tester, 'Scan item');
+    await _tap(tester, 'Scan');
     await tester.tap(find.byTooltip('Increase quantity'));
     await tester.pumpAndSettle();
     expect(find.text('Only 1 due on this order'), findsOneWidget);
@@ -327,11 +335,11 @@ void main() {
     final scanner = await _open(tester, repo);
     scanner.next = 'BNEW';
     await _enterInvoice(tester, subTotal: '7.5');
-    await _tap(tester, 'Scan item');
+    await _tap(tester, 'Scan');
     expect(find.textContaining('not linked to this supplier'), findsOneWidget);
 
     repo.price = (currCode: 'USD', price: 8.0, discInd: '%', discVal: 0.0);
-    await _tap(tester, 'Scan item');
+    await _tap(tester, 'Scan');
     await _tap(tester, 'Add without an order');
     expect(find.text('USD 0.50 more than the invoice'), findsOneWidget);
     await _tap(tester, '8.00 each · USD 8.00');
@@ -344,7 +352,7 @@ void main() {
   testWidgets('back goes to the invoice and keeps the items', (tester) async {
     await _open(tester, _FakeRepo([_line('PO1', 1)]));
     await _enterInvoice(tester, subTotal: '20');
-    await _tap(tester, 'Scan item');
+    await _tap(tester, 'Scan');
     await tester.tap(find.byIcon(Icons.arrow_back_rounded));
     await tester.pumpAndSettle();
     expect(find.text('Remove the items to change the currency'), findsOneWidget);

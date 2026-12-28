@@ -1,3 +1,5 @@
+import 'package:dtsretail_app/app/theme/app_theme.dart';
+import 'package:dtsretail_app/core/storage/display_storage.dart';
 import 'package:dtsretail_app/app/theme/theme_mode.dart';
 import 'package:dtsretail_app/features/authentication/domain/entities/auth_session.dart';
 import 'package:dtsretail_app/features/authentication/presentation/providers/auth_providers.dart';
@@ -46,7 +48,7 @@ void main() {
     final container = ProviderScope.containerOf(tester.element(find.byType(SettingsPage)));
 
     expect(find.text('Sam Tan'), findsOneWidget);
-    expect(find.text('BAS1'), findsOneWidget);
+    expect(find.textContaining('BAS1'), findsOneWidget);
     expect(find.text('Switch company'), findsNothing);
 
     for (final (label, mode) in [('Dark', ThemeMode.dark), ('Auto', ThemeMode.system), ('Light', ThemeMode.light)]) {
@@ -54,6 +56,11 @@ void main() {
       await tester.pump();
       expect(container.read(themeModeProvider), mode);
     }
+
+    expect(container.read(rowSizeProvider), RowSize.compact);
+    await tester.tap(find.text('Comfortable'));
+    await tester.pumpAndSettle();
+    expect(container.read(rowSizeProvider), RowSize.comfortable);
 
     await tester.tap(find.byKey(const Key('logout_button')));
     expect(auth.loggedOut, isTrue);

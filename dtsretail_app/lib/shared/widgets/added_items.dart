@@ -2,13 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import '../../app/theme/app_theme.dart';
 import 'app_components.dart';
-import 'empty_results_view.dart';
+import 'grouped_list.dart';
 import 'qty_stepper.dart';
 
-/// One item of a stock document on a single row, quantity included. Swipe left
-/// to remove. Shared by the stock pick and stock count forms.
-class AddedItemCard extends StatelessWidget {
-  const AddedItemCard({
+/// A column of the items table on a bigger screen.
+typedef ItemColumn = ({String label, double width, bool end});
+
+/// Something to do with one item, listed when it is tapped.
+typedef ItemOption = ({IconData icon, String label, VoidCallback onTap});
+
+const _qtyWidth = 148.0;
+const _optionsWidth = 48.0;
+
+/// One item of a stock document, quantity included. Swipe left to remove, or
+/// tap for the options. Shared by the count, pick and receive forms.
+class AddedItemRow extends StatelessWidget {
+  const AddedItemRow({
     super.key,
     required this.id,
     required this.title,
@@ -16,8 +25,12 @@ class AddedItemCard extends StatelessWidget {
     required this.qty,
     required this.onQtyChanged,
     required this.onRemove,
+    required this.place,
     this.isLatest = false,
     this.detail,
+    this.options = const [],
+    this.columns = const [],
+    this.columnsAfterQty = const [],
   });
 
   /// Identifies the item in its list.
@@ -27,16 +40,26 @@ class AddedItemCard extends StatelessWidget {
   final double qty;
   final ValueChanged<double> onQtyChanged;
   final VoidCallback onRemove;
+  final RowPlace place;
 
-  /// Outlines the item that was added last.
+  /// Tints the item that was added last.
   final bool isLatest;
 
-  /// Extra line under the item.
+  /// Extra line under the item, where there is no room for columns.
   final Widget? detail;
+
+  /// Shown above "Remove item".
+  final List<ItemOption> options;
+
+  /// In place of [subtitle] and [detail] when there is room for a table.
+  final List<(ItemColumn, Widget)> columns;
+  final List<(ItemColumn, Widget)> columnsAfterQty;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    void openOptions() => _showOptions(context);
+    final stepper = QtyStepper(qty: qty, onChanged: onQtyChanged, onTint: isLatest);
     return Semantics(
       container: true,
       customSemanticsActions: {const CustomSemanticsAction(label: 'Remove'): onRemove},
@@ -45,47 +68,133 @@ class AddedItemCard extends StatelessWidget {
         direction: DismissDirection.endToStart,
         background: const _RemoveBackground(),
         onDismissed: (_) => onRemove(),
-        child: AppCard(
-          selected: isLatest,
-          padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+        child: GroupedRow(
+          first: place.first,
+          last: place.last,
+          color: isLatest ? t.tint : null,
+          padding: EdgeInsets.fromLTRB(12, context.rowGap, 8, context.rowGap),
+          onTap: openOptions,
+          child: place.wide
+              ? Row(
                   children: [
-                    Text(
-                      title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 14, height: 1.25, fontWeight: FontWeight.w700),
+                    Expanded(child: _title()),
+                    for (final (column, cell) in columns) RowCell(width: column.width, end: column.end, child: cell),
+                    RowCell(width: _qtyWidth, end: true, child: stepper),
+                    for (final (column, cell) in columnsAfterQty)
+                      RowCell(width: column.width, end: column.end, child: cell),
+                    SizedBox(
+                      width: _optionsWidth,
+                      child: IconButton(
+                        tooltip: 'Item options',
+                        icon: Icon(Icons.more_vert_rounded, size: 20, color: t.muted),
+                        onPressed: openOptions,
+                      ),
                     ),
-                    const SizedBox(height: 2),
-                    Text.rich(
-                      TextSpan(
+                  ],
+                )
+              : Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (isLatest)
-                            TextSpan(
-                              text: 'Just added · ',
-                              style: TextStyle(color: t.primary, fontWeight: FontWeight.w700),
-                            ),
-                          TextSpan(text: subtitle),
+                          _title(),
+                          const SizedBox(height: 2),
+                          _subtitle(t),
+                          if (detail != null) ...[const SizedBox(height: 2), detail!],
                         ],
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: t.muted, fontSize: 12),
                     ),
-                    if (detail != null) ...[const SizedBox(height: 2), detail!],
+                    const SizedBox(width: 8),
+                    stepper,
                   ],
                 ),
-              ),
-              const SizedBox(width: 8),
-              SizedBox(width: 124, child: QtyStepper(qty: qty, onChanged: onQtyChanged, compact: true)),
-            ],
-          ),
         ),
+      ),
+    );
+  }
+
+  Widget _title() => Text(
+    title,
+    maxLines: 2,
+    overflow: TextOverflow.ellipsis,
+    style: const TextStyle(fontSize: 14, height: 1.25, fontWeight: FontWeight.w700),
+  );
+
+  Widget _subtitle(AppTokens t) => Text.rich(
+    TextSpan(
+      children: [
+        if (isLatest)
+          TextSpan(
+            text: 'Just added · ',
+            style: TextStyle(color: t.primary, fontWeight: FontWeight.w700),
+          ),
+        TextSpan(text: subtitle),
+      ],
+    ),
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    style: TextStyle(color: t.muted, fontSize: 12),
+  );
+
+  Future<void> _showOptions(BuildContext context) {
+    final all = [...options, (icon: Icons.delete_outline_rounded, label: 'Remove item', onTap: onRemove)];
+    return showModalBottomSheet<void>(
+      context: context,
+      constraints: const BoxConstraints(maxWidth: 560),
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
+              child: Text(title, style: Theme.of(sheet).textTheme.titleMedium),
+            ),
+            for (final option in all)
+              ListTile(
+                leading: Icon(option.icon, color: sheet.tokens.primary),
+                title: Text(option.label, style: const TextStyle(fontWeight: FontWeight.w600)),
+                onTap: () {
+                  Navigator.of(sheet).pop();
+                  option.onTap();
+                },
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Column names above a table of [AddedItemRow]s.
+class AddedItemsHeading extends StatelessWidget {
+  const AddedItemsHeading({
+    super.key,
+    required this.qtyLabel,
+    this.columns = const [],
+    this.columnsAfterQty = const [],
+  });
+
+  final String qtyLabel;
+  final List<ItemColumn> columns;
+  final List<ItemColumn> columnsAfterQty;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget cell(ItemColumn column) => RowCell(width: column.width, end: column.end, child: Text(column.label));
+    return Padding(
+      // A row has less room at its right edge, for the options button.
+      padding: const EdgeInsets.only(right: _optionsWidth - 4),
+      child: Row(
+        children: [
+          const Expanded(child: Text('Product')),
+          for (final column in columns) cell(column),
+          RowCell(width: _qtyWidth, end: true, child: Text(qtyLabel)),
+          for (final column in columnsAfterQty) cell(column),
+        ],
       ),
     );
   }
@@ -100,7 +209,7 @@ class _RemoveBackground extends StatelessWidget {
     return Container(
       alignment: Alignment.centerRight,
       padding: const EdgeInsets.only(right: 20),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadii.card)),
+      color: bg,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -119,102 +228,159 @@ bool matchesItemSearch(String text, List<String> texts) {
   return texts.any((value) => value.toLowerCase().contains(search));
 }
 
-/// Above the added items: the ways to add one, and a search inside the list.
+/// Whether [text] is a barcode, typed or sent by a hardware scanner, rather
+/// than words to look for. [known] are the barcodes already on the document.
+bool isBarcode(String text, Iterable<String> known) =>
+    RegExp(r'^\d{7,}[\dXx]$').hasMatch(text) || (text.isNotEmpty && known.contains(text));
+
+/// Above the added items: one box that finds an added item or a new product,
+/// and the scan button.
 class AddedItemsHeader extends StatelessWidget {
   const AddedItemsHeader({
     super.key,
-    required this.onScanPressed,
-    required this.onSearchPressed,
-    required this.searchController,
-    required this.onSearchChanged,
+    required this.controller,
+    required this.onChanged,
+    required this.onSubmitted,
+    required this.onScan,
+    required this.onFindProducts,
     required this.shownCount,
     required this.totalCount,
+    this.hint = 'Find or add a product',
+    this.findLabel = 'Search all products',
+    this.emptyMessage = 'No items yet. Scan a barcode or search for a product to add one.',
     this.filters,
+    this.actions,
   });
 
-  final VoidCallback onScanPressed;
-  final VoidCallback onSearchPressed;
-  final TextEditingController searchController;
+  final TextEditingController controller;
 
   /// Called on typing and on clearing.
-  final VoidCallback onSearchChanged;
+  final VoidCallback onChanged;
+
+  /// Enter, or the end of a hardware scan.
+  final ValueChanged<String> onSubmitted;
+  final VoidCallback onScan;
+
+  /// Looks for the typed words beyond the added items.
+  final VoidCallback onFindProducts;
   final int shownCount;
   final int totalCount;
+  final String hint;
+  final String findLabel;
+  final String emptyMessage;
 
-  /// More ways to narrow the list, under the search.
+  /// Narrows the list. Beside the search when there is room.
   final Widget? filters;
+
+  /// More ways to add items.
+  final Widget? actions;
 
   @override
   Widget build(BuildContext context) {
-    final search = searchController.text.trim();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final t = context.tokens;
+    final search = controller.text.trim();
+    final searchRow = Row(
       children: [
-        AddItemButtons(onScanPressed: onScanPressed, onSearchPressed: onSearchPressed),
-        const SizedBox(height: 10),
-        if (totalCount == 0)
-          const Padding(
-            padding: EdgeInsets.only(top: 24),
-            child: EmptyResultsView(message: 'No items yet. Scan a barcode or search for a product to add one.'),
-          )
-        else ...[
-          AppSearchField(
+        Expanded(
+          child: AppSearchField(
             fieldKey: const Key('filter_items'),
-            controller: searchController,
-            hint: 'Find in added items',
-            onChanged: (_) => onSearchChanged(),
+            controller: controller,
+            hint: hint,
+            onChanged: (_) => onChanged(),
+            onSubmitted: onSubmitted,
             onClear: search.isEmpty
                 ? null
                 : () {
-                    searchController.clear();
-                    onSearchChanged();
+                    controller.clear();
+                    onChanged();
                   },
           ),
-          if (filters != null) ...[const SizedBox(height: 4), filters!],
-          const SizedBox(height: 8),
-          Text(
-            shownCount == 0
-                ? (search.isEmpty ? 'No items here' : 'No added item matches "$search"')
-                : shownCount < totalCount || search.isNotEmpty
-                ? '$shownCount of $totalCount items'
-                : 'New items go on top · swipe left to remove',
-            style: TextStyle(color: context.tokens.muted, fontSize: 12),
-          ),
-        ],
+        ),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 98,
+          child: TintedButton(label: 'Scan', icon: Icons.qr_code_scanner_rounded, onPressed: onScan),
+        ),
       ],
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= GroupedListView.tableWidth;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (wide && filters != null && totalCount > 0)
+              Row(
+                children: [
+                  Expanded(child: searchRow),
+                  const SizedBox(width: 12),
+                  SizedBox(width: 360, child: filters),
+                ],
+              )
+            else ...[
+              searchRow,
+              if (filters != null && totalCount > 0) ...[const SizedBox(height: 8), filters!],
+            ],
+            if (actions != null) ...[const SizedBox(height: 8), actions!],
+            const SizedBox(height: 8),
+            if (search.isNotEmpty) ...[
+              GroupedRow(
+                onTap: onFindProducts,
+                child: Row(
+                  children: [
+                    Icon(Icons.playlist_add_rounded, size: 22, color: t.primary),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '$findLabel for "$search"',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: t.primary, fontSize: 14, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+            if (totalCount == 0 && search.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
+                child: Text(
+                  emptyMessage,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: t.muted, fontSize: 14, height: 1.5),
+                ),
+              )
+            else if (totalCount > 0 && shownCount < totalCount)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(2, 0, 2, 8),
+                child: Text(
+                  shownCount > 0
+                      ? '$shownCount of $totalCount items'
+                      : search.isEmpty
+                      ? 'No items here'
+                      : 'No added item matches "$search"',
+                  style: TextStyle(color: t.muted, fontSize: 12),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }
 
-/// The two ways to add an item: scan it or search for it.
-class AddItemButtons extends StatelessWidget {
-  const AddItemButtons({super.key, required this.onScanPressed, required this.onSearchPressed});
-
-  final VoidCallback onScanPressed;
-  final VoidCallback onSearchPressed;
+/// Under the added items.
+class AddedItemsHint extends StatelessWidget {
+  const AddedItemsHint({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: TintedButton(
-            label: 'Scan barcode',
-            icon: Icons.qr_code_scanner_rounded,
-            height: 48,
-            onPressed: onScanPressed,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: TintedButton(
-            label: 'Search product',
-            icon: Icons.playlist_add_rounded,
-            height: 48,
-            onPressed: onSearchPressed,
-          ),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(2, 10, 2, 0),
+    child: Text(
+      'Swipe left to remove, or tap an item for options',
+      style: TextStyle(color: context.tokens.muted, fontSize: 12),
+    ),
+  );
 }

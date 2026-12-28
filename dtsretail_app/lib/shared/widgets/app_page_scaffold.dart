@@ -14,7 +14,8 @@ import 'app_shell.dart';
 import 'company_switcher_sheet.dart';
 import 'warehouse_picker_sheet.dart';
 
-/// Icon-over-label button used in the Figma header (Menu, Alerts, Edit, ...).
+/// Icon button in the header (Menu, Alerts, Edit, ...). The label is its
+/// tooltip and what a screen reader says.
 class AppHeaderAction {
   const AppHeaderAction({
     required this.icon,
@@ -37,130 +38,146 @@ class AppHeaderAction {
   final TourTargetId? tourTarget;
 }
 
-/// Shared mobile shell: header (eyebrow + title), warehouse switcher strip,
-/// body and bottom navigation. List screens use the menu leading; detail and
-/// form screens set [showBack].
+/// Shared shell: one slim header, the page and the bottom navigation. List
+/// pages use the menu button; detail and form pages set [showBack].
+///
+/// Under the title sits either [subtitle] or, without one, the company,
+/// warehouse and server status.
 class AppPageScaffold extends ConsumerWidget {
   const AppPageScaffold({
     super.key,
     required this.currentPath,
     required this.title,
     required this.body,
-    this.eyebrow,
+    this.subtitle,
+    this.status,
     this.showBack = false,
     this.trailing = const [],
     this.floatingActionButton,
     this.showBottomNav = true,
-    this.showWarehouse = true,
     this.bottomBar,
   });
 
   final String currentPath;
   final String title;
-  final String? eyebrow;
+
+  /// What the page is about, such as a document number. Also tells the user
+  /// that the warehouse cannot be switched here.
+  final String? subtitle;
+
+  /// Shown before the header buttons, such as "Open".
+  final Widget? status;
   final Widget body;
   final bool showBack;
   final List<AppHeaderAction> trailing;
   final Widget? floatingActionButton;
-  final bool showBottomNav;
-  final bool showWarehouse;
 
-  /// Sticky area above the bottom navigation (primary action buttons).
+  /// Off while a document is edited, to leave the room to its items.
+  final bool showBottomNav;
+
+  /// Always visible under the page (primary action buttons).
   final Widget? bottomBar;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
     final docked = DockedMenuScope.of(context);
+    final hasNav = showBottomNav && !docked;
     return TourTargetScope(
       // The tour runs on the overview only.
       enabled: currentPath == '/dashboard',
       child: Scaffold(
-      drawer: docked ? null : AppDrawer(currentPath: currentPath),
-      floatingActionButton: floatingActionButton,
-      body: Column(
-        children: [
-          Material(
-            color: t.surface,
-            child: SafeArea(
-              bottom: false,
-              child: Column(
-                children: [
-                  _HeaderBar(
-                    title: title,
-                    eyebrow: eyebrow,
-                    showBack: showBack,
-                    trailing: trailing,
-                  ),
-                  if (showWarehouse)
-                    const Padding(
-                      padding: EdgeInsets.only(left: 12, right: 16),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: TourTarget(
-                                id: TourTargetId.workspace,
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [_CompanyChip(), Flexible(child: _WarehouseStrip())],
-                                ),
-                              ),
-                            ),
-                          ),
-                          TourTarget(id: TourTargetId.serverStatus, child: ServerStatusIndicator()),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          Divider(height: 1, color: t.border),
-          Expanded(child: body),
-          if (bottomBar != null)
+        drawer: docked ? null : AppDrawer(currentPath: currentPath),
+        floatingActionButton: floatingActionButton,
+        body: Column(
+          children: [
             Material(
-              color: t.bg,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-                child: bottomBar,
+              color: t.surface,
+              child: SafeArea(
+                bottom: false,
+                child: _HeaderBar(
+                  title: title,
+                  subtitle: subtitle,
+                  status: status,
+                  showBack: showBack,
+                  trailing: trailing,
+                ),
               ),
             ),
-        ],
-      ),
-      bottomNavigationBar: showBottomNav && !docked
-          ? AppBottomNavigation(currentPath: currentPath)
-          : null,
+            Divider(height: 1, color: t.border),
+            Expanded(
+              child: SafeArea(top: false, bottom: !hasNav && bottomBar == null, child: body),
+            ),
+            if (bottomBar != null)
+              Material(
+                color: t.surface,
+                shape: Border(top: BorderSide(color: t.border)),
+                child: SafeArea(
+                  top: false,
+                  bottom: !hasNav,
+                  child: Padding(padding: const EdgeInsets.fromLTRB(12, 10, 12, 10), child: bottomBar),
+                ),
+              ),
+          ],
+        ),
+        bottomNavigationBar: hasNav ? AppBottomNavigation(currentPath: currentPath) : null,
       ),
     );
   }
 }
 
+/// Buttons for [AppPageScaffold.bottomBar]: side by side across a phone, and
+/// at the right on a bigger screen.
+class BottomActions extends StatelessWidget {
+  const BottomActions({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final wide = constraints.maxWidth >= 640;
+      return Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          for (final (index, child) in children.indexed) ...[
+            if (index > 0) const SizedBox(width: 10),
+            if (wide) SizedBox(width: 190, child: child) else Expanded(child: child),
+          ],
+        ],
+      );
+    },
+  );
+}
+
 class _HeaderBar extends StatelessWidget {
   const _HeaderBar({
     required this.title,
-    required this.eyebrow,
+    required this.subtitle,
+    required this.status,
     required this.showBack,
     required this.trailing,
   });
 
   final String title;
-  final String? eyebrow;
+  final String? subtitle;
+  final Widget? status;
   final bool showBack;
   final List<AppHeaderAction> trailing;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return SizedBox(
-      height: 76,
+    // The menu is already open beside the screen on tablets.
+    final hasLeading = showBack || !DockedMenuScope.of(context);
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 64),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: EdgeInsets.only(left: hasLeading ? 4 : 16, right: 4),
         child: Row(
           children: [
-            // The menu is already open beside the screen on tablets.
-            if (showBack || !DockedMenuScope.of(context)) _ActionButton(
+            if (hasLeading)
+              _ActionButton(
                 action: showBack
                     ? AppHeaderAction(
                         icon: Icons.arrow_back_rounded,
@@ -177,39 +194,64 @@ class _HeaderBar extends StatelessWidget {
                         tourTarget: TourTargetId.menu,
                         onPressed: () => Scaffold.of(context).openDrawer(),
                       ),
-            ),
-            const SizedBox(width: 10),
+              ),
+            if (hasLeading) const SizedBox(width: 6),
             Expanded(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (eyebrow != null)
-                    Text(
-                      eyebrow!.toUpperCase(),
+                  // The line below is taller than its text, to be easy to tap.
+                  Transform.translate(
+                    offset: Offset(0, subtitle == null ? 4 : 0),
+                    child: Text(
+                      title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: t.muted,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(height: 1.2),
                     ),
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleLarge,
                   ),
+                  if (subtitle case final subtitle?)
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: t.muted, fontSize: 12, height: 1.5),
+                    )
+                  else
+                    const _Workspace(),
                 ],
               ),
             ),
+            if (status case final status?) Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: status),
             for (final action in trailing) _ActionButton(action: action),
           ],
         ),
       ),
     );
   }
+}
+
+/// Company, warehouse and server status, each on the one line.
+class _Workspace extends StatelessWidget {
+  const _Workspace();
+
+  @override
+  Widget build(BuildContext context) => const Row(
+    children: [
+      Flexible(
+        child: TourTarget(
+          id: TourTargetId.workspace,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [_CompanyChip(), Flexible(child: _WarehouseStrip())],
+          ),
+        ),
+      ),
+      SizedBox(width: 8),
+      TourTarget(id: TourTargetId.serverStatus, child: ServerStatusIndicator()),
+    ],
+  );
 }
 
 class _ActionButton extends StatelessWidget {
@@ -219,35 +261,13 @@ class _ActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
     final target = action.tourTarget;
-    final button = InkWell(
+    final button = IconButton(
       key: action.key,
-      onTap: action.onPressed,
-      borderRadius: BorderRadius.circular(AppRadii.control),
-      child: SizedBox(
-        width: 48,
-        height: 52,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            CountBadge(
-              count: action.badge,
-              child: Icon(action.icon, size: 21, color: t.text, semanticLabel: action.label),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              action.label,
-              maxLines: 1,
-              style: TextStyle(
-                color: t.text,
-                fontSize: 10,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      ),
+      tooltip: action.label,
+      constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+      onPressed: action.onPressed,
+      icon: CountBadge(count: action.badge, child: Icon(action.icon, size: 22, color: context.tokens.text)),
     );
     return target == null ? button : TourTarget(id: target, child: button);
   }
@@ -291,18 +311,15 @@ class _WarehouseStrip extends ConsumerWidget {
               ref.read(currentWarehouseProvider.notifier).state = null,
         ),
       ),
-      child: Container(
-        height: 40,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        alignment: Alignment.centerLeft,
+      child: SizedBox(
+        height: 32,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.warehouse_outlined, size: 16, color: t.primary),
-            const SizedBox(width: 8),
             Flexible(
               child: Text(
-                label,
+                ' · $label',
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: t.muted,
@@ -311,7 +328,7 @@ class _WarehouseStrip extends ConsumerWidget {
                 ),
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 2),
             Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: t.muted),
           ],
         ),
@@ -340,14 +357,11 @@ class _CompanyChip extends ConsumerWidget {
             )
           : null,
       child: Container(
-        height: 40,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
+        height: 32,
         alignment: Alignment.center,
         child: Row(
           children: [
-            Icon(Icons.apartment_rounded, size: 16, color: t.primary),
-            const SizedBox(width: 6),
-            Text(auth.session.companyId, style: TextStyle(color: t.text, fontSize: 13, fontWeight: FontWeight.w700)),
+            Text(auth.session.companyId, style: TextStyle(color: t.text, fontSize: 12, fontWeight: FontWeight.w700)),
             if (canSwitch) Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: t.muted),
           ],
         ),

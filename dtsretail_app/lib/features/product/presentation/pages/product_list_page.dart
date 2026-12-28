@@ -4,18 +4,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/api/api_exception.dart';
-import '../../../../core/services/barcode_scanner_service.dart';
+import '../../../../core/storage/display_storage.dart';
 import '../../../../core/storage/recent_searches_storage.dart';
 import '../../../../core/widgets/app_error_view.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
 import '../../../../shared/widgets/empty_results_view.dart';
-import '../../../../shared/widgets/panel_columns.dart';
+import '../../../../shared/widgets/grouped_list.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
+import '../../../notifications/presentation/widgets/alerts_action.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/entities/product_filter.dart';
 import '../providers/product_list_notifier.dart';
 import '../widgets/product_card.dart';
+import '../widgets/product_detail_view.dart';
+import '../widgets/product_row.dart';
 
 class ProductListPage extends ConsumerStatefulWidget {
   const ProductListPage({super.key, this.initialSearch});
@@ -41,6 +44,13 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
   String _sortBy = 'productCode';
   String _sortDirection = 'asc';
   Timer? _debounce;
+
+  /// The product open beside the results, where there is room. The first one
+  /// when null or no longer listed.
+  String? _openProduct;
+
+  /// From this width a product opens beside the results.
+  static const _splitWidth = 900.0;
 
   static const _sortOptions = [
     _SortOption('Code A-Z', 'productCode', 'asc'),
@@ -110,39 +120,34 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
 
     return AppPageScaffold(
       currentPath: '/products',
-      eyebrow: 'Catalogue',
       title: 'Products',
-      trailing: [
-        AppHeaderAction(icon: Icons.qr_code_scanner_rounded, label: 'Scan', onPressed: () => _scanAndSearch(companyId)),
-      ],
+      trailing: [alertsAction(context, ref)],
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
             child: Row(
               children: [
                 Expanded(
                   child: AppSearchField(
                     controller: _searchController,
-                    hint: 'Search products or SKU',
+                    hint: 'Title, code or barcode',
                     onChanged: (value) => _onSearchChanged(value, companyId),
                     onSubmitted: (value) => _submitSearch(value, companyId),
-                    onScan: () => _scanAndSearch(companyId),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 _filterButton(),
               ],
             ),
           ),
           if (_filter != null && _filter!.active.isNotEmpty) _activeFilters(_filter!),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-            child: _hasSearch && companyId != null
-                ? _resultsHeader(companyId)
-                : const SectionHeading('Recent searches'),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) =>
+                  _buildResultsOrRecent(companyId, split: constraints.maxWidth >= _splitWidth),
+            ),
           ),
-          Expanded(child: _buildResultsOrRecent(companyId)),
         ],
       ),
     );
@@ -172,8 +177,8 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
       label: Text('$count'),
       backgroundColor: t.fill,
       child: SizedBox(
-        width: 50,
-        height: 50,
+        width: 48,
+        height: 48,
         child: IconButton(
           tooltip: 'Filters',
           onPressed: _openFilters,
@@ -192,7 +197,9 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
     final state = ref.watch(productListProvider(_query(companyId)));
     final total = state.totalElements;
     final sort = _sortOptions.firstWhere((o) => o.sortBy == _sortBy && o.sortDirection == _sortDirection);
-    return Row(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 6, 12, 6),
+      child: Row(
       children: [
         Expanded(
           child: Text(
@@ -225,7 +232,10 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
             ),
           ),
         ),
+        const SizedBox(width: 10),
+        const _ViewSwitch(),
       ],
+      ),
     );
   }
 
@@ -236,7 +246,7 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
       child: ListView(
         key: const Key('active-filters'),
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         children: [
           for (final entry in filter.active)
             Padding(
@@ -259,7 +269,7 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
     );
   }
 
-  Widget _buildResultsOrRecent(String? companyId) {
+  Widget _buildResultsOrRecent(String? companyId, {required bool split}) {
     if (companyId == null) return const SizedBox.shrink();
 
     if (!_hasSearch) {
@@ -276,27 +286,22 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
                 message: 'Search by SKU or title, scan a barcode, or use filters.',
               );
             }
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-              children: [
-                AppCard(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                  child: Column(
-                    children: [
-                      for (final term in terms)
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: Icon(Icons.history_rounded, color: context.tokens.muted),
-                          title: Text(term, style: const TextStyle(fontWeight: FontWeight.w600)),
-                          onTap: () {
-                            _searchController.text = term;
-                            _submitSearch(term, companyId);
-                          },
-                        ),
-                    ],
-                  ),
-                ),
-              ],
+            return GroupedListView(
+              padding: const EdgeInsets.fromLTRB(12, 14, 12, 20),
+              header: const Padding(
+                padding: EdgeInsets.only(left: 2, bottom: 8),
+                child: SectionHeading('Recent searches'),
+              ),
+              itemCount: terms.length,
+              itemBuilder: (_, index, place) => LinkRow(
+                label: terms[index],
+                place: place,
+                icon: Icons.history_rounded,
+                onTap: () {
+                  _searchController.text = terms[index];
+                  _submitSearch(terms[index], companyId);
+                },
+              ),
             );
           },
         ),
@@ -306,7 +311,45 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
     }
 
     final query = _query(companyId);
+    final items = ref.watch(productListProvider(query).select((state) => state.items));
+    final results = Column(
+      children: [
+        _resultsHeader(companyId),
+        Expanded(child: _results(query, split: split)),
+      ],
+    );
+    if (!split || items.isEmpty) return results;
+    final open = _openIn(items);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(flex: 8, child: results),
+        Expanded(
+          flex: 5,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(4, 10, 12, 12),
+            child: AppCard(
+              padding: EdgeInsets.zero,
+              child: ProductDetailView(
+                productKey: (
+                  companyId: open.companyId,
+                  productTypeCode: open.productTypeCode,
+                  productCode: open.productCode,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Product _openIn(List<Product> items) =>
+      items.firstWhere((product) => product.heroTag == _openProduct, orElse: () => items.first);
+
+  Widget _results(ProductListQuery query, {required bool split}) {
     final state = ref.watch(productListProvider(query));
+    final view = ref.watch(productViewProvider);
 
     if (state.error != null) {
       return AppErrorView(
@@ -319,11 +362,13 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
     }
 
     if (state.isLoading) {
-      return CardListView(
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: 6,
-        itemBuilder: (_, __) => const ProductCardSkeleton(),
-      );
+      return switch (view) {
+        ProductView.list => GroupedListView(
+          itemCount: 8,
+          itemBuilder: (_, _, place) => ProductRowSkeleton(place: place),
+        ),
+        ProductView.cards => _grid(8, (_, _) => const ProductCardSkeleton()),
+      };
     }
 
     if (state.items.isEmpty) {
@@ -341,23 +386,74 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
       );
     }
 
+    final open = split ? _openIn(state.items) : null;
+    void show(Product product) {
+      if (split) {
+        setState(() => _openProduct = product.heroTag);
+      } else {
+        context.push('/products/${product.companyId}/${product.productTypeCode}/${product.productCode}');
+      }
+    }
+
+    // The open product shows the same cover beside the results.
+    String? tag(Product product) => split ? '${product.heroTag}-result' : null;
+    final footer = state.isLoadingMore
+        ? const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
+        : null;
     return RefreshIndicator(
       onRefresh: () => ref.read(productListProvider(query).notifier).refresh(),
-      child: CardListView(
-        controller: _scrollController,
-        itemCount: state.items.length,
-        itemBuilder: (_, index) => _card(state.items[index]),
-        footer: state.isLoadingMore
-            ? const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
-            : null,
-      ),
+      child: switch (view) {
+        ProductView.list => GroupedListView(
+          controller: _scrollController,
+          wideFrom: 540,
+          heading: ProductRow.heading,
+          itemCount: state.items.length,
+          itemBuilder: (_, index, place) {
+            final product = state.items[index];
+            return ProductRow(
+              product: product,
+              place: place,
+              selected: identical(product, open),
+              heroTag: tag(product),
+              onTap: () => show(product),
+            );
+          },
+          footer: footer,
+        ),
+        ProductView.cards => _grid(state.items.length, (_, index) {
+          final product = state.items[index];
+          return ProductCard(
+            product: product,
+            selected: identical(product, open),
+            heroTag: tag(product),
+            onTap: () => show(product),
+          );
+        }, controller: _scrollController, footer: footer),
+      },
     );
   }
 
-  Widget _card(Product product) => ProductCard(
-    product: product,
-    onTap: () => context.push('/products/${product.companyId}/${product.productTypeCode}/${product.productCode}'),
-  );
+  Widget _grid(int count, IndexedWidgetBuilder builder, {ScrollController? controller, Widget? footer}) =>
+      CustomScrollView(
+        controller: controller,
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 20),
+            sliver: SliverGrid.builder(
+              gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 230,
+                mainAxisExtent: ProductCard.heightFor(context),
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+              ),
+              itemCount: count,
+              itemBuilder: builder,
+            ),
+          ),
+          SliverToBoxAdapter(child: footer),
+        ],
+      );
 
   void _onSearchChanged(String value, String? companyId) {
     _debounce?.cancel();
@@ -378,13 +474,43 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
       ref.read(recentSearchesStorageProvider).whenData((storage) => storage.add('product', _submittedQuery));
     }
   }
+}
 
-  Future<void> _scanAndSearch(String? companyId) async {
-    final scanner = ref.read(barcodeScannerServiceProvider);
-    final barcode = await scanner.scan(context);
-    if (barcode != null) {
-      _searchController.text = barcode;
-      _submitSearch(barcode, companyId);
-    }
+/// Switches the results between compact rows and large covers.
+class _ViewSwitch extends ConsumerWidget {
+  const _ViewSwitch();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
+    final selected = ref.watch(productViewProvider);
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(color: t.skeleton, borderRadius: BorderRadius.circular(AppRadii.control)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (view, icon, label) in const [
+            (ProductView.list, Icons.format_list_bulleted_rounded, 'Show as list'),
+            (ProductView.cards, Icons.grid_view_rounded, 'Show as cards'),
+          ])
+            Semantics(
+              selected: view == selected,
+              child: IconButton(
+                tooltip: label,
+                constraints: const BoxConstraints.tightFor(width: 46, height: 42),
+                padding: EdgeInsets.zero,
+                style: IconButton.styleFrom(
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  backgroundColor: view == selected ? t.surface : Colors.transparent,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadii.control - 3)),
+                ),
+                icon: Icon(icon, size: 20, color: view == selected ? t.primary : t.muted),
+                onPressed: () => ref.read(productViewProvider.notifier).state = view,
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }

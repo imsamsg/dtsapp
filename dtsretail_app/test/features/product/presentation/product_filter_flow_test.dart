@@ -144,7 +144,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.widgetWithText(TextField, 'atlas'), findsNothing);
 
-    await tester.tap(find.text('Back'));
+    await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(find.text('World atlas'), findsOneWidget);
     expect(datasource.searches, hasLength(1));

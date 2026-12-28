@@ -6,37 +6,67 @@ import '../../../../shared/widgets/app_components.dart';
 const tabularFigures = [FontFeature.tabularFigures()];
 
 /// Compact titled card used by every section of the shift summary.
-class ShiftSection extends StatelessWidget {
-  const ShiftSection({super.key, required this.icon, required this.title, required this.children, this.trailing});
+class ShiftSection extends StatefulWidget {
+  const ShiftSection({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.children,
+    this.trailing,
+    this.canFold = false,
+  });
 
   final IconData icon;
   final String title;
   final Widget? trailing;
   final List<Widget> children;
 
+  /// Lets the user close the section to its title.
+  final bool canFold;
+
+  @override
+  State<ShiftSection> createState() => _ShiftSectionState();
+}
+
+class _ShiftSectionState extends State<ShiftSection> {
+  bool _open = true;
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final title = Padding(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+      child: Row(
+        children: [
+          Icon(widget.icon, size: 18, color: t.primary),
+          const SizedBox(width: 8),
+          Expanded(child: Text(widget.title, style: Theme.of(context).textTheme.titleSmall)),
+          ?widget.trailing,
+          if (widget.canFold) Icon(_open ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: t.muted),
+        ],
+      ),
+    );
     return AppCard(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 28,
-                height: 28,
-                decoration: BoxDecoration(color: t.tint, borderRadius: BorderRadius.circular(9)),
-                child: Icon(icon, size: 16, color: t.primary),
+          if (widget.canFold)
+            Semantics(
+              button: true,
+              expanded: _open,
+              child: InkWell(
+                onTap: () => setState(() => _open = !_open),
+                child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 44), child: title),
               ),
-              const SizedBox(width: 10),
-              Expanded(child: Text(title, style: Theme.of(context).textTheme.titleSmall)),
-              ?trailing,
-            ],
-          ),
-          const SizedBox(height: 8),
-          ...children,
+            )
+          else
+            title,
+          if (_open)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: widget.children),
+            ),
         ],
       ),
     );

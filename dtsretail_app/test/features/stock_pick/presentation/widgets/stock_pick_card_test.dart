@@ -22,13 +22,13 @@ void main() {
   testWidgets('renders id, status, warehouse, item count, and total qty', (tester) async {
     var tapped = false;
     await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: StockPickCard(stockPick: _pick, onTap: () => tapped = true))),
+      MaterialApp(home: Scaffold(body: StockPickCard(place: (first: true, last: true, wide: false), stockPick: _pick, onTap: () => tapped = true))),
     );
 
     expect(find.text('IP0001'), findsOneWidget);
-    expect(find.text('OPEN'), findsOneWidget);
-    expect(find.text('BBPOS · 3 items'), findsOneWidget);
-    expect(find.text('12.0'), findsOneWidget);
+    expect(find.text('Open'), findsOneWidget);
+    expect(find.textContaining('3 items'), findsOneWidget);
+    expect(find.text('Qty 12'), findsOneWidget);
 
     await tester.tap(find.byType(InkWell));
     expect(tapped, isTrue);

@@ -8,8 +8,7 @@ import '../../../shared/widgets/added_items.dart';
 import '../../../shared/widgets/app_components.dart';
 import '../../../shared/widgets/app_page_scaffold.dart';
 import '../../../shared/widgets/app_toast.dart';
-import '../../../shared/widgets/empty_results_view.dart';
-import '../../../shared/widgets/panel_columns.dart';
+import '../../../shared/widgets/grouped_list.dart';
 import '../../../shared/widgets/totals_panel.dart';
 import '../../authentication/domain/entities/auth_session.dart';
 import '../../authentication/presentation/providers/auth_providers.dart';
@@ -63,6 +62,17 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     super.dispose();
   }
 
+  String get _supplierName {
+    final auth = ref.read(authStateProvider);
+    if (auth is! AuthAuthenticated) return widget.suppCode;
+    final supplier = (
+      companyId: auth.session.companyId,
+      branchId: auth.session.branchId,
+      suppCode: widget.suppCode,
+    );
+    return ref.read(supplierTermsProvider(supplier)).valueOrNull?.name ?? widget.suppCode;
+  }
+
   void _say(String message) => setState(() => _message = message);
 
   /// Runs [work] with the page blocked, and shows what went wrong.
@@ -86,6 +96,24 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
   Future<void> _scan(SupplierKey supplier) async {
     final code = (await ref.read(barcodeScannerServiceProvider).scan(context))?.trim();
     if (code == null || code.isEmpty || !mounted) return;
+    await _addCode(supplier, code);
+  }
+
+  /// Enter in the box: adds a barcode, or else looks for the words on the open
+  /// orders when no added item has them.
+  void _submitEntry(SupplierKey supplier, {required bool hasMatches}) {
+    final text = _filter.text.trim();
+    if (text.isEmpty) return;
+    if (isBarcode(text, [for (final l in _lines) l.barcode])) {
+      // Empty at once, so the next hardware scan starts clean.
+      setState(_filter.clear);
+      _addCode(supplier, text);
+    } else if (!hasMatches) {
+      _openOrders(supplier, search: text);
+    }
+  }
+
+  Future<void> _addCode(SupplierKey supplier, String code) async {
 
     // Scanned before with room left: one more of the same.
     final again = _lines.where((l) => l.matches(code) && l.canTakeMore).firstOrNull;
@@ -125,13 +153,15 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     if (picked != null && mounted) _put(ReceiveLine.fromOrder(picked, 1));
   }
 
-  Future<void> _openOrders(SupplierKey supplier) async {
+  Future<void> _openOrders(SupplierKey supplier, {String search = ''}) async {
     final result = await Navigator.of(context).push<OpenOrdersResult>(
       MaterialPageRoute(
         builder: (_) => OpenOrdersPage(
           supplier: supplier,
           currCode: _invoice!.currCode,
           addedKeys: {for (final l in _lines) l.key},
+          subtitle: '$_supplierName · into ${_invoice!.warehouse}',
+          initialSearch: search,
         ),
       ),
     );
@@ -140,6 +170,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     setState(() {
       _message = null;
       _latestKey = null;
+      _filter.clear();
       _lines.insertAll(0, [for (final line in result.lines) ReceiveLine.fromOrder(line, line.outstandingQty)]);
     });
   }
@@ -414,10 +445,13 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
       },
       child: AppPageScaffold(
         currentPath: '/receive',
-        eyebrow: loaded?.name ?? widget.suppCode,
-        title: invoice == null ? 'Receive · 1 Invoice' : 'Receive · 2 Items',
+        title: invoice == null ? 'Supplier invoice' : 'Receive items',
+        subtitle: [
+          loaded?.name ?? widget.suppCode,
+          if (invoice != null) ...[invoice.number, invoice.warehouse],
+        ].join(' · '),
         showBack: true,
-        showWarehouse: false,
+        showBottomNav: false,
         bottomBar: invoice == null || loaded == null ? null : _bottomBar(session, loaded, invoice),
         body: terms.when(
           loading: () => const Center(child: CircularProgressIndicator()),
@@ -449,9 +483,13 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
       return FilledButton(onPressed: () => _submit(session, terms), child: const Text('Retry'));
     }
     final ready = matchDifference(invoice, _lines) == 0 && !_lines.any((l) => l.isOver);
-    return FilledButton(
-      onPressed: ready ? () => _complete(session, terms) : null,
-      child: const Text('Complete receipt'),
+    return BottomActions(
+      children: [
+        FilledButton(
+          onPressed: ready ? () => _complete(session, terms) : null,
+          child: const Text('Complete receipt'),
+        ),
+      ],
     );
   }
 
@@ -474,11 +512,10 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                 child: GestureDetector(
                   onTap: () => setState(() => _editingInvoice = true),
                   child: TotalsPanel(
-                    warehouse: '${invoice.warehouse} · ${invoice.number} · amounts in ${invoice.currCode}',
                     totals: [
                       (key: const Key('total_items'), label: 'Items', value: '${_lines.length}'),
-                      (key: const Key('total_goods'), label: 'Items total', value: formatAmount(itemsTotal(_lines))),
-                      (key: const Key('total_invoice'), label: 'Invoice subtotal', value: formatAmount(invoice.subTotal)),
+                      (key: const Key('total_goods'), label: 'Items total, ${invoice.currCode}', value: formatAmount(itemsTotal(_lines))),
+                      (key: const Key('total_invoice'), label: 'Invoice, ${invoice.currCode}', value: formatAmount(invoice.subTotal)),
                     ],
                   ),
                 ),
@@ -493,99 +530,110 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
           ),
         ),
         Expanded(
-          child: CardListView(
+          child: GroupedListView(
             controller: _scroll,
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
-            gap: 8,
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
             header: _header(supplier, shown.length),
+            heading: const AddedItemsHeading(
+              qtyLabel: 'Receive',
+              columns: [_orderColumn, _dueColumn],
+              columnsAfterQty: [_priceColumn, _amountColumn],
+            ),
             itemCount: shown.length,
-            itemBuilder: (_, index) => _itemCard(shown[index], invoice.currCode),
+            itemBuilder: (_, index, place) => _itemRow(shown[index], invoice.currCode, place),
+            footer: _lines.isEmpty ? null : const AddedItemsHint(),
           ),
         ),
       ],
     );
   }
 
-  Widget _header(SupplierKey supplier, int shownCount) {
-    final t = context.tokens;
-    final search = _filter.text.trim();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+  static const ItemColumn _orderColumn = (label: 'Order', width: 130, end: false);
+  static const ItemColumn _dueColumn = (label: 'Due', width: 60, end: true);
+  static const ItemColumn _priceColumn = (label: 'Each', width: 84, end: true);
+  static const ItemColumn _amountColumn = (label: 'Amount', width: 100, end: true);
+
+  Widget _header(SupplierKey supplier, int shownCount) => AddedItemsHeader(
+    controller: _filter,
+    hint: 'Find or add an item',
+    findLabel: 'Search the open orders',
+    emptyMessage: 'No items yet. Scan an item, or choose from the purchase orders.',
+    shownCount: shownCount,
+    totalCount: _lines.length,
+    onChanged: () => setState(() {}),
+    onSubmitted: (_) => _submitEntry(supplier, hasMatches: shownCount > 0),
+    onScan: () => _scan(supplier),
+    onFindProducts: () => _openOrders(supplier, search: _filter.text.trim()),
+    actions: Row(
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: TintedButton(
-                label: 'Scan item',
-                icon: Icons.qr_code_scanner_rounded,
-                height: 48,
-                onPressed: () => _scan(supplier),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: TintedButton(
-                label: 'Purchase orders',
-                icon: Icons.receipt_long_outlined,
-                height: 48,
-                onPressed: () => _openOrders(supplier),
-              ),
-            ),
-          ],
+        Expanded(
+          child: TintedButton(
+            label: 'Purchase orders',
+            icon: Icons.receipt_long_outlined,
+            height: 44,
+            onPressed: () => _openOrders(supplier),
+          ),
         ),
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton.icon(
+        const SizedBox(width: 8),
+        Expanded(
+          child: TintedButton(
+            label: 'Read from photo',
+            icon: Icons.document_scanner_outlined,
+            height: 44,
             onPressed: () => _scanDocument(supplier),
-            icon: const Icon(Icons.document_scanner_outlined, size: 18),
-            label: const Text('Read items from a photo'),
           ),
         ),
-        if (_lines.isEmpty)
-          const EmptyResultsView(message: 'No items yet. Scan an item, or choose from the purchase orders.')
-        else ...[
-          AppSearchField(
-            fieldKey: const Key('filter_items'),
-            controller: _filter,
-            hint: 'Find in added items',
-            onChanged: (_) => setState(() {}),
-            onClear: search.isEmpty ? null : () => setState(_filter.clear),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            search.isEmpty
-                ? 'New items go on top · swipe left to remove'
-                : shownCount == 0
-                ? 'No added item matches "$search"'
-                : '$shownCount of ${_lines.length} items',
-            style: TextStyle(color: t.muted, fontSize: 12),
-          ),
-        ],
       ],
-    );
-  }
+    ),
+  );
 
-  Widget _itemCard(ReceiveLine line, String currCode) {
+  Widget _itemRow(ReceiveLine line, String currCode, RowPlace place) {
     final t = context.tokens;
     final order = line.order;
-    return AddedItemCard(
+    const strong = TextStyle(fontSize: 13, fontWeight: FontWeight.w600);
+    final over = line.isOver
+        ? Text(
+            'Only ${formatQuantity(order!.outstandingQty)} due on this order',
+            style: TextStyle(color: t.dangerFg, fontSize: 12, fontWeight: FontWeight.w600),
+          )
+        : null;
+    return AddedItemRow(
       key: ValueKey(line.key),
       id: line.key,
       title: line.description,
       subtitle: order == null
           ? 'No order · ${line.prodCode}'
-          : '${order.docNo} · ${formatQuantity(order.outstandingQty)} due · ${line.prodCode}',
+          : '${order.docNo} · ${formatQuantity(order.outstandingQty)} due',
       qty: line.qty,
+      place: place,
       isLatest: line.key == _latestKey,
       onQtyChanged: (qty) => _replace(line.copyWith(qty: qty < 0 ? 0 : qty)),
       onRemove: () => _remove(line),
+      options: [(icon: Icons.edit_outlined, label: 'Change price', onTap: () => _editPrice(line))],
+      columns: [
+        (
+          _orderColumn,
+          Text(order?.docNo ?? 'No order', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: t.muted, fontSize: 13)),
+        ),
+        (
+          _dueColumn,
+          Text(
+            order == null ? '–' : formatQuantity(order.outstandingQty),
+            style: strong.copyWith(color: line.isOver ? t.dangerFg : null),
+          ),
+        ),
+      ],
+      columnsAfterQty: [
+        (_priceColumn, Text(formatAmount(line.unitNett), style: strong)),
+        (_amountColumn, Text(formatAmount(line.amount), style: strong)),
+      ],
       detail: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           InkWell(
             onTap: () => _editPrice(line),
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
+              padding: const EdgeInsets.symmetric(vertical: 4),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -594,7 +642,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                       '${formatAmount(line.unitNett)} each · $currCode ${formatAmount(line.amount)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: t.text, fontSize: 13, fontWeight: FontWeight.w600),
+                      style: strong,
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -603,11 +651,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
               ),
             ),
           ),
-          if (line.isOver)
-            Text(
-              'Only ${formatQuantity(order!.outstandingQty)} due on this order',
-              style: TextStyle(color: t.dangerFg, fontSize: 12, fontWeight: FontWeight.w600),
-            ),
+          ?over,
         ],
       ),
     );

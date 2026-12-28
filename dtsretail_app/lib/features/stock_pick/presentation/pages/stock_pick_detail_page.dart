@@ -1,4 +1,3 @@
-// lib/features/stock_pick/presentation/pages/stock_pick_detail_page.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,8 +6,9 @@ import '../../../../core/api/api_exception.dart';
 import '../../../../core/widgets/app_error_view.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
-import '../../../../shared/widgets/info_section_card.dart';
-import '../../../../shared/widgets/panel_columns.dart';
+import '../../../../shared/widgets/grouped_list.dart';
+import '../../../../shared/widgets/totals_panel.dart';
+import '../../../pos_shift/presentation/shift_format.dart';
 import '../../domain/entities/stock_pick_line.dart';
 import '../providers/stock_pick_providers.dart';
 import '../widgets/stock_pick_status_chip.dart';
@@ -24,12 +24,14 @@ class StockPickDetailPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final args = (companyId: companyId, branchId: branchId, stockPickId: stockPickId);
     final detailAsync = ref.watch(stockPickDetailProvider(args));
-    final isOpen = detailAsync.asData?.value.isOpen ?? false;
+    final pick = detailAsync.asData?.value;
+    final isOpen = pick?.isOpen ?? false;
 
     return AppPageScaffold(
       currentPath: '/stock-picks',
-      eyebrow: 'Stock pick',
       title: stockPickId,
+      subtitle: pick == null ? 'Stock pick' : '${pick.whseCode} · Updated ${formatStamp(pick.dateUpdated)}',
+      status: pick == null ? null : StockPickStatusChip(status: pick.status),
       showBack: true,
       trailing: [
         if (isOpen)
@@ -38,36 +40,47 @@ class StockPickDetailPage extends ConsumerWidget {
             label: 'Delete',
             onPressed: () => _confirmDelete(context, ref),
           ),
-        if (isOpen)
-          AppHeaderAction(
-            icon: Icons.edit_outlined,
-            label: 'Edit',
-            onPressed: () => context.push('/stock-picks/new?companyId=$companyId&branchId=$branchId&stockPickId=$stockPickId'),
-          ),
       ],
-      body: detailAsync.when(
-        data: (stockPick) => ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            PanelColumns(
-              left: [_StatusBanner(status: stockPick.status, isOpen: stockPick.isOpen)],
-              right: [
-                InfoSectionCard(
-                  title: 'Details',
-                  rows: [
-                    ('Warehouse', stockPick.whseCode),
-                    ('Last updated', stockPick.dateUpdated),
-                    ('Total Qty', stockPick.totalQty.toStringAsFixed(1)),
-                    ('Total Value', stockPick.totalNettPrice.toStringAsFixed(2)),
-                  ],
+      bottomBar: isOpen
+          ? BottomActions(
+              children: [
+                FilledButton(
+                  onPressed: () => context.push(
+                    '/stock-picks/new?companyId=$companyId&branchId=$branchId&stockPickId=$stockPickId',
+                  ),
+                  child: const Text('Continue pick'),
                 ),
               ],
-            ),
-            const SizedBox(height: 20),
-            SectionHeading('Lines', trailing: '${stockPick.lines.length} lines'),
-            const SizedBox(height: 12),
-            CardGrid(children: [for (final line in stockPick.lines) _LineRow(line: line)]),
-          ],
+            )
+          : null,
+      body: detailAsync.when(
+        data: (stockPick) => GroupedListView(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 20),
+          header: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TotalsPanel(
+                totals: [
+                  (key: null, label: 'Items', value: '${stockPick.lines.length}'),
+                  (key: null, label: 'Quantity', value: formatQuantity(stockPick.totalQty)),
+                  (key: null, label: 'Value', value: formatMoney(stockPick.totalNettPrice)),
+                ],
+              ),
+              if (!stockPick.isOpen) ...[
+                const SizedBox(height: 8),
+                const BannerCard(
+                  tone: AppTone.neutral,
+                  icon: Icons.lock_outline_rounded,
+                  title: 'This pick is locked and can no longer be edited.',
+                ),
+              ],
+              const SizedBox(height: 14),
+              SectionHeading('Items', trailing: '${stockPick.lines.length}'),
+              const SizedBox(height: 8),
+            ],
+          ),
+          itemCount: stockPick.lines.length,
+          itemBuilder: (_, index, place) => _LineRow(line: stockPick.lines[index], place: place),
         ),
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => AppErrorView(
@@ -112,45 +125,37 @@ class StockPickDetailPage extends ConsumerWidget {
   }
 }
 
-class _StatusBanner extends StatelessWidget {
-  const _StatusBanner({required this.status, required this.isOpen});
-
-  final String status;
-  final bool isOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    return BannerCard(
-      tone: stockPickStatusTone(status),
-      icon: isOpen ? Icons.lock_open_rounded : Icons.lock_outline_rounded,
-      title: 'STATUS: $status',
-      message: isOpen ? 'This pick can still be edited.' : 'This pick is locked and can no longer be edited.',
-    );
-  }
-}
-
 class _LineRow extends StatelessWidget {
-  const _LineRow({required this.line});
+  const _LineRow({required this.line, required this.place});
 
   final StockPickLine line;
+  final RowPlace place;
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
-    return AppCard(
+    final muted = TextStyle(color: context.tokens.muted, fontSize: 12);
+    return GroupedRow(
+      first: place.first,
+      last: place.last,
       child: Row(
         children: [
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(line.productTitle, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                Text(
+                  line.productTitle.isEmpty ? line.productCode : line.productTitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 14, height: 1.25, fontWeight: FontWeight.w700),
+                ),
                 const SizedBox(height: 2),
-                Text(line.productCode, style: TextStyle(color: t.muted, fontSize: 12)),
+                Text(line.productCode, style: muted),
               ],
             ),
           ),
-          Text('Qty: ${line.qty}', style: const TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(width: 12),
+          Text('Qty ${formatQuantity(line.qty)}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
         ],
       ),
     );

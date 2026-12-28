@@ -6,12 +6,12 @@ import 'package:dtsretail_app/features/pos_shift/presentation/widgets/pos_shift_
 void main() {
   testWidgets('shows OPEN for an open shift', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: PosShiftStatusChip(isOpen: true)));
-    expect(find.text('OPEN'), findsOneWidget);
+    expect(find.text('Open'), findsOneWidget);
   });
 
   testWidgets('shows CLOSED for a closed shift', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: PosShiftStatusChip(isOpen: false)));
-    expect(find.text('CLOSED'), findsOneWidget);
+    expect(find.text('Closed'), findsOneWidget);
   });
 
   test('posShiftStatusColor maps open/closed to primary/neutral', () {

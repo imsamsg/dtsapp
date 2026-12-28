@@ -5,43 +5,40 @@ import '../../domain/entities/product.dart';
 import 'product_badge.dart';
 import 'product_image.dart';
 
-/// Availability line colour shared by catalogue and picker rows.
-Color stockLevelColor(BuildContext context, StockLevel level) {
-  final t = context.tokens;
-  return switch (level) {
-    StockLevel.inStock => t.successFg,
-    StockLevel.lowStock => t.warningFg,
-    StockLevel.outOfStock => t.dangerFg,
-  };
-}
-
-const _pictureWidth = 88.0;
-const _minHeight = 116.0;
-const _textPadding = EdgeInsets.fromLTRB(_pictureWidth + 12, 10, 12, 10);
-
-/// Catalogue result. The picture fills the left side edge to edge, with the
-/// product type over its top and the nett marker over its bottom.
+/// One product with a large cover, for the card layout of the results.
 class ProductCard extends StatelessWidget {
-  const ProductCard({super.key, required this.product, required this.onTap});
+  const ProductCard({super.key, required this.product, required this.onTap, this.selected = false, this.heroTag});
 
   final Product product;
   final VoidCallback onTap;
 
+  /// Open beside the results.
+  final bool selected;
+
+  /// The product's own when null. See `ProductRow.heroTag`.
+  final String? heroTag;
+
+  static const _coverHeight = 158.0;
+
+  /// Every card in a grid has this height, which leaves room for two lines of
+  /// title at the text size chosen on the device.
+  static double heightFor(BuildContext context) => _coverHeight + 28 + MediaQuery.textScalerOf(context).scale(90);
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final muted = TextStyle(color: t.muted, fontSize: 12);
     return AppCard(
       onTap: onTap,
+      selected: selected,
       tone: product.isNettPrice ? AppTone.nett : null,
       padding: EdgeInsets.zero,
-      child: Stack(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Positioned(left: 0, top: 0, bottom: 0, width: _pictureWidth, child: _picture()),
-          ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: _minHeight),
+          SizedBox(height: _coverHeight, child: _cover(t)),
+          Expanded(
             child: Padding(
-              padding: _textPadding,
+              padding: const EdgeInsets.fromLTRB(10, 9, 10, 10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -49,34 +46,26 @@ class ProductCard extends StatelessWidget {
                     product.productTitle,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, height: 1.25),
+                    style: const TextStyle(fontSize: 14, height: 1.25, fontWeight: FontWeight.w700),
                   ),
-                  const SizedBox(height: 3),
-                  if (product.productBrand.isNotEmpty)
-                    Text(product.productBrand, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
+                  const SizedBox(height: 2),
                   Text(
-                    '${product.productCode} · ${product.uom}',
+                    product.productCode,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: muted,
+                    style: TextStyle(color: t.muted, fontSize: 12),
                   ),
-                  const SizedBox(height: 6),
-                  // Wraps so large text sizes and long prices never overflow.
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
+                  const Spacer(),
+                  Row(
                     children: [
                       Text(
                         '\$${product.priceWithGst.toStringAsFixed(2)}',
-                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                       ),
-                      StatusPill(
-                        label: '${product.qtyOnHand.toStringAsFixed(0)} available',
-                        tone: stockLevelTone(product.stockLevel),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Align(alignment: Alignment.centerRight, child: StockPill(product: product)),
                       ),
-                      if (product.status != ProductStatus.active)
-                        ProductBadge(product: product, kind: ProductBadgeKind.status),
                     ],
                   ),
                 ],
@@ -88,38 +77,30 @@ class ProductCard extends StatelessWidget {
     );
   }
 
-  Widget _picture() => Stack(
-    fit: StackFit.expand,
-    children: [
-      ProductImage(
-        imageUrl: product.imageUrl,
-        heroTag: product.heroTag,
-        borderRadius: AppRadii.card,
-        fallbackIconSize: 30,
-      ),
-      if (product.productTypeCode.isNotEmpty)
-        Positioned(
-          left: 6,
-          right: 6,
-          top: 7,
-          child: Center(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: const Color(0x99101422),
-                borderRadius: BorderRadius.circular(AppRadii.pill),
-              ),
-              child: Text(
-                product.productTypeCode,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700),
-              ),
-            ),
+  Widget _cover(AppTokens t) => ColoredBox(
+    color: product.isNettPrice ? Colors.transparent : t.skeleton,
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        Padding(
+          padding: product.imageUrl == null ? EdgeInsets.zero : const EdgeInsets.symmetric(vertical: 8),
+          child: ProductImage(
+            imageUrl: product.imageUrl,
+            heroTag: heroTag ?? product.heroTag,
+            borderRadius: 0,
+            fallbackIconSize: 34,
+            fit: BoxFit.contain,
           ),
         ),
-      if (product.isNettPrice) const Positioned(left: 6, right: 6, bottom: 7, child: Center(child: NettPill())),
-    ],
+        if (product.isNettPrice) const Positioned(right: 8, bottom: 8, child: NettPill()),
+        if (product.status != ProductStatus.active)
+          Positioned(
+            left: 8,
+            top: 8,
+            child: ProductBadge(product: product, kind: ProductBadgeKind.status),
+          ),
+      ],
+    ),
   );
 }
 
@@ -128,36 +109,20 @@ class ProductCardSkeleton extends StatelessWidget {
   const ProductCardSkeleton({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    Widget block(double? width, double height, [double radius = 6]) => Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(color: t.skeleton, borderRadius: BorderRadius.circular(radius)),
-    );
-    return AppCard(
-      padding: EdgeInsets.zero,
-      child: SizedBox(
-        height: _minHeight,
-        child: Stack(
-          children: [
-            block(_pictureWidth, _minHeight, AppRadii.card),
-            Padding(
-              padding: _textPadding,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  block(double.infinity, 16),
-                  const SizedBox(height: 10),
-                  block(120, 12),
-                  const Spacer(),
-                  block(90, 20),
-                ],
-              ),
-            ),
-          ],
+  Widget build(BuildContext context) => const AppCard(
+    padding: EdgeInsets.zero,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SkeletonBox(height: ProductCard._coverHeight, radius: 0),
+        Padding(
+          padding: EdgeInsets.all(10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [SkeletonBox(height: 14), SizedBox(height: 8), SkeletonBox(width: 80, height: 11)],
+          ),
         ),
-      ),
-    );
-  }
+      ],
+    ),
+  );
 }

@@ -262,7 +262,7 @@ void main() {
       expect(find.text('Sales SGD 4,812.60'), findsOneWidget);
       expect(find.text('Short SGD 12.40'), findsOneWidget);
       expect(find.text('Fineliner Pen has 2 left.'), findsOneWidget);
-      expect(find.text('Unread (1)'), findsOneWidget);
+      expect(find.text('Unread 1'), findsOneWidget);
     });
 
     testWidgets('a tap opens that shift and marks the row read', (tester) async {
@@ -273,7 +273,7 @@ void main() {
       expect(find.text('Shift #14'), findsOneWidget);
       expect(repository.items.first.isRead, isTrue);
 
-      await tester.tap(find.text('Back'));
+      await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       expect(find.byType(NotificationsPage), findsOneWidget);
       expect(find.text('Unread'), findsOneWidget);
@@ -283,7 +283,7 @@ void main() {
       await openInbox(tester);
       await tester.tap(find.byTooltip('Mark as unread'));
       await tester.pumpAndSettle();
-      expect(find.text('Unread (2)'), findsOneWidget);
+      expect(find.text('Unread 2'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('read_all_button')));
       await tester.pumpAndSettle();
@@ -348,9 +348,9 @@ void main() {
       expect(find.text('Shift #14'), findsOneWidget);
       expect(repository.items.first.isRead, isTrue);
 
-      await tester.tap(find.text('Back'));
+      await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
-      expect(find.text('Overview'), findsOneWidget);
+      expect(find.text('New count'), findsOneWidget);
     });
 
     testWidgets('a push tapped while signed out opens after sign-in', (tester) async {

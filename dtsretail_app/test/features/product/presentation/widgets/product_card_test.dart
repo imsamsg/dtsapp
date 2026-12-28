@@ -25,8 +25,8 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: SizedBox(width: 300, height: 400, child: ProductCard(product: _product, onTap: () {})))));
 
     expect(find.text('Test Product'), findsOneWidget);
-    expect(find.text('X · CPY'), findsOneWidget);
-    expect(find.text('10 available'), findsOneWidget);
+    expect(find.text('X'), findsOneWidget);
+    expect(find.text('10 left'), findsOneWidget);
   });
 
   testWidgets('calls onTap when tapped', (tester) async {
@@ -63,19 +63,20 @@ void main() {
     expect(find.text('Discontinued'), findsOneWidget);
   });
 
-  testWidgets('picture touches the card edges and carries the type at the top', (tester) async {
+  testWidgets('picture touches the top and sides of the card', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: Align(alignment: Alignment.topLeft, child: ProductCard(product: _product, onTap: () {})),
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(width: 180, height: 290, child: ProductCard(product: _product, onTap: () {})),
+          ),
         ),
       ),
     );
     final card = tester.getRect(find.byType(ProductCard));
     final picture = tester.getRect(find.byType(ProductImage));
     expect(picture.topLeft, card.topLeft);
-    expect(picture.bottom, card.bottom);
-    expect(picture.contains(tester.getCenter(find.text('BOOK'))), isTrue);
-    expect(tester.getCenter(find.text('BOOK')).dy, lessThan(picture.center.dy));
+    expect(picture.right, card.right);
   });
 }

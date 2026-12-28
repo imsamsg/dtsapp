@@ -81,8 +81,8 @@ class CardListView extends StatelessWidget {
     this.footer,
     this.controller,
     this.physics = const AlwaysScrollableScrollPhysics(),
-    this.padding = const EdgeInsets.fromLTRB(20, 4, 20, 24),
-    this.gap = 12,
+    this.padding = const EdgeInsets.fromLTRB(12, 4, 12, 24),
+    this.gap = 8,
     this.equalHeight = true,
   });
 
