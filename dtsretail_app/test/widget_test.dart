@@ -6,6 +6,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:dtsretail_app/app/theme/app_theme.dart';
+import 'package:dtsretail_app/core/storage/display_storage.dart';
 import 'package:dtsretail_app/app/app.dart';
 import 'package:dtsretail_app/features/authentication/domain/entities/auth_session.dart';
 import 'package:dtsretail_app/features/authentication/presentation/providers/auth_providers.dart';
@@ -14,6 +17,8 @@ import 'package:dtsretail_app/shared/widgets/app_bottom_navigation.dart';
 import 'package:dtsretail_app/shared/widgets/app_drawer.dart';
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({'guided_tour_done_v1': true}));
+
   testWidgets('unauthenticated users are redirected to the login screen', (tester) async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -32,15 +37,14 @@ void main() {
 
     expect(find.text('Welcome back'), findsOneWidget); // LoginPage header (redesigned in Task 3)
     expect(find.byKey(const Key('username_field')), findsOneWidget);
-    expect(find.text('Overview'), findsNothing); // DashboardPage's header title
+    expect(find.text('New count'), findsNothing); // on DashboardPage
   });
 
   testWidgets('authenticated users land on the dashboard behind AppPageScaffold', (tester) async {
     await tester.pumpWidget(_signedInApp(tester, const Size(414, 1500)));
     await tester.pumpAndSettle();
 
-    expect(find.text('Overview'), findsOneWidget); // header title on DashboardPage
-    expect(find.textContaining('Jane'), findsOneWidget); // greeting uses the session's first name
+    expect(find.textContaining('Jane'), findsOneWidget); // the title greets by first name
     expect(find.byIcon(Icons.menu_rounded), findsWidgets); // menu opens AppDrawer
     expect(find.byType(AppBottomNavigation), findsOneWidget);
   });
@@ -57,9 +61,16 @@ void main() {
     expect(find.byType(SettingsPage), findsOneWidget);
     expect(find.byType(AppSideMenu), findsOneWidget);
 
+    // Display choices are kept on the device.
+    await tester.tap(find.text('Comfortable'));
+    await tester.tap(find.text('Cards'));
     await tester.tap(find.byTooltip('Fold menu'));
     await tester.pumpAndSettle();
-    expect(tester.getSize(find.byType(AppSideMenu)).width, 85);
+    expect(tester.getSize(find.byType(AppSideMenu)).width, 73);
+    final saved = DisplayStorage(await SharedPreferences.getInstance());
+    expect(saved.readRowSize(), RowSize.comfortable);
+    expect(saved.readProductView(), ProductView.cards);
+    expect(saved.readMenuFolded(), isTrue);
   });
 
   testWidgets('a phone held sideways keeps the drawer', (tester) async {

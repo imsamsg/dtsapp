@@ -5,16 +5,18 @@ import 'package:intl/intl.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
+import '../../../../shared/widgets/grouped_list.dart';
 import '../../../../shared/widgets/panel_columns.dart';
+import '../../../../shared/widgets/warehouse_picker_sheet.dart';
 import '../../../authentication/domain/entities/auth_session.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
 import '../../../notifications/presentation/providers/notification_providers.dart';
+import '../../../notifications/presentation/widgets/alerts_action.dart';
 import '../../../pos_shift/presentation/providers/pos_shift_providers.dart';
 import '../../../stock_count/presentation/providers/stock_count_providers.dart';
 import '../../../stock_pick/presentation/providers/stock_pick_providers.dart';
 import '../providers/dashboard_providers.dart';
 import '../../../guided_tour/guided_tour.dart';
-import '../../../guided_tour/tour_targets.dart';
 
 typedef _Branch = ({String companyId, String branchId});
 
@@ -71,13 +73,35 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
       return value == null ? '—' : _compact(value);
     }
 
-    String count(AsyncValue<int> v) => v.asData == null ? '—' : '${v.asData!.value}';
+    String count(AsyncValue<int> v, [String unit = '']) => v.asData == null ? '—' : '${v.asData!.value}$unit';
 
     final pos = overview.asData?.value['pos'] as Map<String, dynamic>?;
     final sales = overview.asData?.value['sales'] as Map<String, dynamic>?;
     final alerts = (pos?['stockAlerts'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
 
-    final salesCard = _SalesCard(pos: pos, sales: sales);
+    final quickActions = Row(
+      children: [
+        _QuickAction(
+          icon: Icons.fact_check_outlined,
+          label: 'New count',
+          onTap: () => _startDocument(session, 'Start count', '/stock-counts/new'),
+        ),
+        const SizedBox(width: 8),
+        _QuickAction(icon: Icons.move_to_inbox_outlined, label: 'Receive', onTap: () => context.go('/receive')),
+        const SizedBox(width: 8),
+        _QuickAction(
+          icon: Icons.local_shipping_outlined,
+          label: 'New pick',
+          onTap: () => _startDocument(session, 'Start pick', '/stock-picks/new'),
+        ),
+      ],
+    );
+    final salesCard = _SalesCard(
+      pos: pos,
+      sales: sales,
+      period: _period,
+      onPeriodChanged: (period) => setState(() => _period = period),
+    );
     final loadError = [
       if (overview.hasError || summary.hasError)
         BannerCard(
@@ -87,84 +111,94 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
           message: '${overview.error ?? summary.error} Pull down to retry.',
         ),
     ];
-    final kpis = _KpiGrid(
-      cards: [
-        _KpiData('Stock value', figure(summary, 'totalValue'), '${figure(summary, 'productCount')} products',
-            Icons.account_balance_wallet_outlined),
-        _KpiData('Low stock', figure(summary, 'lowStockProducts'), 'need reorder', Icons.inventory_2_outlined),
-        _KpiData('Pending receive', figure(overview, 'pendingUnits', 'receiving'), 'units not in stock',
-            Icons.move_to_inbox_outlined),
-        _KpiData('Open POs', figure(overview, 'openPurchaseOrders', 'receiving'), 'awaiting goods',
-            Icons.receipt_long_outlined),
-        _KpiData('Open counts', count(countsOpen.whenData((r) => r.totalElements)), 'in progress',
-            Icons.fact_check_outlined),
-        _KpiData('Open picks', count(picksOpen.whenData((r) => r.totalElements)), 'in progress',
-            Icons.local_shipping_outlined),
-        _KpiData("Today's shifts", count(shiftsToday), 'POS terminals', Icons.desktop_windows_outlined),
-        _KpiData('Negative stock', figure(summary, 'negativeStockProducts'), 'need checking',
-            Icons.error_outline_rounded),
-      ],
-    );
-    final quickActions = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: 8),
-        const SectionHeading('Quick actions'),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            _QuickAction(
-              icon: Icons.fact_check_outlined,
-              label: 'New count',
-              onTap: () => context.go('/stock-counts'),
-            ),
-            const SizedBox(width: 10),
-            _QuickAction(
-              icon: Icons.move_to_inbox_outlined,
-              label: 'Receive stock',
-              onTap: () => context.go('/receive'),
-            ),
-            const SizedBox(width: 10),
-            _QuickAction(
-              icon: Icons.local_shipping_outlined,
-              label: 'New pick',
-              onTap: () => context.go('/stock-picks'),
-            ),
-          ],
+    Widget stockLevel(String label, String key, IconData icon, AppTone tone, RowPlace place) {
+      final value = summary.asData?.value[key] as num?;
+      final needsLook = value != null && value > 0;
+      return LinkRow(
+        label: label,
+        place: place,
+        icon: icon,
+        iconColor: needsLook ? toneColors(context, tone).$2 : null,
+        trailing: StatusPill(
+          label: value == null ? '—' : '${_compact(value)} ${value == 1 ? 'product' : 'products'}',
+          tone: needsLook ? tone : AppTone.neutral,
+        ),
+      );
+    }
+
+    final needsAttention = _Section(
+      title: 'Needs attention',
+      rows: [
+        (place) =>
+            stockLevel('Negative stock', 'negativeStockProducts', Icons.error_outline_rounded, AppTone.danger, place),
+        (place) => stockLevel('Low stock', 'lowStockProducts', Icons.inventory_2_outlined, AppTone.warning, place),
+        (place) => LinkRow(
+          label: 'To be received',
+          place: place,
+          icon: Icons.move_to_inbox_outlined,
+          trailing: StatusPill(
+            label: overview.hasValue
+                ? '${figure(overview, 'pendingUnits', 'receiving')} units · '
+                      '${figure(overview, 'openPurchaseOrders', 'receiving')} POs'
+                : '—',
+            tone: AppTone.info,
+          ),
+          onTap: () => context.go('/receive'),
         ),
       ],
     );
+    final inProgress = _Section(
+      title: 'In progress',
+      rows: [
+        (place) => LinkRow(
+          label: 'Stock counts',
+          place: place,
+          icon: Icons.fact_check_outlined,
+          value: count(countsOpen.whenData((r) => r.totalElements), ' open'),
+          onTap: () => context.go('/stock-counts'),
+        ),
+        (place) => LinkRow(
+          label: 'Stock picks',
+          place: place,
+          icon: Icons.local_shipping_outlined,
+          value: count(picksOpen.whenData((r) => r.totalElements), ' open'),
+          onTap: () => context.go('/stock-picks'),
+        ),
+        (place) => LinkRow(
+          label: 'POS shifts today',
+          place: place,
+          icon: Icons.desktop_windows_outlined,
+          value: count(shiftsToday),
+          onTap: () => context.go('/pos-shifts'),
+        ),
+      ],
+    );
+    final stockValue = LinkRow(
+      label: 'Stock value',
+      place: (first: true, last: true, wide: false),
+      icon: Icons.account_balance_wallet_outlined,
+      value: summary.hasValue
+          ? '${figure(summary, 'totalValue')} · ${figure(summary, 'productCount')} products'
+          : '—',
+    );
     final stockAlerts = [
       if (alerts.isNotEmpty)
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 8),
-            SectionHeading('Stock alerts', trailing: 'All products', onTrailingTap: () => context.go('/products')),
-            const SizedBox(height: 12),
+        _Section(
+          title: 'Stock alerts',
+          rows: [
             for (final alert in alerts.take(5))
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: AppCard(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  onTap: () => context.push(
-                    Uri(path: '/products', queryParameters: {'barcode': '${alert['code']}'}).toString(),
+              (place) => LinkRow(
+                label: '${alert['title'] ?? alert['code']}',
+                place: place,
+                trailing: Padding(
+                  padding: const EdgeInsets.only(left: 8),
+                  child: StatusPill(
+                    label: '${alert['qty']} left',
+                    tone: ((alert['qty'] as num?) ?? 0) < 0 ? AppTone.danger : AppTone.warning,
                   ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text('${alert['title'] ?? alert['code']}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.w600)),
-                      ),
-                      const SizedBox(width: 8),
-                      StatusPill(
-                        label: '${alert['qty']} left',
-                        tone: ((alert['qty'] as num?) ?? 0) < 0 ? AppTone.danger : AppTone.warning,
-                      ),
-                    ],
-                  ),
+                ),
+                onTap: () => context.push(
+                  Uri(path: '/products', queryParameters: {'barcode': '${alert['code']}'}).toString(),
                 ),
               ),
           ],
@@ -173,273 +207,197 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
 
     return GuidedTourHost(
       child: AppPageScaffold(
-      currentPath: '/dashboard',
-      eyebrow: 'DTS Retail / Operations',
-      title: 'Overview',
-      trailing: [
-        AppHeaderAction(
-          key: const Key('notifications_button'),
-          tourTarget: TourTargetId.alerts,
-          icon: Icons.notifications_none_rounded,
-          label: 'Alerts',
-          badge: ref.watch(unreadCountProvider).valueOrNull ?? 0,
-          onPressed: () => context.push('/notifications'),
+        currentPath: '/dashboard',
+        title: '$_salutation, ${session.firstName}',
+        trailing: [alertsAction(context, ref)],
+        body: RefreshIndicator(
+          onRefresh: () async {
+            ref.invalidate(dashboardOverviewProvider);
+            ref.invalidate(inventorySummaryProvider);
+            ref.invalidate(stockCountSearchProvider);
+            ref.invalidate(stockPickSearchProvider);
+            ref.invalidate(_todayShiftsProvider);
+            ref.invalidate(unreadCountProvider);
+          },
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 20),
+            children: [
+              quickActions,
+              const SizedBox(height: 10),
+              PanelColumns(
+                left: [salesCard, ...loadError, needsAttention],
+                right: [inProgress, stockValue, ...stockAlerts],
+              ),
+            ],
+          ),
         ),
-      ],
-      body: RefreshIndicator(
-        onRefresh: () async {
-          ref.invalidate(dashboardOverviewProvider);
-          ref.invalidate(inventorySummaryProvider);
-          ref.invalidate(stockCountSearchProvider);
-          ref.invalidate(stockPickSearchProvider);
-          ref.invalidate(_todayShiftsProvider);
-          ref.invalidate(unreadCountProvider);
-        },
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(20),
-          children: [
-            _Greeting(session: session),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final (value, label) in _periods)
-                  ChoiceChip(
-                    label: Text(label),
-                    selected: _period == value,
-                    onSelected: (_) => setState(() => _period = value),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            PanelColumns(
-              left: [salesCard, ...loadError, quickActions, ...stockAlerts],
-              right: [kpis],
-              single: [salesCard, ...loadError, kpis, quickActions, ...stockAlerts],
-            ),
-          ],
-        ),
-      ),
       ),
     );
   }
+
+  String get _salutation => switch (DateTime.now().hour) {
+    < 12 => 'Morning',
+    < 17 => 'Afternoon',
+    _ => 'Evening',
+  };
+
+  /// A new count or pick needs its warehouse first.
+  Future<void> _startDocument(AuthSession session, String confirmLabel, String path) => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (_) => WarehousePickerSheet(
+      companyId: session.companyId,
+      branchId: session.branchId,
+      confirmLabel: confirmLabel,
+      onWarehouseSelected: (code) =>
+          context.push(Uri(path: path, queryParameters: {'whseCode': code}).toString()),
+    ),
+  );
 }
 
 String _compact(num value) => NumberFormat.compact().format(value);
 
-/// Headline POS takings, with sales orders and the change on the last period.
+/// A titled group of rows.
+class _Section extends StatelessWidget {
+  const _Section({required this.title, required this.rows});
+
+  final String title;
+  final List<Widget Function(RowPlace place)> rows;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(padding: const EdgeInsets.fromLTRB(2, 2, 2, 8), child: SectionHeading(title)),
+      GroupedRows(itemCount: rows.length, itemBuilder: (_, index, place) => rows[index](place)),
+    ],
+  );
+}
+
+/// POS takings for the chosen period, with sales orders and the change on the
+/// period before.
 class _SalesCard extends StatelessWidget {
-  const _SalesCard({required this.pos, required this.sales});
+  const _SalesCard({required this.pos, required this.sales, required this.period, required this.onPeriodChanged});
 
   final Map<String, dynamic>? pos;
   final Map<String, dynamic>? sales;
+  final String period;
+  final ValueChanged<String> onPeriodChanged;
 
   @override
   Widget build(BuildContext context) {
     final money = NumberFormat('#,##0.00');
     final takings = pos?['gross'] as num?;
+    final bills = pos?['bills'] as num?;
     final orders = sales?['gross'] as num?;
     final previous = sales?['previousGross'] as num?;
     final change = orders != null && previous != null && previous > 0 ? (orders - previous) / previous * 100 : null;
-    const faded = TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600);
+    const small = TextStyle(color: Colors.white, fontSize: 13);
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
       decoration: BoxDecoration(
+        gradient: AppColors.brandGradient,
         borderRadius: BorderRadius.circular(AppRadii.card),
-        gradient: const LinearGradient(
-          colors: [AppColors.primaryFill, AppColors.primaryDark],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('POS sales', style: faded),
-          const SizedBox(height: 4),
-          Text(
-            takings == null ? '—' : money.format(takings),
-            style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w700),
-          ),
-          Text('${pos?['bills'] ?? '—'} bills', style: faded),
-          const Divider(color: Colors.white24, height: 24),
           Row(
             children: [
-              Expanded(
-                child: Text('Sales orders ${orders == null ? '—' : money.format(orders)}', style: faded),
+              const Expanded(
+                child: Text('POS sales', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
               ),
-              if (change != null)
-                Text('${change >= 0 ? '▲' : '▼'} ${change.abs().toStringAsFixed(0)}% vs previous', style: faded),
+              _PeriodSwitch(selected: period, onChanged: onPeriodChanged),
             ],
           ),
-        ],
-      ),
-    );
-  }
-}
-
-const _weekdays = [
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-  'Sunday',
-];
-const _months = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
-class _Greeting extends StatelessWidget {
-  const _Greeting({required this.session});
-  final AuthSession session;
-
-  String get _salutation {
-    final hour = DateTime.now().hour;
-    if (hour < 12) return 'Morning';
-    if (hour < 17) return 'Afternoon';
-    return 'Evening';
-  }
-
-  String get _initials {
-    String first(String s) => s.isEmpty ? '' : s[0].toUpperCase();
-    final value = first(session.firstName) + first(session.lastName);
-    return value.isEmpty ? '?' : value;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final now = DateTime.now();
-    final date =
-        '${_weekdays[now.weekday - 1]}, ${now.day} ${_months[now.month - 1]} ${now.year}';
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          const SizedBox(height: 4),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.end,
+            spacing: 10,
             children: [
               Text(
-                '$_salutation, ${session.firstName}',
-                style: Theme.of(context).textTheme.headlineSmall,
+                takings == null ? '—' : money.format(takings),
+                style: const TextStyle(color: Colors.white, fontSize: 28, height: 1.2, fontWeight: FontWeight.w800),
               ),
-              const SizedBox(height: 4),
-              Text(date, style: TextStyle(color: t.muted, fontSize: 13)),
-            ],
-          ),
-        ),
-        CircleAvatar(
-          radius: 22,
-          backgroundColor: t.tint,
-          child: Text(
-            _initials,
-            style: TextStyle(
-              color: t.primary,
-              fontWeight: FontWeight.w700,
-              fontSize: 15,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _KpiData {
-  const _KpiData(this.label, this.value, this.context, this.icon);
-  final String label;
-  final String value;
-  final String context;
-  final IconData icon;
-}
-
-class _KpiGrid extends StatelessWidget {
-  const _KpiGrid({required this.cards});
-  final List<_KpiData> cards;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        for (var row = 0; row < cards.length; row += 2) ...[
-          if (row > 0) const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(child: _KpiCard(cards[row])),
-              const SizedBox(width: 12),
-              Expanded(
-                child: row + 1 < cards.length
-                    ? _KpiCard(cards[row + 1])
-                    : const SizedBox.shrink(),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 5),
+                child: Text('${bills ?? '—'} ${bills == 1 ? 'bill' : 'bills'}', style: small),
               ),
             ],
           ),
-        ],
-      ],
-    );
-  }
-}
-
-class _KpiCard extends StatelessWidget {
-  const _KpiCard(this.data);
-  final _KpiData data;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+          Divider(color: Colors.white.withValues(alpha: .3), height: 17),
           Row(
             children: [
               Expanded(
                 child: Text(
-                  data.label,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: t.muted, fontSize: 12),
+                  change == null
+                      ? 'Sales orders'
+                      : 'Sales orders · ${change >= 0 ? 'up' : 'down'} ${change.abs().toStringAsFixed(0)}%',
+                  style: small,
                 ),
               ),
-              Icon(data.icon, size: 18, color: t.primary),
+              Text(
+                orders == null ? '—' : money.format(orders),
+                style: small.copyWith(fontWeight: FontWeight.w700),
+              ),
             ],
           ),
-          const SizedBox(height: 8),
-          Text(
-            data.value,
-            style: TextStyle(
-              color: t.text,
-              fontSize: 30,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(data.context, style: TextStyle(color: t.muted, fontSize: 12)),
         ],
       ),
     );
   }
 }
 
+class _PeriodSwitch extends StatelessWidget {
+  const _PeriodSwitch({required this.selected, required this.onChanged});
+
+  final String selected;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (final (value, label) in _periods)
+        Semantics(
+          button: true,
+          selected: value == selected,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppRadii.small),
+            onTap: () => onChanged(value),
+            child: SizedBox(
+              height: 44,
+              child: Center(
+                child: Container(
+                  height: 32,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: value == selected ? Colors.white : null,
+                    borderRadius: BorderRadius.circular(AppRadii.small),
+                  ),
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      color: value == selected ? AppColors.primaryDark : Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
+}
+
 class _QuickAction extends StatelessWidget {
-  const _QuickAction({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
+  const _QuickAction({required this.icon, required this.label, required this.onTap});
+
   final IconData icon;
   final String label;
   final VoidCallback onTap;
@@ -451,23 +409,20 @@ class _QuickAction extends StatelessWidget {
       child: Material(
         color: t.tint,
         borderRadius: BorderRadius.circular(AppRadii.control),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadii.control),
           onTap: onTap,
-          child: SizedBox(
-            height: 84,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 24, color: t.primary),
-                const SizedBox(height: 10),
+                Icon(icon, size: 22, color: t.primary),
+                const SizedBox(height: 4),
                 Text(
                   label,
-                  style: TextStyle(
-                    color: t.primary,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: t.primary, fontSize: 13, fontWeight: FontWeight.w600),
                 ),
               ],
             ),
@@ -477,6 +432,3 @@ class _QuickAction extends StatelessWidget {
     );
   }
 }
-
-
-

@@ -139,14 +139,11 @@ class _ProductFilterPageState extends ConsumerState<ProductFilterPage> {
     ]);
     return AppPageScaffold(
       currentPath: '/products',
-      eyebrow: 'Catalogue',
       title: 'Filter products',
+      subtitle: 'Leave a field on Any to ignore it',
       showBack: true,
       showBottomNav: false,
-      showWarehouse: false,
-      bottomBar: SafeArea(
-        top: false,
-        child: Row(
+      bottomBar: Row(
           children: [
             Expanded(
               flex: 2,
@@ -167,14 +164,11 @@ class _ProductFilterPageState extends ConsumerState<ProductFilterPage> {
             ),
           ],
         ),
-      ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 20),
         children: [
-          Text('Leave a field on Any to ignore it.', style: TextStyle(color: t.muted, fontSize: 14)),
-          const SizedBox(height: 12),
           PanelColumns(
-            gap: 14,
+            gap: 10,
             left: [findBy, price],
             right: [catalogue, status],
             single: [findBy, catalogue, price, status],
@@ -190,7 +184,7 @@ class _ProductFilterPageState extends ConsumerState<ProductFilterPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(title, style: Theme.of(context).textTheme.titleMedium),
-          for (final child in children) ...[const SizedBox(height: 14), child],
+          for (final child in children) ...[const SizedBox(height: 12), child],
         ],
       ),
     );

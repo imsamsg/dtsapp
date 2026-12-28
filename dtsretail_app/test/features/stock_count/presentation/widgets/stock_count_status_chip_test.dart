@@ -6,22 +6,22 @@ import 'package:dtsretail_app/features/stock_count/presentation/widgets/stock_co
 void main() {
   testWidgets('shows the OPEN label', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: StockCountStatusChip(status: 'OPEN')));
-    expect(find.text('OPEN'), findsOneWidget);
+    expect(find.text('Open'), findsOneWidget);
   });
 
   testWidgets('shows the APPROVED label', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: StockCountStatusChip(status: 'APPROVED')));
-    expect(find.text('APPROVED'), findsOneWidget);
+    expect(find.text('Approved'), findsOneWidget);
   });
 
   testWidgets('shows the POSTED label', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: StockCountStatusChip(status: 'POSTED')));
-    expect(find.text('POSTED'), findsOneWidget);
+    expect(find.text('Posted'), findsOneWidget);
   });
 
   testWidgets('falls back gracefully for an unrecognized status', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: StockCountStatusChip(status: 'UNKNOWN')));
-    expect(find.text('UNKNOWN'), findsOneWidget);
+    expect(find.text('Unknown'), findsOneWidget);
   });
 
   test('stockCountStatusColor maps the three real lifecycle values', () {

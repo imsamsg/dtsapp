@@ -17,10 +17,21 @@ typedef OpenOrdersResult = ({List<PoLine> lines, String? missingCode});
 /// The supplier's open orders. Items load only for an order that is opened or
 /// for a search.
 class OpenOrdersPage extends ConsumerStatefulWidget {
-  const OpenOrdersPage({super.key, required this.supplier, required this.currCode, required this.addedKeys});
+  const OpenOrdersPage({super.key, required this.supplier,
+    required this.currCode,
+    required this.addedKeys,
+    this.subtitle = '',
+    this.initialSearch = '',
+  });
 
   final SupplierKey supplier;
   final String currCode;
+
+  /// The supplier and where the goods go.
+  final String subtitle;
+
+  /// Looked for as soon as the page opens.
+  final String initialSearch;
 
   /// Order lines already on the receipt.
   final Set<String> addedKeys;
@@ -30,13 +41,19 @@ class OpenOrdersPage extends ConsumerStatefulWidget {
 }
 
 class _OpenOrdersPageState extends ConsumerState<OpenOrdersPage> {
-  final _search = TextEditingController();
+  late final _search = TextEditingController(text: widget.initialSearch);
   final Map<String, PoLine> _selected = {};
   final Map<String, Future<List<PoLine>>> _opened = {};
   Timer? _debounce;
   Future<List<PoLine>>? _found;
 
   String get _text => _search.text.trim();
+
+  @override
+  void initState() {
+    super.initState();
+    if (_text.isNotEmpty) _found = _lookUp();
+  }
 
   @override
   void dispose() {
@@ -54,10 +71,12 @@ class _OpenOrdersPageState extends ConsumerState<OpenOrdersPage> {
   void _find() {
     _debounce?.cancel();
     if (_text.isEmpty) return;
+    setState(() => _found = _lookUp());
+  }
+
+  Future<List<PoLine>> _lookUp() {
     final s = widget.supplier;
-    setState(() {
-      _found = ref.read(receiveRepositoryProvider).findLines(s.companyId, s.branchId, s.suppCode, _text);
-    });
+    return ref.read(receiveRepositoryProvider).findLines(s.companyId, s.branchId, s.suppCode, _text);
   }
 
   void _toggleOrder(String docNo) {
@@ -79,7 +98,21 @@ class _OpenOrdersPageState extends ConsumerState<OpenOrdersPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Purchase orders')),
+      appBar: AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Purchase orders'),
+            if (widget.subtitle.isNotEmpty)
+              Text(
+                widget.subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: context.tokens.muted, fontSize: 12, fontWeight: FontWeight.w400),
+              ),
+          ],
+        ),
+      ),
       body: Column(
         children: [
           Padding(
@@ -103,7 +136,7 @@ class _OpenOrdersPageState extends ConsumerState<OpenOrdersPage> {
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
           child: FilledButton(
             onPressed: _selected.isEmpty
                 ? null
@@ -261,17 +294,20 @@ class _OpenOrdersPageState extends ConsumerState<OpenOrdersPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (allowAll && free.length > 1)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () => setState(() {
-                      for (final l in free) {
-                        allSelected ? _selected.remove(l.key) : _selected[l.key] = l;
-                      }
-                    }),
-                    child: Text(allSelected ? 'Clear all' : 'Select all'),
-                  ),
+              if (allowAll)
+                Row(
+                  children: [
+                    Expanded(child: _OrderUnits(lines: lines)),
+                    if (free.length > 1)
+                      TextButton(
+                        onPressed: () => setState(() {
+                          for (final l in free) {
+                            allSelected ? _selected.remove(l.key) : _selected[l.key] = l;
+                          }
+                        }),
+                        child: Text(allSelected ? 'Clear all' : 'Select all ${free.length}'),
+                      ),
+                  ],
                 ),
               for (final (index, line) in lines.indexed) ...[
                 if (index > 0) Divider(height: 1, color: context.tokens.border),
@@ -281,6 +317,7 @@ class _OpenOrdersPageState extends ConsumerState<OpenOrdersPage> {
                   currCode: widget.currCode,
                   blockedReason: _blocked(line),
                   selected: _selected.containsKey(line.key),
+                  showOrder: !allowAll,
                   onTap: () => _toggleLine(line),
                 ),
               ],
@@ -288,6 +325,34 @@ class _OpenOrdersPageState extends ConsumerState<OpenOrdersPage> {
           ),
         );
       },
+    );
+  }
+}
+
+/// What is still due on an order, and how much of it another unfinished
+/// receipt holds.
+class _OrderUnits extends StatelessWidget {
+  const _OrderUnits({required this.lines});
+
+  final List<PoLine> lines;
+
+  @override
+  Widget build(BuildContext context) {
+    double units(Iterable<PoLine> of) => of.fold(0, (sum, line) => sum + line.outstandingQty);
+    final due = units(lines);
+    final held = units(lines.where((line) => line.lockedBy != null));
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Text(
+        held == 0
+            ? '${formatQuantity(due)} ${due == 1 ? 'unit' : 'units'} due'
+            : '${formatQuantity(due)} due · ${formatQuantity(due - held)} ready · ${formatQuantity(held)} held',
+        style: TextStyle(
+          color: held == 0 ? context.tokens.muted : context.tokens.warningFg,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     );
   }
 }

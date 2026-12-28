@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../app/theme/app_theme.dart';
+import '../../core/storage/display_storage.dart';
 import '../../features/authentication/domain/entities/auth_session.dart';
 import '../../features/authentication/presentation/providers/auth_providers.dart';
 import '../../features/notifications/presentation/providers/notification_providers.dart';
@@ -11,9 +12,6 @@ import 'app_components.dart';
 import 'company_switcher_sheet.dart';
 
 const _resize = Duration(milliseconds: 260);
-
-/// Whether the tablet menu is folded down to its icons.
-final sideMenuFoldedProvider = StateProvider<bool>((ref) => false);
 
 /// The menu on phones, opened from the header.
 class AppDrawer extends StatelessWidget {
@@ -49,7 +47,7 @@ class AppSideMenu extends ConsumerWidget {
         child: AnimatedContainer(
           duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : _resize,
           curve: Curves.easeOutCubic,
-          width: folded ? 85 : 264,
+          width: folded ? 73 : 264,
           decoration: BoxDecoration(
             border: Border(right: BorderSide(color: t.border)),
           ),
@@ -161,9 +159,7 @@ class _Menu extends ConsumerWidget {
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
               ),
             ),
-          )
-        else
-          const SizedBox(width: 6),
+          ),
         IconButton(
           tooltip: inDrawer
               ? 'Close menu'
@@ -226,7 +222,7 @@ class _UserCard extends StatelessWidget {
     ].map((name) => name.trim().characters.firstOrNull ?? '').join().toUpperCase();
     return Container(
       margin: const EdgeInsets.only(top: 8, bottom: 12),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+      padding: EdgeInsets.symmetric(horizontal: folded ? 4 : 10, vertical: 10),
       decoration: BoxDecoration(
         gradient: AppColors.brandGradient,
         borderRadius: BorderRadius.circular(AppRadii.card),
@@ -403,7 +399,7 @@ class _Item extends StatelessWidget {
                       Row(
                         children: [
                           SizedBox(
-                            width: 60,
+                            width: 48,
                             child: AnimatedScale(
                               duration: still ? Duration.zero : _resize,
                               curve: Curves.easeOutBack,

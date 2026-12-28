@@ -1,25 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/services/barcode_scanner_service.dart';
 import '../../../../core/widgets/app_error_view.dart';
+import '../../../../core/widgets/scanned_items_panel.dart';
 import '../../../../shared/widgets/added_items.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
 import '../../../../shared/widgets/app_toast.dart';
 import '../../../../shared/widgets/empty_results_view.dart';
-import '../../../../shared/widgets/panel_columns.dart';
+import '../../../../shared/widgets/grouped_list.dart';
 import '../../../../shared/widgets/totals_panel.dart';
 import '../../../authentication/domain/entities/auth_session.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
 import '../../../product/domain/entities/product.dart';
-import '../../../product/presentation/pages/product_picker_page.dart';
-import '../../../product/presentation/providers/product_providers.dart';
+import '../../../product/presentation/product_entry.dart';
 import '../../domain/entities/stock_count_line.dart';
 import '../providers/stock_count_providers.dart';
 import '../../../../shared/warehouse/warehouse_providers.dart';
 import '../widgets/stock_count_line_card.dart';
 import '../widgets/variance_badge.dart';
-import '../widgets/variance_review_sheet.dart';
+import '../widgets/variance_review_page.dart';
 
 class StockCountFormPage extends ConsumerStatefulWidget {
   const StockCountFormPage({super.key, this.companyId, this.branchId, this.stockcntId, this.whseCode});
@@ -40,15 +39,13 @@ class StockCountFormPage extends ConsumerStatefulWidget {
   ConsumerState<StockCountFormPage> createState() => _StockCountFormPageState();
 }
 
-class _StockCountFormPageState extends ConsumerState<StockCountFormPage> {
-  final _formKey = GlobalKey<FormState>();
+class _StockCountFormPageState extends ConsumerState<StockCountFormPage> with ProductEntry {
   final _scrollController = ScrollController();
-  final _searchController = TextEditingController();
 
   /// Oldest first. Shown newest first.
   final List<StockCountLine> _lines = [];
 
-  /// The item added last, outlined in the list. Null until one is added.
+  /// The item added last, tinted in the list. Null until one is added.
   StockCountLine? _latest;
   bool _isSaving = false;
   String? _errorMessage;
@@ -99,7 +96,6 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> {
   @override
   void dispose() {
     _scrollController.dispose();
-    _searchController.dispose();
     super.dispose();
   }
 
@@ -183,88 +179,105 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> {
 
     final shown = _shownLines();
     final counted = _lines.fold<double>(0, (sum, line) => sum + line.countQty);
-    final variance = _lines.fold<double>(0, (sum, line) => sum + (line.variance ?? 0));
+    final net = _lines.fold<double>(0, (sum, line) => sum + (line.variance ?? 0));
+    final toCheck = _count(Variance.short) + _count(Variance.excess);
+    final locked = _approved || _isSaving;
 
     return _shell(
-      Form(
-        key: _formKey,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(_sidePadding, 10, _sidePadding, 0),
-              child: TotalsPanel(
-                warehouse: _warehouseLabel(session.companyId),
-                totals: [
-                  (key: const Key('total_items'), label: 'Total items', value: '${_lines.length}'),
-                  (key: const Key('total_counted'), label: 'Total counted', value: formatQty(counted)),
-                  (
-                    key: const Key('total_variance'),
-                    label: 'Variance',
-                    value: '${variance > 0 ? '+' : ''}${formatQty(variance)}',
-                  ),
-                ],
-              ),
+      subtitle: '${_savedId ?? 'New'} · ${_warehouseLabel(session.companyId)}',
+      status: const StatusPill(label: 'Open', tone: AppTone.info),
+      Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+            child: TotalsPanel(
+              totals: [
+                (key: const Key('total_items'), label: 'Items', value: '${_lines.length}'),
+                (key: const Key('total_counted'), label: 'Counted', value: formatQty(counted)),
+                (key: const Key('total_to_check'), label: 'To check', value: '$toCheck'),
+                (key: const Key('total_variance'), label: 'Net units', value: formatSignedQty(net)),
+              ],
             ),
-            if (_errorMessage != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(_sidePadding, 8, _sidePadding, 0),
-                child: BannerCard(tone: AppTone.danger, icon: Icons.error_outline_rounded, title: _errorMessage!),
-              ),
-            Expanded(
-              child: CardListView(
-                controller: _scrollController,
-                padding: const EdgeInsets.fromLTRB(_sidePadding, 10, _sidePadding, 16),
-                gap: 8,
-                header: IgnorePointer(
-                  ignoring: _approved || _isSaving,
-                  child: AddedItemsHeader(
-                    onScanPressed: () => _scanAndAddLine(session.companyId),
-                    onSearchPressed: () => _openProductPicker(session.companyId),
-                    searchController: _searchController,
-                    onSearchChanged: () => setState(() {}),
-                    shownCount: shown.length,
-                    totalCount: _lines.length,
-                    filters: _varianceChips(),
+          ),
+          if (_errorMessage case final message?)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: BannerCard(tone: AppTone.danger, icon: Icons.error_outline_rounded, title: message),
+            ),
+          Expanded(
+            child: GroupedListView(
+              controller: _scrollController,
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
+              header: IgnorePointer(
+                ignoring: locked,
+                child: AddedItemsHeader(
+                  controller: entryController,
+                  onChanged: () => setState(() {}),
+                  onSubmitted: (_) => submitEntry(session.companyId, hasMatches: shown.isNotEmpty),
+                  onScan: () => scanProducts(session.companyId),
+                  onFindProducts: () => findProducts(session.companyId),
+                  shownCount: shown.length,
+                  totalCount: _lines.length,
+                  filters: SegmentedTabs(
+                    labels: [
+                      'All ${_lines.length}',
+                      for (final (variance, label) in _filters.skip(1)) '$label ${_count(variance)}',
+                    ],
+                    selected: _filters.indexWhere((filter) => filter.$1 == _filter),
+                    onChanged: (index) => setState(() => _filter = _filters[index].$1),
                   ),
                 ),
-                itemCount: shown.length,
-                itemBuilder: (_, position) {
-                  final line = shown[position];
-                  return IgnorePointer(
-                    ignoring: _approved || _isSaving,
-                    child: StockCountLineCard(
-                      line: line,
-                      isLatest: _isSame(line, _latest),
-                      onQtyChanged: (qty) => _changeQty(line, qty),
-                      onRemove: () => _removeLine(line),
-                    ),
-                  );
-                },
               ),
+              heading: StockCountLineCard.heading,
+              itemCount: shown.length,
+              itemBuilder: (_, position, place) {
+                final line = shown[position];
+                return IgnorePointer(
+                  key: ValueKey('${line.productTypeCode}_${line.productCode}'),
+                  ignoring: locked,
+                  child: StockCountLineCard(
+                    line: line,
+                    place: place,
+                    isLatest: _isSame(line, _latest),
+                    onQtyChanged: (qty) => _changeQty(line, qty),
+                    onRemove: () => _removeLine(line),
+                  ),
+                );
+              },
+              footer: shown.isEmpty ? null : const AddedItemsHint(),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
       bottomBar: _isSaving
-          ? const Center(heightFactor: 1.5, child: CircularProgressIndicator())
+          ? const SizedBox(height: 48, child: Center(child: CircularProgressIndicator()))
           : _approved
-          ? FilledButton(onPressed: () => _updateStock(session), child: const Text('Update stock'))
-          : Row(
+          ? BottomActions(
+              children: [FilledButton(onPressed: () => _updateStock(session), child: const Text('Update stock'))],
+            )
+          : BottomActions(
               children: [
-                Expanded(child: OutlinedButton(onPressed: () => _submit(session), child: const Text('Save'))),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: FilledButton(onPressed: () => _reviewVariance(session), child: const Text('Review variance')),
+                OutlinedButton(
+                  onPressed: _lines.isEmpty ? null : () => _submit(session),
+                  child: const Text('Save draft'),
+                ),
+                FilledButton(
+                  onPressed: _lines.isEmpty ? null : () => _reviewVariance(session),
+                  child: Text(toCheck == 0 ? 'Review' : 'Review $toCheck'),
                 ),
               ],
             ),
     );
   }
 
-  static const _sidePadding = 12.0;
+  static const _filters = [
+    (null, 'All'),
+    (Variance.short, 'Short'),
+    (Variance.excess, 'Excess'),
+    (Variance.match, 'Match'),
+  ];
 
-  /// Where the toast sits: just above the bottom buttons.
-  static const _toastBottom = 80.0;
+  int _count(Variance? variance) => _lines.where((line) => varianceOf(line) == variance).length;
 
   String _warehouseLabel(String companyId) {
     final code = _warehouseCode ?? '';
@@ -273,39 +286,11 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> {
     return match.isEmpty ? code : '${match.first.code} · ${match.first.description}';
   }
 
-  Widget _varianceChips() {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (final (value, label) in const [
-            (null, 'All'),
-            (Variance.short, 'Short'),
-            (Variance.excess, 'Excess'),
-            (Variance.match, 'Match'),
-          ])
-            Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: ChoiceChip(
-                showCheckmark: false,
-                labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-                label: Text(
-                  '$label ${value == null ? _lines.length : _lines.where((l) => varianceOf(l) == value).length}',
-                ),
-                selected: _filter == value,
-                onSelected: (_) => setState(() => _filter = value),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
   /// The lines that pass the search and the variance filter, newest first.
   List<StockCountLine> _shownLines() => [
     for (final line in _lines.reversed)
       if ((_filter == null || varianceOf(line) == _filter) &&
-          matchesItemSearch(_searchController.text, [line.productTitle, line.productCode, line.barcode]))
+          matchesItemSearch(entryController.text, [line.productTitle, line.productCode, line.barcode]))
         line,
   ];
 
@@ -330,7 +315,7 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> {
       icon: Icons.delete_outline_rounded,
       title: 'Item removed',
       message: removed.productTitle,
-      bottom: _toastBottom,
+      bottom: ProductEntry.toastBottom,
       onUndo: () {
         // Too late once the count is being saved. If the item was scanned
         // again in the meantime, the new line stands.
@@ -341,50 +326,41 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> {
     );
   }
 
-  Widget _shell(Widget body, {Widget? bottomBar}) {
+  Widget _shell(Widget body, {String? subtitle, Widget? status, Widget? bottomBar}) {
     return AppPageScaffold(
       currentPath: '/stock-counts',
-      eyebrow: 'Stock count',
-      title: widget.isEditing ? 'Edit Stock Count' : 'New Stock Count',
+      title: 'Stock count',
+      subtitle: subtitle ?? widget.stockcntId ?? 'New',
+      status: status,
       showBack: true,
+      showBottomNav: false,
       bottomBar: bottomBar,
       body: body,
     );
   }
 
-  Future<void> _scanAndAddLine(String companyId) async {
-    final scanner = ref.read(barcodeScannerServiceProvider);
-    final barcode = await scanner.scan(context);
-    if (barcode == null) return;
+  @override
+  String get scanTitle => 'Scan to count';
 
-    try {
-      final product = await ref.read(findProductByBarcodeUsecaseProvider)(companyId: companyId, barcode: barcode);
-      if (!mounted) return;
-      if (product == null) {
-        setState(() => _errorMessage = 'No product found for barcode $barcode');
-        return;
-      }
+  @override
+  Iterable<String> get addedBarcodes => _lines.map((line) => line.barcode);
 
-      final line = _addOrMergeProduct(product);
-      showAppToast(
-        context,
-        title: line.countQty == 1 ? 'Item added' : 'Item added · qty ${formatQty(line.countQty)}',
-        message: line.productTitle,
-        bottom: _toastBottom,
-      );
-    } catch (error) {
-      if (!mounted) return;
-      setState(() => _errorMessage = 'Failed to look up product: $error');
-    }
-  }
+  @override
+  void showEntryProblem(String message) => setState(() => _errorMessage = message);
 
-  void _openProductPicker(String companyId) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => ProductPickerPage(companyId: companyId, onProductSelected: _addOrMergeProduct),
-      ),
-    );
-  }
+  @override
+  ScannedItem addProduct(Product product) => _scanned(_addOrMergeProduct(product));
+
+  ScannedItem _scanned(StockCountLine line) => ScannedItem(
+    id: '${line.productTypeCode}_${line.productCode}',
+    title: line.productTitle.isEmpty ? line.productCode : line.productTitle,
+    detail: line.productCode,
+    qty: line.countQty,
+    setQty: (qty) {
+      _changeQty(line, qty);
+      return _scanned(line.copyWith(countQty: qty));
+    },
+  );
 
   /// Counts one more of [product], from a scan or the product search. The line
   /// moves to the top of the list, also when the product was already there.
@@ -409,7 +385,7 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> {
       _lines.add(line);
       _latest = line;
       // Otherwise the new item could be hidden.
-      _searchController.clear();
+      entryController.clear();
       _filter = null;
     });
     if (existing == null) _refreshOnHand([line]);
@@ -450,10 +426,6 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> {
   }
 
   Future<void> _reviewVariance(AuthSession session) async {
-    if (_lines.isEmpty) {
-      setState(() => _errorMessage = 'Add at least one line to save this count.');
-      return;
-    }
     setState(() {
       _isSaving = true;
       _errorMessage = null;
@@ -467,10 +439,14 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> {
     });
     if (!ok) return;
 
-    final confirmed = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => VarianceReviewSheet(lines: List.of(_lines), warehouse: _warehouseCode!),
+    final confirmed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => VarianceReviewPage(
+          lines: List.of(_lines),
+          document: '${_savedId ?? 'New'} · ${_warehouseCode!}',
+          warehouse: _warehouseCode!,
+        ),
+      ),
     );
     if (confirmed != true || !mounted) return;
 
@@ -567,14 +543,6 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> {
   }
 
   Future<void> _submit(AuthSession session) async {
-    final formValid = _formKey.currentState?.validate() ?? true;
-    if (!formValid) return;
-
-    if (_lines.isEmpty) {
-      setState(() => _errorMessage = 'Add at least one line to save this count.');
-      return;
-    }
-
     setState(() {
       _isSaving = true;
       _errorMessage = null;

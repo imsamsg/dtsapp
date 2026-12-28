@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:dtsretail_app/features/product/presentation/widgets/product_card.dart';
+import 'package:dtsretail_app/features/product/presentation/widgets/product_row.dart';
+import 'package:dtsretail_app/core/widgets/scanned_items_panel.dart';
 import 'package:dtsretail_app/core/api/api_exception.dart';
 import 'package:dtsretail_app/core/services/barcode_scanner_service.dart';
 import 'package:dtsretail_app/core/widgets/app_error_view.dart';
@@ -71,6 +75,13 @@ class _FakeBarcodeScannerService implements BarcodeScannerService {
 
   @override
   Future<String?> scan(BuildContext context) async => barcode;
+
+  @override
+  Future<void> scanMany(
+    BuildContext context, {
+    required String title,
+    required Future<ScanOutcome> Function(String code) onCode,
+  }) async => onCode(barcode!);
 }
 
 void main() {
@@ -133,7 +144,17 @@ void main() {
           authStateProvider.overrideWith((ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container))),
           barcodeScannerServiceProvider.overrideWithValue(_FakeBarcodeScannerService('2007786553')),
         ],
-        child: const MaterialApp(home: ProductListPage()),
+        child: MaterialApp.router(
+          routerConfig: GoRouter(
+            initialLocation: '/products',
+            routes: [
+              GoRoute(
+                path: '/products',
+                builder: (_, state) => ProductListPage(initialSearch: state.uri.queryParameters['barcode']),
+              ),
+            ],
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -224,6 +245,32 @@ void main() {
     expect(repo.lastSortDirection, 'asc');
   });
 
+  testWidgets('results switch between list and cards', (tester) async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          productRepositoryProvider.overrideWithValue(_FakeProductRepository()),
+          authStateProvider.overrideWith((ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container))),
+        ],
+        child: const MaterialApp(home: ProductListPage(initialSearch: 'garden')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(ProductRow), findsOneWidget);
+    expect(find.byType(ProductCard), findsNothing);
+
+    await tester.tap(find.byTooltip('Show as cards'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProductCard), findsOneWidget);
+    expect(find.byType(ProductRow), findsNothing);
+
+    await tester.tap(find.byTooltip('Show as list'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProductRow), findsOneWidget);
+  });
+
   testWidgets('scrolling near the bottom loads the next page', (tester) async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -255,7 +302,7 @@ void main() {
     // the offset must exceed the grid's full scroll extent at the test
     // viewport's default size (~5865px for 20 two-column cards) plus the
     // 300px near-bottom threshold in _onScroll. -10000 comfortably clears it.
-    await tester.drag(find.byType(ListView), const Offset(0, -10000));
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -10000));
     await tester.pumpAndSettle();
 
     expect(repo.callCount, greaterThan(callsBeforeScroll));
@@ -282,7 +329,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final callsBeforeRefresh = repo.callCount;
-    await tester.fling(find.byType(ListView), const Offset(0, 300), 1000);
+    await tester.fling(find.byType(CustomScrollView), const Offset(0, 300), 1000);
     await tester.pumpAndSettle();
 
     expect(repo.callCount, greaterThan(callsBeforeRefresh));

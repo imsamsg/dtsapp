@@ -6,9 +6,11 @@ import '../../../../core/api/api_exception.dart';
 import '../../../../core/widgets/app_error_view.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
-import '../../../../shared/widgets/info_section_card.dart';
-import '../../../../shared/widgets/panel_columns.dart';
+import '../../../../shared/widgets/grouped_list.dart';
+import '../../../../shared/widgets/totals_panel.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
+import '../../../pos_shift/presentation/shift_format.dart';
+import '../../domain/entities/stock_count.dart';
 import '../../domain/entities/stock_count_line.dart';
 import '../providers/stock_count_providers.dart';
 import '../widgets/stock_count_status_chip.dart';
@@ -54,69 +56,38 @@ class StockCountDetailPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = context.tokens;
     final args = (companyId: companyId, branchId: branchId, stockcntId: stockcntId);
     final detailAsync = ref.watch(stockCountDetailProvider(args));
-    final isOpen = detailAsync.asData?.value.isOpen ?? false;
-    final isApproved = detailAsync.asData?.value.status == 'APPROVED';
+    final count = detailAsync.asData?.value;
     final editPath = '/stock-counts/new?companyId=$companyId&branchId=$branchId&stockcntId=$stockcntId';
 
     return AppPageScaffold(
       currentPath: '/stock-counts',
-      eyebrow: 'Stock count',
       title: stockcntId,
+      subtitle: count == null ? 'Stock count' : '${count.whseCode} · Updated ${formatStamp(count.dateUpdated)}',
+      status: count == null ? null : StockCountStatusChip(status: count.status),
       showBack: true,
-      trailing: [
-        if (isOpen)
-          AppHeaderAction(
-            icon: Icons.edit_outlined,
-            label: 'Edit',
-            onPressed: () => context.push(editPath),
-          ),
-      ],
-      bottomBar: isOpen
-          ? FilledButton(onPressed: () => context.push(editPath), child: const Text('Review & submit'))
-          : isApproved
-          ? FilledButton(onPressed: () => _updateStock(context, ref), child: const Text('Update stock'))
-          : null,
+      bottomBar: switch (count) {
+        StockCount(isOpen: true) => BottomActions(
+          children: [
+            FilledButton(onPressed: () => context.push(editPath), child: const Text('Continue count')),
+          ],
+        ),
+        StockCount(status: 'APPROVED') => BottomActions(
+          children: [
+            FilledButton(onPressed: () => _updateStock(context, ref), child: const Text('Update stock')),
+          ],
+        ),
+        _ => null,
+      },
       body: detailAsync.when(
-        data: (stockCount) {
-          final variance = stockCount.totalVarQty;
-          final banner = _StatusBanner(status: stockCount.status, isOpen: stockCount.isOpen);
-          final details = InfoSectionCard(
-            title: 'Details',
-            rows: [
-              ('Warehouse', stockCount.whseCode),
-              ('Last updated', stockCount.dateUpdated),
-              ('Total variance', variance.toStringAsFixed(1)),
-            ],
-          );
-          final stats = Row(
-            children: [
-              Expanded(child: _Stat(label: 'Lines', value: '${stockCount.lines.length}')),
-              const SizedBox(width: 12),
-              Expanded(child: _Stat(label: 'Counted units', value: stockCount.totalCountQty.toStringAsFixed(0))),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _Stat(
-                  label: 'Variance',
-                  value: variance.toStringAsFixed(0),
-                  color: variance == 0 ? t.text : t.warningFg,
-                ),
-              ),
-            ],
-          );
-          return ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              PanelColumns(left: [banner, stats], right: [details], single: [banner, details, stats]),
-              const SizedBox(height: 20),
-              SectionHeading('Lines', trailing: '${stockCount.lines.length}'),
-              const SizedBox(height: 12),
-              CardGrid(children: [for (final line in stockCount.lines) _LineRow(line: line)]),
-            ],
-          );
-        },
+        data: (count) => GroupedListView(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 20),
+          header: _Summary(count: count),
+          heading: _LineRow.heading,
+          itemCount: count.lines.length,
+          itemBuilder: (_, index, place) => _LineRow(line: count.lines[index], place: place),
+        ),
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => AppErrorView(
           message: error is ApiException ? error.message : 'An unexpected error occurred.',
@@ -127,75 +98,141 @@ class StockCountDetailPage extends ConsumerWidget {
   }
 }
 
-/// Prominent, color-coded banner surfacing the stock count's current status
-/// — the edit flow only allows editing while OPEN, so this must be
-/// unmistakable before the user attempts to edit.
-class _StatusBanner extends StatelessWidget {
-  const _StatusBanner({required this.status, required this.isOpen});
+class _Summary extends StatelessWidget {
+  const _Summary({required this.count});
 
-  final String status;
-  final bool isOpen;
+  final StockCount count;
 
   @override
   Widget build(BuildContext context) {
-    return BannerCard(
-      tone: stockCountStatusTone(status),
-      icon: isOpen ? Icons.lock_open_rounded : Icons.lock_outline_rounded,
-      title: 'STATUS: $status',
-      message: isOpen ? 'This count can still be edited.' : 'This count is locked and can no longer be edited.',
-    );
-  }
-}
-
-class _Stat extends StatelessWidget {
-  const _Stat({required this.label, required this.value, this.color});
-
-  final String label;
-  final String value;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return AppCard(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(value, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: color ?? t.text)),
-          const SizedBox(height: 4),
-          Text(label, style: TextStyle(fontSize: 12, color: t.muted)),
+    double units(Variance variance) => count.lines
+        .where((line) => varianceOf(line) == variance)
+        .fold(0, (sum, line) => sum + line.variance!.abs());
+    final toCheck = count.lines
+        .where((line) => const [Variance.short, Variance.excess].contains(varianceOf(line)))
+        .length;
+    final short = units(Variance.short);
+    final excess = units(Variance.excess);
+    // The lines are what the user sees, so the totals add up from them. A
+    // count saved without system quantities only has the server's figure.
+    final net = count.lines.every((line) => line.variance != null) ? excess - short : count.totalVarQty;
+    final counted = count.lines.fold<double>(0, (sum, line) => sum + line.countQty);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TotalsPanel(
+          totals: [
+            (key: null, label: 'Items', value: '${count.lines.length}'),
+            (key: null, label: 'Counted', value: formatQty(counted)),
+            (key: null, label: 'To check', value: '$toCheck'),
+            (key: null, label: 'Net units', value: formatSignedQty(net)),
+          ],
+        ),
+        if (toCheck > 0) ...[
+          const SizedBox(height: 8),
+          BannerCard(
+            tone: AppTone.danger,
+            icon: Icons.warning_amber_rounded,
+            title: toCheck == 1 ? '1 product does not match' : '$toCheck products do not match',
+            message: short > 0 && excess > 0
+                ? 'Short ${formatQty(short)} and excess ${formatQty(excess)}, so the net is ${formatSignedQty(net)}.'
+                : short > 0
+                ? 'Short ${formatQty(short)}.'
+                : 'Excess ${formatQty(excess)}.',
+          ),
         ],
-      ),
+        if (!count.isOpen && count.status != 'APPROVED') ...[
+          const SizedBox(height: 8),
+          const BannerCard(
+            tone: AppTone.neutral,
+            icon: Icons.lock_outline_rounded,
+            title: 'This count is locked and can no longer be edited.',
+          ),
+        ],
+        const SizedBox(height: 14),
+        SectionHeading('Items', trailing: '${count.lines.length}'),
+        const SizedBox(height: 8),
+      ],
     );
   }
 }
 
 class _LineRow extends StatelessWidget {
-  const _LineRow({required this.line});
+  const _LineRow({required this.line, required this.place});
 
   final StockCountLine line;
+  final RowPlace place;
+
+  static const heading = Row(
+    children: [
+      Expanded(child: Text('Product')),
+      RowCell(width: 150, child: Text('Code')),
+      RowCell(width: 90, end: true, child: Text('System')),
+      RowCell(width: 90, end: true, child: Text('Counted')),
+      RowCell(width: 110, end: true, child: Text('Difference')),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
-    return AppCard(
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    final muted = TextStyle(color: context.tokens.muted, fontSize: 12);
+    final title = Text(
+      line.productTitle.isEmpty ? line.productCode : line.productTitle,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(fontSize: 14, height: 1.25, fontWeight: FontWeight.w700),
+    );
+    final counted = Text(
+      formatQty(line.countQty),
+      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+    );
+    return GroupedRow(
+      first: place.first,
+      last: place.last,
+      child: place.wide
+          ? Row(
               children: [
-                Text(line.productTitle, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                const SizedBox(height: 2),
-                Text(line.productCode, style: TextStyle(color: t.muted, fontSize: 12)),
-                if (line.compQty != null) ...[const SizedBox(height: 6), VarianceBadge(line: line)],
+                Expanded(child: title),
+                RowCell(
+                  width: 150,
+                  child: Text(line.productCode, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
+                ),
+                RowCell(
+                  width: 90,
+                  end: true,
+                  child: Text(line.compQty == null ? '–' : formatQty(line.compQty!), style: muted),
+                ),
+                RowCell(width: 90, end: true, child: counted),
+                RowCell(width: 110, end: true, child: VarianceLabel(line: line, pill: true)),
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      title,
+                      const SizedBox(height: 2),
+                      Text(
+                        line.compQty == null
+                            ? line.productCode
+                            : '${line.productCode} · System ${formatQty(line.compQty!)}',
+                        style: muted,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    counted,
+                    if (line.compQty != null) ...[const SizedBox(height: 2), VarianceLabel(line: line, pill: true)],
+                  ],
+                ),
               ],
             ),
-          ),
-          Text('Qty: ${line.countQty}', style: const TextStyle(fontWeight: FontWeight.w700)),
-        ],
-      ),
     );
   }
 }

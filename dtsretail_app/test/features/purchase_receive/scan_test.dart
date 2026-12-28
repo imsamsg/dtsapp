@@ -47,7 +47,7 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Use 1 line(s)'));
+    await tester.tap(find.text('Use 1 line'));
     await tester.pumpAndSettle();
 
     expect(result, {lines[1].key: 5.0});

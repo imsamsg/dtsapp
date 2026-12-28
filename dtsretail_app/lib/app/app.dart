@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/storage/display_storage.dart';
 import '../core/storage/theme_mode_storage.dart';
 import '../features/notifications/presentation/widgets/push_listener.dart';
 import '../features/server_status/server_status_banner.dart';
@@ -19,10 +20,17 @@ class DtsRetailApp extends ConsumerWidget {
     final router = ref.watch(routerProvider);
     final themeMode = ref.watch(themeModeProvider);
     ref.listen(themeModeProvider, (_, mode) => ref.read(themeModeStorageProvider).asData?.value.save(mode));
+    ref.listen(rowSizeProvider, (_, size) => ref.read(displayStorageProvider).asData?.value.saveRowSize(size));
+    ref.listen(productViewProvider, (_, view) => ref.read(displayStorageProvider).asData?.value.saveProductView(view));
+    ref.listen(
+      sideMenuFoldedProvider,
+      (_, folded) => ref.read(displayStorageProvider).asData?.value.saveMenuFolded(folded),
+    );
+    final rowSize = ref.watch(rowSizeProvider);
     return MaterialApp.router(
       title: 'DTS Retail',
-      theme: appThemeLight,
-      darkTheme: appThemeDark,
+      theme: appThemeLight.withRows(rowSize),
+      darkTheme: appThemeDark.withRows(rowSize),
       themeMode: themeMode,
       scrollBehavior: const KeyboardHidingScrollBehavior(),
       // Status bar icons follow the theme; no screen sets them itself.

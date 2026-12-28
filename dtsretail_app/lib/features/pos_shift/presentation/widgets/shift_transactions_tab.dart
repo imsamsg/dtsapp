@@ -54,7 +54,7 @@ class _ShiftTransactionsTabState extends ConsumerState<ShiftTransactionsTab> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
           child: AppSearchField(
             fieldKey: const Key('shift_transaction_search'),
             hint: 'Receipt, code, barcode or title',
@@ -100,7 +100,7 @@ class _ShiftTransactionsTabState extends ConsumerState<ShiftTransactionsTab> {
     final total = matches.fold(0.0, (sum, bill) => sum + bill.total);
     return CardListView(
       key: const PageStorageKey('shift_transactions'),
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
       gap: 8,
       equalHeight: false,
       header: _ResultLine(shown: matches.length, all: bills.length, total: total),

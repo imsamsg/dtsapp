@@ -16,6 +16,10 @@ enum AppTone { neutral, info, success, warning, danger, nett }
   };
 }
 
+/// A server status such as OPEN, written as "Open".
+String statusText(String status) =>
+    status.isEmpty ? status : status[0].toUpperCase() + status.substring(1).toLowerCase();
+
 class StatusPill extends StatelessWidget {
   const StatusPill({super.key, required this.label, this.tone = AppTone.neutral});
 
@@ -28,12 +32,14 @@ class StatusPill extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(AppRadii.pill),
+        borderRadius: BorderRadius.circular(AppRadii.small),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         child: Text(
           label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w600),
         ),
       ),
@@ -64,7 +70,7 @@ class AppCard extends StatelessWidget {
   const AppCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(16),
+    this.padding = const EdgeInsets.all(12),
     this.onTap,
     this.selected = false,
     this.tone,
@@ -123,7 +129,7 @@ class BannerCard extends StatelessWidget {
     final (bg, fg) = toneColors(context, tone);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(AppRadii.card),
@@ -345,12 +351,12 @@ class SegmentedTabs extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: () => onChanged(i),
         child: Container(
-          height: icons == null ? 40 : 54,
+          height: icons == null ? 40 : 48,
           alignment: Alignment.center,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (icons != null) ...[Icon(icons![i], size: 19, color: color), const SizedBox(height: 3)],
+              if (icons != null) ...[Icon(icons![i], size: 18, color: color), const SizedBox(height: 2)],
               Text(
                 labels[i],
                 maxLines: 1,
@@ -393,7 +399,7 @@ class TintedButton extends StatelessWidget {
     required this.onPressed,
     this.icon,
     this.tone = AppTone.info,
-    this.height = 52,
+    this.height = 48,
   });
 
   final String label;
@@ -414,14 +420,16 @@ class TintedButton extends StatelessWidget {
           foregroundColor: fg,
           disabledBackgroundColor: bg.withValues(alpha: .5),
           minimumSize: Size.fromHeight(height),
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (icon != null) ...[Icon(icon, size: 20), const SizedBox(width: 8)],
-            Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
+            if (icon != null) ...[Icon(icon, size: 20), const SizedBox(width: 6)],
+            Flexible(
+              child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1)),
+            ),
           ],
         ),
       ),

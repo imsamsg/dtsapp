@@ -38,10 +38,9 @@ class PosShiftLookupPage extends ConsumerWidget {
 
     return AppPageScaffold(
       currentPath: '/pos-shifts',
-      eyebrow: 'Shift detail',
       title: wanted == null ? 'Shift' : 'Shift #${wanted.shiftNo}',
       showBack: true,
-      showWarehouse: false,
+      subtitle: 'POS shift',
       body: found.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => AppErrorView(message: '$error', onRetry: retry),

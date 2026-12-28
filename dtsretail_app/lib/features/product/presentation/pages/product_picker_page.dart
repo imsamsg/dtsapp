@@ -8,30 +8,32 @@ import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
 import '../../../../shared/widgets/app_toast.dart';
 import '../../../../shared/widgets/empty_results_view.dart';
-import '../../../../shared/widgets/panel_columns.dart';
+import '../../../../shared/widgets/grouped_list.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/product_search_key.dart';
 import '../providers/product_list_notifier.dart';
-import '../widgets/product_picker_card.dart';
+import '../widgets/product_row.dart';
 
 class ProductPickerPage extends ConsumerStatefulWidget {
-  const ProductPickerPage({super.key, required this.companyId, required this.onProductSelected});
+  const ProductPickerPage({super.key, required this.companyId, required this.onProductSelected, this.initialSearch = ''});
 
   final String companyId;
   final void Function(Product) onProductSelected;
+
+  /// Searched for when the page opens.
+  final String initialSearch;
 
   @override
   ConsumerState<ProductPickerPage> createState() => _ProductPickerPageState();
 }
 
 class _ProductPickerPageState extends ConsumerState<ProductPickerPage> {
-  final _searchController = TextEditingController();
+  late final _searchController = TextEditingController(text: widget.initialSearch);
   final _scrollController = ScrollController();
-  String _submittedQuery = '';
+  late String _submittedQuery = widget.initialSearch;
   int _searchKey = ProductSearchKey.any;
   int _addedCount = 0;
   Timer? _debounce;
-
 
   @override
   void initState() {
@@ -71,47 +73,42 @@ class _ProductPickerPageState extends ConsumerState<ProductPickerPage> {
   void _selectProduct(Product product) {
     widget.onProductSelected(product);
     setState(() => _addedCount++);
-    showAppToast(context, title: 'Item added', message: product.productTitle, bottom: 52);
+    showAppToast(context, title: 'Item added', message: product.productTitle, bottom: 76);
   }
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
     return AppPageScaffold(
-      currentPath: '/stock-counts',
-      eyebrow: 'Add product',
-      title: 'Choose products',
+      currentPath: '/products',
+      title: 'Add products',
+      subtitle: 'Tap a product to add one of it',
       showBack: true,
-      bottomBar: _addedCount > 0
-          ? Text(
-              '$_addedCount added',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: t.primary, fontWeight: FontWeight.w700),
-            )
-          : null,
+      showBottomNav: false,
+      bottomBar: BottomActions(
+        children: [
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(_addedCount == 0 ? 'Done' : 'Done · $_addedCount added'),
+          ),
+        ],
+      ),
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-            child: BannerCard(
-              tone: AppTone.info,
-              icon: Icons.info_outline_rounded,
-              title: 'Products from your warehouse',
-              message: 'Tap a product to add it to your document. You can adjust quantities on the form.',
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-            child: PanelColumns(
-              left: [
-                AppSearchField(
-                  controller: _searchController,
-                  hint: 'Search products',
-                  onChanged: _onSearchChanged,
-                  onSubmitted: _submitSearch,
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: AppSearchField(
+                    controller: _searchController,
+                    hint: 'Title, code or barcode',
+                    onChanged: _onSearchChanged,
+                    onSubmitted: _submitSearch,
+                  ),
                 ),
+                const SizedBox(width: 8),
+                _searchKeyMenu(),
               ],
-              right: [_searchKeyDropdown()],
             ),
           ),
           Expanded(child: _buildResults()),
@@ -120,19 +117,36 @@ class _ProductPickerPageState extends ConsumerState<ProductPickerPage> {
     );
   }
 
-  Widget _searchKeyDropdown() {
-    return DropdownButtonFormField<int>(
+  Widget _searchKeyMenu() {
+    final t = context.tokens;
+    return PopupMenuButton<int>(
+      tooltip: 'Search by',
       initialValue: _searchKey,
-      isExpanded: true,
-      decoration: const InputDecoration(labelText: 'Search by'),
-      items: ProductSearchKey.labels.entries
-          .map((entry) => DropdownMenuItem(value: entry.key, child: Text(entry.value, overflow: TextOverflow.ellipsis)))
-          .toList(),
-      onChanged: (value) {
-        if (value == null) return;
-        setState(() => _searchKey = value);
-        if (_submittedQuery.isNotEmpty) _submitSearch(_submittedQuery);
-      },
+      onSelected: (value) => setState(() => _searchKey = value),
+      itemBuilder: (_) => [
+        for (final entry in ProductSearchKey.labels.entries)
+          PopupMenuItem(value: entry.key, child: Text(entry.value)),
+      ],
+      child: Container(
+        height: 48,
+        constraints: const BoxConstraints(maxWidth: 140),
+        padding: const EdgeInsets.only(left: 12, right: 8),
+        decoration: BoxDecoration(color: t.tint, borderRadius: BorderRadius.circular(AppRadii.control)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                ProductSearchKey.labels[_searchKey]!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: t.primary, fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+            ),
+            Icon(Icons.expand_more_rounded, size: 20, color: t.primary),
+          ],
+        ),
+      ),
     );
   }
 
@@ -162,14 +176,19 @@ class _ProductPickerPageState extends ConsumerState<ProductPickerPage> {
       return const EmptyResultsView(message: 'No products found.');
     }
 
-    return CardListView(
+    return GroupedListView(
       controller: _scrollController,
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
-      gap: 8,
+      heading: ProductRow.heading,
       itemCount: state.items.length,
-      itemBuilder: (_, index) {
+      itemBuilder: (_, index, place) {
         final product = state.items[index];
-        return ProductPickerCard(product: product, onTap: () => _selectProduct(product));
+        return ProductRow(
+          product: product,
+          place: place,
+          heroTag: '${product.heroTag}-picker',
+          showBarcode: true,
+          onTap: () => _selectProduct(product),
+        );
       },
       footer: state.isLoadingMore
           ? const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))

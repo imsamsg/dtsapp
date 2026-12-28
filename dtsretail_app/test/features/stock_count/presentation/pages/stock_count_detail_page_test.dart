@@ -15,6 +15,17 @@ const _line = StockCountLine(
   priceWithGst: 10,
   cost: 5,
   countQty: 3,
+  compQty: 4,
+);
+
+const _overLine = StockCountLine(
+  productCode: 'P002',
+  productTypeCode: 'BOOK',
+  productTitle: 'Other Product',
+  priceWithGst: 10,
+  cost: 5,
+  countQty: 6,
+  compQty: 5,
 );
 
 const _openCount = StockCount(
@@ -25,11 +36,11 @@ const _openCount = StockCount(
   status: 'OPEN',
   stockcntDate: '2020-08-02',
   whseCode: 'BBPOS',
-  totalItems: 1,
-  totalCountQty: 3,
-  totalVarQty: -1,
+  totalItems: 2,
+  totalCountQty: 9,
+  totalVarQty: 0,
   dateUpdated: '2020-08-02T10:00:00',
-  lines: [_line],
+  lines: [_line, _overLine],
 );
 
 class _FakeStockCountRepository implements StockCountRepository {
@@ -112,11 +123,14 @@ void main() {
     await tester.pumpWidget(buildPage(_FakeStockCountRepository()));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('OPEN'), findsWidgets);
-    expect(find.text('BBPOS'), findsOneWidget);
-    expect(find.text('-1.0'), findsOneWidget);
+    expect(find.text('Open'), findsOneWidget);
+    expect(find.textContaining('BBPOS'), findsOneWidget);
+    expect(find.text('Short 1'), findsOneWidget);
+    expect(find.text('Excess 1'), findsOneWidget);
+    // A net of zero does not hide the differences.
+    expect(find.text('2 products do not match'), findsOneWidget);
     expect(find.text('Existing Product'), findsOneWidget);
-    expect(find.text('Qty: 3.0'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
   });
 
   testWidgets('shows an error view on failure', (tester) async {
@@ -132,6 +146,6 @@ void main() {
     await tester.pumpWidget(buildPage(_FakeStockCountRepository()));
     await tester.pumpAndSettle();
 
-    expect(find.text('Edit'), findsOneWidget);
+    expect(find.text('Continue count'), findsOneWidget);
   });
 }

@@ -66,10 +66,10 @@ class ProductEditPage extends ConsumerWidget {
 
   Widget _shell(Widget body) => AppPageScaffold(
     currentPath: '/products',
-    eyebrow: productCode,
     title: 'Edit product',
+    subtitle: productCode,
     showBack: true,
-    showWarehouse: false,
+    showBottomNav: false,
     body: body,
   );
 }
@@ -360,16 +360,16 @@ class _EditFormState extends ConsumerState<_EditForm> {
     );
     return AppPageScaffold(
       currentPath: '/products',
-      eyebrow: _product.productCode,
       title: 'Edit product',
+      subtitle: _product.productCode,
       showBack: true,
-      showWarehouse: false,
+      showBottomNav: false,
       bottomBar: _saveBar(),
       body: Form(
         key: _formKey,
         // Not a lazy list: every box must exist for the form to check it.
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 20),
           child: PanelColumns(
             left: [card(ProductSection.image), card(ProductSection.basics), card(ProductSection.pricing)],
             right: [card(ProductSection.details), card(ProductSection.physical)],

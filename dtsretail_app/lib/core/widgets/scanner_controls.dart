@@ -3,8 +3,9 @@ import '../services/camera_access.dart';
 
 /// Close and light buttons over the camera preview.
 class ScannerTopBar extends StatelessWidget {
-  const ScannerTopBar({super.key, required this.onClose, required this.torchOn, required this.onTorch});
+  const ScannerTopBar({super.key, this.title = 'Scan barcode', required this.onClose, required this.torchOn, required this.onTorch});
 
+  final String title;
   final VoidCallback onClose;
   final bool torchOn;
 
@@ -28,11 +29,13 @@ class ScannerTopBar extends StatelessWidget {
       child: Row(
         children: [
           button(Icons.close_rounded, 'Close scanner', onClose),
-          const Expanded(
+          Expanded(
             child: Text(
-              'Scan barcode',
+              title,
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700),
             ),
           ),
           if (onTorch case final toggle?)
@@ -48,6 +51,86 @@ class ScannerTopBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// For a barcode the camera cannot read, or a phone with more cameras.
+class ScannerBottomBar extends StatelessWidget {
+  const ScannerBottomBar({super.key, required this.onType, required this.onSwitchCamera});
+
+  final VoidCallback onType;
+
+  /// Null hides the button.
+  final VoidCallback? onSwitchCamera;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget button(IconData icon, String label, VoidCallback onPressed) => TextButton.icon(
+      style: TextButton.styleFrom(
+        backgroundColor: const Color(0x99000000),
+        foregroundColor: Colors.white,
+        minimumSize: const Size(0, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+      ),
+      icon: Icon(icon, size: 20),
+      label: Text(label),
+      onPressed: onPressed,
+    );
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          button(Icons.keyboard_outlined, 'Type barcode', onType),
+          if (onSwitchCamera case final onSwitch?) button(Icons.cameraswitch_outlined, 'Switch camera', onSwitch),
+        ],
+      ),
+    );
+  }
+}
+
+/// Returns the typed barcode.
+class TypeBarcodeDialog extends StatefulWidget {
+  const TypeBarcodeDialog({super.key});
+
+  @override
+  State<TypeBarcodeDialog> createState() => _TypeBarcodeDialogState();
+}
+
+class _TypeBarcodeDialogState extends State<TypeBarcodeDialog> {
+  final _code = TextEditingController();
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final code = _code.text.trim();
+    if (code.isNotEmpty) Navigator.of(context).pop(code);
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Type barcode'),
+    content: TextField(
+      controller: _code,
+      autofocus: true,
+      keyboardType: TextInputType.visiblePassword,
+      autocorrect: false,
+      textInputAction: TextInputAction.done,
+      decoration: const InputDecoration(hintText: 'Numbers under the barcode'),
+      onSubmitted: (_) => _submit(),
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+      TextButton(onPressed: _submit, child: const Text('Use barcode')),
+    ],
+  );
 }
 
 /// Shown instead of the preview when the camera cannot be used.

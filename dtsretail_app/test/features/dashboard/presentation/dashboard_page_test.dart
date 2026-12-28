@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:dtsretail_app/shared/warehouse/warehouse.dart';
+import 'package:dtsretail_app/shared/warehouse/warehouse_providers.dart';
+import 'package:dtsretail_app/core/widgets/scanned_items_panel.dart';
 import 'package:dtsretail_app/core/services/barcode_scanner_service.dart';
 import 'package:dtsretail_app/features/authentication/domain/entities/auth_session.dart';
 import 'package:dtsretail_app/features/authentication/presentation/providers/auth_providers.dart';
@@ -25,6 +29,13 @@ class _FakeBarcodeScannerService implements BarcodeScannerService {
 
   @override
   Future<String?> scan(BuildContext context) async => barcode;
+
+  @override
+  Future<void> scanMany(
+    BuildContext context, {
+    required String title,
+    required Future<ScanOutcome> Function(String code) onCode,
+  }) async => onCode(barcode!);
 }
 
 class _FakePosShiftRepository implements PosShiftRepository {
@@ -64,6 +75,9 @@ List<Override> _overrides(ProviderContainer container, {BarcodeScannerService? s
     (ref, query) => const StockPickSearchResult(items: [], totalElements: 12, totalPages: 1),
   ),
   posShiftRepositoryProvider.overrideWithValue(_FakePosShiftRepository()),
+  warehousesProvider.overrideWith(
+    (ref, companyId) async => const [Warehouse(code: 'BBPOS', description: 'Main', branchCode: 'BAS1')],
+  ),
   dashboardOverviewProvider.overrideWith(
     (ref, query) async => <String, dynamic>{
       'pos': {'gross': 1250.5, 'bills': 31, 'stockAlerts': [{'code': 'P9', 'title': 'Glue stick', 'qty': 2}]},
@@ -78,6 +92,8 @@ List<Override> _overrides(ProviderContainer container, {BarcodeScannerService? s
 ];
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({'guided_tour_done_v1': true}));
+
   testWidgets('shows the greeting, live KPIs, session info and quick actions', (tester) async {
     await _phoneSurface(tester);
     final container = ProviderContainer();
@@ -94,25 +110,25 @@ void main() {
     expect(find.textContaining('Sam'), findsOneWidget);
 
     // KPIs come from the count/pick searches (7 and 12 open).
-    expect(find.text('Open counts'), findsOneWidget);
-    expect(find.text('7'), findsOneWidget);
-    expect(find.text('Open picks'), findsOneWidget);
-    expect(find.text('12'), findsOneWidget);
+    expect(find.text('Stock counts'), findsOneWidget);
+    expect(find.text('7 open'), findsOneWidget);
+    expect(find.text('Stock picks'), findsOneWidget);
+    expect(find.text('12 open'), findsOneWidget);
 
     expect(find.text('1,250.50'), findsOneWidget);
-    expect(find.text('45'), findsOneWidget);
-    expect(find.text('17'), findsOneWidget);
+    expect(find.text('31 bills'), findsOneWidget);
+    expect(find.text('45 units · 9 POs'), findsOneWidget);
+    expect(find.text('17 products'), findsOneWidget);
     // Not returned by the server, so a dash rather than a zero.
-    expect(find.text('—'), findsOneWidget);
+    expect(find.textContaining('—'), findsOneWidget);
     expect(find.text('Glue stick'), findsOneWidget);
 
-    expect(find.text('Quick actions'), findsOneWidget);
     expect(find.text('New count'), findsOneWidget);
     expect(find.text('New pick'), findsOneWidget);
-    expect(find.text('Receive stock'), findsOneWidget);
+    expect(find.text('Receive'), findsNWidgets(2));
   });
 
-  testWidgets('quick actions navigate via GoRouter', (tester) async {
+  testWidgets('a new count or pick asks for the warehouse, then opens', (tester) async {
     await _phoneSurface(tester);
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -121,8 +137,11 @@ void main() {
       initialLocation: '/dashboard',
       routes: [
         GoRoute(path: '/dashboard', builder: (context, state) => const DashboardPage()),
-        GoRoute(path: '/stock-counts', builder: (context, state) => const Scaffold(body: Text('Stock Counts Page'))),
-        GoRoute(path: '/stock-picks', builder: (context, state) => const Scaffold(body: Text('Stock Picks Page'))),
+        for (final kind in ['counts', 'picks'])
+          GoRoute(
+            path: '/stock-$kind/new',
+            builder: (context, state) => Scaffold(body: Text('$kind in ${state.uri.queryParameters['whseCode']}')),
+          ),
       ],
     );
 
@@ -133,14 +152,22 @@ void main() {
 
     await tester.tap(find.text('New count'));
     await tester.pumpAndSettle();
-    expect(find.text('Stock Counts Page'), findsOneWidget);
+    await tester.tap(find.text('Main'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start count'));
+    await tester.pumpAndSettle();
+    expect(find.text('counts in BBPOS'), findsOneWidget);
 
     router.go('/dashboard');
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('New pick'));
     await tester.pumpAndSettle();
-    expect(find.text('Stock Picks Page'), findsOneWidget);
+    await tester.tap(find.text('Main'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start pick'));
+    await tester.pumpAndSettle();
+    expect(find.text('picks in BBPOS'), findsOneWidget);
   });
 
   testWidgets('scanning a barcode navigates to Products and forwards the scanned barcode', (tester) async {
@@ -194,7 +221,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Quick actions'), findsOneWidget);
+    expect(find.text('New count'), findsOneWidget);
   });
 }
 

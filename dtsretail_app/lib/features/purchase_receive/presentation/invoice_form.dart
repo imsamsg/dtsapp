@@ -374,7 +374,7 @@ class _InvoiceFormState extends ConsumerState<InvoiceForm> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
           child: FilledButton(
             onPressed: _next,
             child: Text(widget.initial == null ? 'Next: add items' : 'Save and go to items'),

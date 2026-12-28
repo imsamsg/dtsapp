@@ -5,7 +5,7 @@ import 'package:dtsretail_app/features/product/domain/entities/product.dart';
 import 'package:dtsretail_app/features/product/domain/repository/product_repository.dart';
 import 'package:dtsretail_app/features/product/presentation/pages/product_picker_page.dart';
 import 'package:dtsretail_app/features/product/presentation/providers/product_providers.dart';
-import 'package:dtsretail_app/features/product/presentation/widgets/product_picker_card.dart';
+import 'package:dtsretail_app/features/product/presentation/widgets/product_row.dart';
 
 Product _product(String code, {String title = 'Product'}) {
   return Product(
@@ -95,7 +95,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.lastSearchKey, 0);
 
-    await tester.tap(find.byType(DropdownButtonFormField<int>));
+    await tester.tap(find.byTooltip('Search by'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Barcode').last);
     await tester.pumpAndSettle();
@@ -114,13 +114,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byType(ProductPickerCard));
+    await tester.tap(find.byType(ProductRow));
     await tester.pump();
 
     expect(selected, hasLength(1));
     expect(selected.single.productCode, 'P001');
     // Still on the picker — the result card is still visible, nothing popped.
-    expect(find.byType(ProductPickerCard), findsOneWidget);
+    expect(find.byType(ProductRow), findsOneWidget);
   });
 
   testWidgets('the app bar counter increments with each selection', (tester) async {
@@ -135,11 +135,11 @@ void main() {
 
     expect(find.textContaining('added'), findsNothing);
 
-    await tester.tap(find.byType(ProductPickerCard));
+    await tester.tap(find.byType(ProductRow));
     await tester.pump();
     await tester.pump(const Duration(seconds: 2)); // let the SnackBar auto-dismiss
 
-    expect(find.text('1 added'), findsOneWidget);
+    expect(find.text('Done · 1 added'), findsOneWidget);
   });
 
   testWidgets('shows an empty state when no products match', (tester) async {

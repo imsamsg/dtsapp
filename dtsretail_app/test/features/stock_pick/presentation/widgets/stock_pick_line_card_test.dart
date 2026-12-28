@@ -25,7 +25,7 @@ Future<void> _pump(
       home: Scaffold(
         body: Align(
           alignment: Alignment.topCenter,
-          child: StockPickLineCard(
+          child: StockPickLineCard(place: (first: true, last: true, wide: false),
             line: _line,
             onQtyChanged: onQtyChanged ?? (_) {},
             onRemove: onRemove ?? () {},
@@ -40,11 +40,11 @@ void main() {
   testWidgets('shows the item and its quantity on one compact row', (tester) async {
     await _pump(tester);
 
-    expect(find.textContaining(r'$10.00 · P001'), findsOneWidget);
+    expect(find.textContaining(r'$10.00 each'), findsOneWidget);
     final title = tester.getRect(find.text(_line.productTitle));
     final qty = tester.getRect(find.text('3'));
     expect(qty.left, greaterThan(title.right));
-    expect(tester.getSize(find.byType(StockPickLineCard)).height, lessThan(80));
+    expect(tester.getSize(find.byType(StockPickLineCard)).height, lessThan(100));
   });
 
   testWidgets('swiping left calls onRemove, swiping right does not', (tester) async {

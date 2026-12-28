@@ -21,6 +21,7 @@ class OrderLineTile extends StatelessWidget {
     required this.onTap,
     this.selected,
     this.showProduct = true,
+    this.showOrder = true,
   });
 
   final PoLine line;
@@ -33,6 +34,9 @@ class OrderLineTile extends StatelessWidget {
 
   /// Off when every line shown is the same product.
   final bool showProduct;
+
+  /// Off when the order is named above the lines.
+  final bool showOrder;
 
   @override
   Widget build(BuildContext context) {
@@ -47,11 +51,14 @@ class OrderLineTile extends StatelessWidget {
         child: Row(
           children: [
             if (selected case final selected?) ...[
-              Icon(
-                selected ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
-                color: blocked ? t.border : (selected ? t.primary : t.muted),
-                semanticLabel: selected ? 'Selected' : 'Not selected',
-              ),
+              if (blocked)
+                Icon(Icons.lock_outline_rounded, size: 20, color: t.muted, semanticLabel: 'Not available')
+              else
+                Icon(
+                  selected ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
+                  color: selected ? t.primary : t.muted,
+                  semanticLabel: selected ? 'Selected' : 'Not selected',
+                ),
               const SizedBox(width: 10),
             ],
             Expanded(
@@ -66,7 +73,9 @@ class OrderLineTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    blockedReason ?? (showProduct ? '${line.prodCode} · ${line.docNo}' : 'Line ${line.lineNo}'),
+                    blockedReason ?? (showProduct
+                            ? [line.prodCode, if (showOrder) line.docNo].join(' · ')
+                            : 'Line ${line.lineNo}'),
                     style: TextStyle(color: blocked ? t.warningFg : t.muted, fontSize: 12),
                   ),
                 ],

@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:dtsretail_app/core/widgets/scanned_items_panel.dart';
 import 'package:dtsretail_app/core/services/barcode_scanner_service.dart';
 import 'package:dtsretail_app/features/authentication/domain/entities/auth_session.dart';
 import 'package:dtsretail_app/features/authentication/presentation/providers/auth_providers.dart';
@@ -109,6 +110,13 @@ class _FakeBarcodeScannerService implements BarcodeScannerService {
 
   @override
   Future<String?> scan(BuildContext context) async => barcode;
+
+  @override
+  Future<void> scanMany(
+    BuildContext context, {
+    required String title,
+    required Future<ScanOutcome> Function(String code) onCode,
+  }) async => onCode(barcode);
 }
 
 class _FakeProductRepository implements ProductRepository {
@@ -250,7 +258,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Increase quantity'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.text('Save pick'));
       await tester.pumpAndSettle();
 
       expect(find.text('detail: 4.0'), findsOneWidget);
@@ -278,9 +286,9 @@ void main() {
 
       await tester.tap(find.text('Open form'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Scan barcode'));
+      await tester.tap(find.text('Scan'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.text('Save pick'));
       await tester.pumpAndSettle();
 
       expect(find.text('list: IP_NEW=1.0'), findsOneWidget);
@@ -303,7 +311,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('No warehouse was selected. Please start again from Stock Picks.'), findsOneWidget);
-      expect(find.text('Save'), findsNothing);
+      expect(find.text('Save pick'), findsNothing);
       expect(fakeRepo.createCalls, isEmpty);
     });
 
@@ -324,13 +332,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('New Stock Pick'), findsOneWidget);
+      expect(find.text('Stock pick'), findsOneWidget);
       expect(find.textContaining('BBPOS · Main Warehouse'), findsOneWidget);
 
-      await tester.tap(find.text('Save'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Add at least one line to save this pick.'), findsOneWidget);
+      final save = find.ancestor(of: find.text('Save pick'), matching: find.bySubtype<ButtonStyleButton>());
+      expect(tester.widget<ButtonStyleButton>(save).enabled, isFalse);
       expect(fakeRepo.createCalls, isEmpty);
     });
 
@@ -370,10 +376,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Existing Product'), findsOneWidget);
-      expect(find.text('Edit Stock Pick'), findsOneWidget);
+      expect(find.text('Stock pick'), findsOneWidget);
       expect(find.textContaining('BBPOS · Main Warehouse'), findsOneWidget);
 
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.text('Save pick'));
       await tester.pumpAndSettle();
 
       expect(fakeRepo.updateCalls, hasLength(1));
@@ -401,8 +407,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('This pick has already been CLOSED and can no longer be edited.'), findsOneWidget);
-      expect(find.text('Save'), findsNothing);
-      expect(find.text('Scan barcode'), findsNothing);
+      expect(find.text('Save pick'), findsNothing);
+      expect(find.text('Scan'), findsNothing);
       expect(fakeRepo.updateCalls, isEmpty);
     });
 
@@ -426,21 +432,32 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Scan barcode'));
+      await tester.tap(find.text('Scan'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('Item added'), findsOneWidget);
       expect(_inCard('Scanned Product'), findsOneWidget);
       expect(_total('total_qty', '1'), findsOneWidget);
 
-      await tester.tap(find.text('Scan barcode'));
+      await tester.tap(find.text('Scan'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('Item added · qty 2'), findsOneWidget);
       expect(_inCard('Scanned Product'), findsOneWidget);
       expect(_total('total_items', '1'), findsOneWidget);
       expect(_total('total_qty', '2'), findsOneWidget);
       expect(_total('total_price', r'$24.00'), findsOneWidget);
+    });
+
+    testWidgets('a barcode sent by a hardware scanner adds the item and empties the box', (tester) async {
+      final repo = await _pumpEdit(tester);
+      final box = find.byKey(const Key('filter_items'));
+      await tester.enterText(box, '1234567890');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Item added'), findsOneWidget);
+      expect(_titles(tester), ['Scanned Product', 'Second Product', 'Existing Product']);
+      expect(tester.widget<TextField>(box).controller!.text, isEmpty);
+      expect(repo.updateCalls, isEmpty);
     });
 
     testWidgets('picking the same product twice via the picker merges into one line', (tester) async {
@@ -462,12 +479,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Search product'));
+      // Nothing added matches, so the search offers all products.
+      await tester.enterText(find.byKey(const Key('filter_items')), 'anything');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Search all products for "anything"'));
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.byType(TextField), 'anything');
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.pumpAndSettle();
 
       await tester.tap(find.text('Scanned Product').first);
       await tester.pump();
@@ -477,7 +494,7 @@ void main() {
       await tester.pump();
       expect(tester.takeException(), isNull);
 
-      await tester.tap(find.text('Back'));
+      await tester.tap(find.text('Done · 2 added'));
       await tester.pumpAndSettle();
 
       expect(_inCard('Scanned Product'), findsOneWidget);
@@ -495,7 +512,7 @@ void main() {
       // The totals stay those of the whole pick.
       expect(_total('total_items', '2'), findsOneWidget);
 
-      await tester.tap(find.text('Scan barcode'));
+      await tester.tap(find.text('Scan'));
       await tester.pumpAndSettle();
       expect(_titles(tester), ['Scanned Product', 'Second Product', 'Existing Product']);
       final cards = tester.widgetList<StockPickLineCard>(find.byType(StockPickLineCard)).toList();
@@ -532,7 +549,7 @@ void main() {
 
       await tester.drag(find.text('Existing Product'), const Offset(-600, 0));
       await tester.pumpAndSettle(const Duration(seconds: 5));
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.text('Save pick'));
       await tester.pumpAndSettle();
       final saved = repo.updateCalls.single['lines']! as List<StockPickLine>;
       expect(saved.map((line) => line.productCode), ['P009']);

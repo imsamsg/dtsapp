@@ -66,9 +66,9 @@ class _ScanReviewPageState extends ConsumerState<ScanReviewPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Check scanned items')),
       body: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 20),
         children: [
-          Text('${_matches.length} line(s) read. Nothing is saved until you receive.',
+          Text('${_matches.length} ${_matches.length == 1 ? 'line' : 'lines'} read. Nothing is saved until you receive.',
               style: TextStyle(color: t.muted, fontSize: 13)),
           const SizedBox(height: 12),
           if (over.isNotEmpty) ...[
@@ -80,7 +80,7 @@ class _ScanReviewPageState extends ConsumerState<ScanReviewPage> {
             const SizedBox(height: 12),
           ],
           CardGrid(
-            gap: 10,
+            gap: 8,
             children: [
               for (final (i, match) in _matches.indexed)
                 AppCard(
@@ -141,10 +141,10 @@ class _ScanReviewPageState extends ConsumerState<ScanReviewPage> {
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
           child: FilledButton(
             onPressed: _accepted.isEmpty ? null : () => Navigator.of(context).pop(quantities),
-            child: Text('Use ${_accepted.length} line(s)'),
+            child: Text('Use ${_accepted.length} ${_accepted.length == 1 ? 'line' : 'lines'}'),
           ),
         ),
       ),

@@ -143,26 +143,22 @@ void main() {
   testWidgets('summary shows start, end, duration and every section', (tester) async {
     await _pump(tester);
 
-    expect(find.text('Main Counter'), findsOneWidget);
-    expect(find.text('CLOSED'), findsOneWidget);
-    expect(find.text('8:00 AM'), findsOneWidget);
-    expect(find.text('5:46 PM'), findsOneWidget);
-    expect(find.text('Mon, 20 Jul 2026'), findsNWidgets(2));
-    expect(find.text('9h 46m'), findsOneWidget);
+    expect(find.textContaining('Main Counter'), findsOneWidget);
+    expect(find.text('Closed'), findsOneWidget);
+    expect(find.textContaining('20 Jul, 8:00 AM–5:46 PM'), findsOneWidget);
     for (final title in ['Payments', 'Sales by hour', 'Top products', 'Cash drawer', 'Sales and tax']) {
       expect(find.text(title), findsOneWidget, reason: title);
     }
-    expect(find.text(r'$2.50 short'), findsOneWidget);
+    expect(find.text(r'Cash short $2.50'), findsOneWidget);
     expect(find.text(r'Busiest 2 PM · $50.00'), findsOneWidget);
   });
 
   testWidgets('an open shift shows no end time and no variance', (tester) async {
     await _pump(tester, shift: _shift(logOff: null, variance: 0));
 
-    expect(find.text('OPEN'), findsOneWidget);
-    expect(find.text('In progress'), findsOneWidget);
-    expect(find.text('Drawer not counted'), findsOneWidget);
-    expect(find.text('Drawer balanced'), findsNothing);
+    expect(find.text('Open'), findsOneWidget);
+    expect(find.text('Cash not counted'), findsOneWidget);
+    expect(find.text('Cash balanced'), findsNothing);
   });
 
   testWidgets('payment rows come from the data and share one right edge', (tester) async {

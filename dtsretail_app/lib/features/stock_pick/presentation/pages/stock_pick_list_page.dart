@@ -8,7 +8,7 @@ import '../../../../shared/warehouse/current_warehouse.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
 import '../../../../shared/widgets/empty_results_view.dart';
-import '../../../../shared/widgets/panel_columns.dart';
+import '../../../../shared/widgets/grouped_list.dart';
 import '../../../../shared/widgets/warehouse_picker_sheet.dart';
 import '../../../authentication/domain/entities/auth_session.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
@@ -48,7 +48,6 @@ class _StockPickListPageState extends ConsumerState<StockPickListPage> {
 
     return AppPageScaffold(
       currentPath: '/stock-picks',
-      eyebrow: 'Fulfilment',
       title: 'Stock picks',
       trailing: [
         AppHeaderAction(
@@ -60,7 +59,7 @@ class _StockPickListPageState extends ConsumerState<StockPickListPage> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
             child: SegmentedTabs(
               labels: [for (final tab in _tabs) tab.$2],
               selected: _tab,
@@ -85,30 +84,18 @@ class _StockPickListPageState extends ConsumerState<StockPickListPage> {
                 }
                 return RefreshIndicator(
                   onRefresh: () => ref.refresh(stockPickSearchProvider(query).future),
-                  child: ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(20, 6, 20, 20),
-                    children: [
-                      CardGrid(
-                        children: [
-                          for (final stockPick in result.items)
-                            StockPickCard(
-                              stockPick: stockPick,
-                              onTap: () => context.push(
-                                '/stock-picks/${stockPick.companyId}/${stockPick.branchId}/${stockPick.stockPickId}',
-                              ),
-                            ),
-                        ],
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 18),
-                        child: FilledButton.icon(
-                          onPressed: () => _openWarehousePicker(session),
-                          icon: const Icon(Icons.add_rounded),
-                          label: const Text('Create stock pick'),
+                  child: GroupedListView(
+                    itemCount: result.items.length,
+                    itemBuilder: (_, index, place) {
+                      final stockPick = result.items[index];
+                      return StockPickCard(
+                        stockPick: stockPick,
+                        place: place,
+                        onTap: () => context.push(
+                          '/stock-picks/${stockPick.companyId}/${stockPick.branchId}/${stockPick.stockPickId}',
                         ),
-                      ),
-                    ],
+                      );
+                    },
                   ),
                 );
               },

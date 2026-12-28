@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../../app/theme/app_theme.dart';
 import '../../../core/widgets/app_error_view.dart';
 import '../../../shared/widgets/app_components.dart';
 import '../../../shared/widgets/app_page_scaffold.dart';
 import '../../../shared/widgets/empty_results_view.dart';
-import '../../../shared/widgets/panel_columns.dart';
+import '../../../shared/widgets/grouped_list.dart';
+import '../../../shared/widgets/record_row.dart';
 import '../../authentication/presentation/providers/auth_providers.dart';
+import '../../pos_shift/presentation/shift_format.dart';
 import '../data/receive_repository.dart';
 
 /// Suppliers with goods still to arrive.
@@ -27,11 +28,9 @@ class _ReceiveSuppliersPageState extends ConsumerState<ReceiveSuppliersPage> {
     if (auth is! AuthAuthenticated) return const SizedBox.shrink();
     final branch = (companyId: auth.session.companyId, branchId: auth.session.branchId);
     final suppliers = ref.watch(suppliersToReceiveProvider(branch));
-    final t = context.tokens;
 
     return AppPageScaffold(
       currentPath: '/receive',
-      eyebrow: 'Purchasing',
       title: 'Receive stock',
       body: suppliers.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -49,37 +48,23 @@ class _ReceiveSuppliersPageState extends ConsumerState<ReceiveSuppliersPage> {
           final list = all.where((s) => '${s.name} ${s.code}'.toLowerCase().contains(_search.toLowerCase())).toList();
           return RefreshIndicator(
             onRefresh: () => ref.refresh(suppliersToReceiveProvider(branch).future),
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(20),
-              children: [
-                AppSearchField(hint: 'Search supplier', onChanged: (v) => setState(() => _search = v)),
-                const SizedBox(height: 12),
-                CardGrid(
-                  gap: 10,
-                  children: [
-                    for (final s in list)
-                      AppCard(
-                        onTap: () => context.push('/receive/${Uri.encodeComponent(s.code)}'),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(s.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                                  Text('${s.poCount} open order(s)', style: TextStyle(color: t.muted, fontSize: 12)),
-                                ],
-                              ),
-                            ),
-                            StatusPill(label: '${s.pendingQty} due', tone: AppTone.info),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ],
+            child: GroupedListView(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 20),
+              header: Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: AppSearchField(hint: 'Search supplier', onChanged: (v) => setState(() => _search = v)),
+              ),
+              itemCount: list.length,
+              itemBuilder: (context, index, place) {
+                final s = list[index];
+                return RecordRow(
+                  title: s.name,
+                  subtitle: '${s.poCount} open ${s.poCount == 1 ? 'order' : 'orders'}',
+                  value: '${formatQuantity(s.pendingQty)} due',
+                  place: place,
+                  onTap: () => context.push('/receive/${Uri.encodeComponent(s.code)}'),
+                );
+              },
             ),
           );
         },

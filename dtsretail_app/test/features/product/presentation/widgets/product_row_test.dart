@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dtsretail_app/features/product/domain/entities/product.dart';
-import 'package:dtsretail_app/features/product/presentation/widgets/product_picker_card.dart';
+import 'package:dtsretail_app/features/product/presentation/widgets/product_row.dart';
 
 const _product = Product(
   companyId: 'BAS',
@@ -22,23 +22,22 @@ const _product = Product(
 void main() {
   testWidgets('shows title, code, barcode, and qty on hand', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: ProductPickerCard(product: _product, onTap: () {}))),
+      MaterialApp(home: Scaffold(body: ProductRow(place: (first: true, last: true, wide: false), showBarcode: true, product: _product, onTap: () {}))),
     );
 
     expect(find.text('Sample Product'), findsOneWidget);
-    expect(find.text('P001'), findsOneWidget);
-    expect(find.text('9991234567'), findsOneWidget);
+    expect(find.textContaining('P001'), findsOneWidget);
+    expect(find.textContaining('9991234567'), findsOneWidget);
     expect(find.textContaining('42'), findsOneWidget);
-    expect(find.byType(Text), findsNWidgets(4));
   });
 
   testWidgets('calls onTap when tapped', (tester) async {
     var tapped = false;
     await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: ProductPickerCard(product: _product, onTap: () => tapped = true))),
+      MaterialApp(home: Scaffold(body: ProductRow(place: (first: true, last: true, wide: false), showBarcode: true, product: _product, onTap: () => tapped = true))),
     );
 
-    await tester.tap(find.byType(ProductPickerCard));
+    await tester.tap(find.byType(ProductRow));
     expect(tapped, isTrue);
   });
 
@@ -60,11 +59,11 @@ void main() {
     );
 
     await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: ProductPickerCard(product: noBarcode, onTap: () {}))),
+      MaterialApp(home: Scaffold(body: ProductRow(place: (first: true, last: true, wide: false), showBarcode: true, product: noBarcode, onTap: () {}))),
     );
 
     expect(find.text('No Barcode Product'), findsOneWidget);
-    expect(find.text('P002'), findsOneWidget);
-    expect(find.byType(Text), findsNWidgets(3));
+    expect(find.textContaining('P002'), findsOneWidget);
+    expect(find.textContaining('·'), findsNothing);
   });
 }

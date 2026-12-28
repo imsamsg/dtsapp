@@ -25,7 +25,6 @@ class ShiftSummaryTab extends StatelessWidget {
     final loaded = bills.valueOrNull;
     final insights = loaded == null ? null : ShiftSalesInsights.fromBills(loaded);
     final hero = ShiftHeroCard(shift: shift);
-    final figures = _KeyFigures(shift: shift);
     final payments = _Payments(shift: shift);
     final activity = [
       if (insights != null) ...[
@@ -40,63 +39,15 @@ class ShiftSummaryTab extends StatelessWidget {
     return ListView(
       key: const PageStorageKey('shift_summary'),
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
       children: [
         PanelColumns(
           gap: 10,
-          left: [hero, figures, payments, ...exceptions],
-          right: [...activity, drawer, breakdown],
-          single: [hero, figures, payments, ...activity, drawer, breakdown, ...exceptions],
+          left: [hero, ...exceptions, payments, drawer],
+          right: [...activity, breakdown],
+          single: [hero, ...exceptions, payments, drawer, ...activity, breakdown],
         ),
       ],
-    );
-  }
-}
-
-class _KeyFigures extends StatelessWidget {
-  const _KeyFigures({required this.shift});
-
-  final PosShift shift;
-
-  @override
-  Widget build(BuildContext context) {
-    final average = shift.averageBill;
-    return AppCard(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: IntrinsicHeight(
-        child: Row(
-          children: [
-            _figure(context, 'Receipts', formatQuantity(shift.totalBills)),
-            const VerticalDivider(),
-            _figure(context, 'Items sold', formatQuantity(shift.totalQty)),
-            const VerticalDivider(),
-            _figure(context, 'Avg receipt', average == null ? '–' : formatMoney(average)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _figure(BuildContext context, String label, String value) {
-    return Expanded(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        child: Column(
-          children: [
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(value, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: context.tokens.muted, fontSize: 11),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -113,6 +64,7 @@ class _Payments extends StatelessWidget {
     return ShiftSection(
       icon: Icons.payments_outlined,
       title: 'Payments',
+      canFold: true,
       children: [
         if (modes.isEmpty) Text('No payments recorded yet.', style: TextStyle(color: context.tokens.muted, fontSize: 13)),
         for (final mode in modes)
@@ -311,7 +263,7 @@ class _CashDrawer extends StatelessWidget {
         const ShiftRule(),
         AmountRow('Counted in drawer', shift.isOpen ? 'At close' : formatMoney(shift.cashInDraw)),
         AmountRow(
-          'Variance',
+          'Cash variance',
           shift.isOpen ? '–' : formatMoney(variance),
           emphasized: true,
           valueColor: shift.isOpen
@@ -369,9 +321,19 @@ class _Exceptions extends StatelessWidget {
       icon: Icons.flag_outlined,
       title: 'To review',
       children: [
-        if (shift.lineDelYN) AmountRow('Line deletions', shift.totalLineDel.toString()),
-        if (shift.voidSaleYN) AmountRow('Void sales', shift.totalVoidSale.toString()),
+        if (shift.voidSaleYN) _count('Void sales', shift.totalVoidSale),
+        if (shift.lineDelYN) _count('Line deletions', shift.totalLineDel),
       ],
     );
   }
+
+  Widget _count(String label, int count) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(
+      children: [
+        Expanded(child: Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
+        StatusPill(label: '$count', tone: AppTone.warning),
+      ],
+    ),
+  );
 }

@@ -48,9 +48,9 @@ class AppSpacing {
 
 class AppRadii {
   AppRadii._();
-  static const card = 20.0;
-  static const control = 14.0;
-  static const small = 8.0;
+  static const card = 14.0;
+  static const control = 12.0;
+  static const small = 7.0;
   static const pill = 100.0;
 }
 
@@ -152,7 +152,33 @@ class AppTokens extends ThemeExtension<AppTokens> {
       t < 0.5 ? this : (other as AppTokens? ?? this);
 }
 
+/// How much room list rows take. Compact shows more of them on a screen.
+enum RowSize { compact, comfortable }
+
+@immutable
+class AppRows extends ThemeExtension<AppRows> {
+  const AppRows(this.size);
+
+  final RowSize size;
+
+  /// Above and below the content of a list row.
+  double get gap => size == RowSize.compact ? 8 : 14;
+
+  @override
+  AppRows copyWith({RowSize? size}) => AppRows(size ?? this.size);
+
+  @override
+  AppRows lerp(ThemeExtension<AppRows>? other, double t) => t < 0.5 ? this : (other as AppRows? ?? this);
+}
+
+extension AppRowsTheme on ThemeData {
+  ThemeData withRows(RowSize size) => copyWith(extensions: [...extensions.values, AppRows(size)]);
+}
+
 extension AppTokensContext on BuildContext {
+  double get rowGap => (Theme.of(this).extension<AppRows>() ?? const AppRows(RowSize.compact)).gap;
+
+
   AppTokens get tokens =>
       Theme.of(this).extension<AppTokens>() ?? AppTokens.light;
 }
@@ -200,17 +226,17 @@ ThemeData _buildTheme({required Brightness brightness}) {
         .apply(bodyColor: t.text, displayColor: t.text, fontFamily: _fontFamily)
         .copyWith(
           headlineSmall: TextStyle(
-            fontSize: 25,
-            fontWeight: FontWeight.w700,
-            color: t.text,
-          ),
-          titleLarge: TextStyle(
             fontSize: 22,
             fontWeight: FontWeight.w700,
             color: t.text,
           ),
+          titleLarge: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            color: t.text,
+          ),
           titleMedium: TextStyle(
-            fontSize: 17,
+            fontSize: 16,
             fontWeight: FontWeight.w600,
             color: t.text,
           ),
@@ -247,7 +273,7 @@ ThemeData _buildTheme({required Brightness brightness}) {
       surfaceTintColor: Colors.transparent,
       titleTextStyle: TextStyle(
         fontFamily: _fontFamily,
-        fontSize: 22,
+        fontSize: 20,
         fontWeight: FontWeight.w700,
         color: t.text,
       ),
@@ -287,7 +313,7 @@ ThemeData _buildTheme({required Brightness brightness}) {
       style: FilledButton.styleFrom(
         backgroundColor: AppColors.primaryFill,
         foregroundColor: Colors.white,
-        minimumSize: const Size.fromHeight(52),
+        minimumSize: const Size.fromHeight(48),
         textStyle: const TextStyle(fontFamily: _fontFamily, fontSize: 15, fontWeight: FontWeight.w600),
         shape: RoundedRectangleBorder(borderRadius: radius),
       ),
@@ -295,7 +321,7 @@ ThemeData _buildTheme({required Brightness brightness}) {
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: t.primary,
-        minimumSize: const Size.fromHeight(52),
+        minimumSize: const Size.fromHeight(48),
         side: BorderSide(color: t.border),
         shape: RoundedRectangleBorder(borderRadius: radius),
       ),
@@ -324,13 +350,13 @@ ThemeData _buildTheme({required Brightness brightness}) {
     dialogTheme: DialogThemeData(
       backgroundColor: t.surface,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
     ),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: t.surface,
       surfaceTintColor: Colors.transparent,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
     ),
     snackBarTheme: SnackBarThemeData(

@@ -6,22 +6,22 @@ import 'package:dtsretail_app/features/stock_pick/presentation/widgets/stock_pic
 void main() {
   testWidgets('shows the OPEN label', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: StockPickStatusChip(status: 'OPEN'))));
-    expect(find.text('OPEN'), findsOneWidget);
+    expect(find.text('Open'), findsOneWidget);
   });
 
   testWidgets('shows the APPROVED label', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: StockPickStatusChip(status: 'APPROVED'))));
-    expect(find.text('APPROVED'), findsOneWidget);
+    expect(find.text('Approved'), findsOneWidget);
   });
 
   testWidgets('shows the CLOSED label', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: StockPickStatusChip(status: 'CLOSED'))));
-    expect(find.text('CLOSED'), findsOneWidget);
+    expect(find.text('Closed'), findsOneWidget);
   });
 
   testWidgets('falls back gracefully for an unrecognized status', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: StockPickStatusChip(status: 'UNKNOWN'))));
-    expect(find.text('UNKNOWN'), findsOneWidget);
+    expect(find.text('Unknown'), findsOneWidget);
   });
 
   test('stockPickStatusColor maps the three real lifecycle values', () {

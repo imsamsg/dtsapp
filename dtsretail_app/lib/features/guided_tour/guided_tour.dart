@@ -243,32 +243,35 @@ class _WelcomeCard extends StatelessWidget {
       margin: const EdgeInsets.all(24),
       padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
       decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(22)),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Image.asset('assets/images/bnext_logo.png', width: 56, height: 56),
-          const SizedBox(height: 16),
-          Text('Welcome to DTS Retail', style: Theme.of(context).textTheme.titleLarge, textAlign: TextAlign.center),
-          const SizedBox(height: 8),
-          Text(
-            'A quick tour of the main buttons.\nIt takes about 30 seconds.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: t.muted, fontSize: 14, height: 1.5),
-          ),
-          const SizedBox(height: 20),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              key: const Key('guided_tour_start'),
-              onPressed: onStart,
-              child: const Text('Show me around'),
+      // Scrolls on a phone held sideways.
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Image.asset('assets/images/bnext_logo.png', width: 56, height: 56),
+            const SizedBox(height: 16),
+            Text('Welcome to DTS Retail', style: Theme.of(context).textTheme.titleLarge, textAlign: TextAlign.center),
+            const SizedBox(height: 8),
+            Text(
+              'A quick tour of the main buttons.\nIt takes about 30 seconds.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: t.muted, fontSize: 14, height: 1.5),
             ),
-          ),
-          const SizedBox(height: 4),
-          TextButton(key: const Key('guided_tour_later'), onPressed: onLater, child: const Text('Maybe later')),
-          const SizedBox(height: 4),
-          Text('You can start it again from Settings.', style: TextStyle(color: t.muted, fontSize: 12)),
-        ],
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                key: const Key('guided_tour_start'),
+                onPressed: onStart,
+                child: const Text('Show me around'),
+              ),
+            ),
+            const SizedBox(height: 4),
+            TextButton(key: const Key('guided_tour_later'), onPressed: onLater, child: const Text('Maybe later')),
+            const SizedBox(height: 4),
+            Text('You can start it again from Settings.', style: TextStyle(color: t.muted, fontSize: 12)),
+          ],
+        ),
       ),
     );
   }

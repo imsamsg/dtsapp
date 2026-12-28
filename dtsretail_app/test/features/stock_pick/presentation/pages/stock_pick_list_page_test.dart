@@ -151,7 +151,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.lastStatus, isNull);
 
-    await tester.tap(find.text('Open'));
+    await tester.tap(find.text('Open').first);
     await tester.pumpAndSettle();
 
     expect(repo.lastStatus, 'OPEN');
@@ -204,7 +204,7 @@ void main() {
     await tester.pumpAndSettle();
     final callsBeforeRefresh = repo.searchCallCount;
 
-    await tester.fling(find.byType(ListView), const Offset(0, 300), 1000);
+    await tester.fling(find.byType(CustomScrollView), const Offset(0, 300), 1000);
     await tester.pumpAndSettle();
 
     expect(repo.searchCallCount, greaterThan(callsBeforeRefresh));

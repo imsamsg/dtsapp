@@ -24,14 +24,28 @@ class NettPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(color: AppColors.nettFill, borderRadius: BorderRadius.circular(AppRadii.pill)),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(color: AppColors.nettFill, borderRadius: BorderRadius.circular(AppRadii.small)),
       child: const Text(
         'NETT',
         style: TextStyle(color: AppColors.onNettFill, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: .4),
       ),
     );
   }
+}
+
+/// "42 left", or "Out of stock" at zero. Below zero it shows the number, as
+/// that needs a correction rather than an order.
+class StockPill extends StatelessWidget {
+  const StockPill({super.key, required this.product});
+
+  final Product product;
+
+  @override
+  Widget build(BuildContext context) => StatusPill(
+    label: product.qtyOnHand == 0 ? 'Out of stock' : '${product.qtyOnHand.toStringAsFixed(0)} left',
+    tone: stockLevelTone(product.stockLevel),
+  );
 }
 
 class ProductBadge extends StatelessWidget {

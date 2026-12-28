@@ -1,4 +1,3 @@
-import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/app_theme.dart';
@@ -13,8 +12,8 @@ import 'product_image.dart';
 import 'product_image_viewer.dart';
 import 'product_section.dart';
 
-/// Compact top of the product page: photo with stock pills, title, codes and
-/// prices.
+/// Compact top of the product page: a small cover beside the title, codes and
+/// stock, then the prices.
 class ProductSummary extends StatelessWidget {
   const ProductSummary({super.key, required this.product, required this.productKey});
 
@@ -25,113 +24,92 @@ class ProductSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Photo(product: product, productKey: productKey),
-        const SizedBox(height: 12),
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            _Cover(product: product),
+            const SizedBox(width: 12),
             Expanded(
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Flexible(
-                    child: Text(
-                      [product.productTypeCode, if (product.productBrand.isNotEmpty) product.productBrand].join(' · '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: t.muted, fontSize: 12, fontWeight: FontWeight.w600),
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          [product.productTypeCode, if (product.productBrand.isNotEmpty) product.productBrand].join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: t.muted, fontSize: 12, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      EditSectionButton(section: ProductSection.basics, product: product),
+                    ],
                   ),
-                  if (product.status != ProductStatus.active) ...[
-                    const SizedBox(width: 8),
-                    ProductBadge(product: product, kind: ProductBadgeKind.status),
-                  ],
+                  Text(
+                    product.productTitle,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 18, height: 1.25),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 4,
+                    children: [
+                      _Code(icon: Icons.tag_rounded, name: 'SKU', value: product.productCode),
+                      _Code(icon: Icons.view_week_outlined, name: 'Barcode', value: product.productBarcode),
+                      _Code(icon: Icons.straighten_rounded, name: 'Unit', value: product.uom),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  _StockPills(product: product, productKey: productKey),
                 ],
               ),
             ),
-            EditSectionButton(section: ProductSection.basics, product: product),
           ],
         ),
-        Text(product.productTitle, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 20, height: 1.25)),
-        const SizedBox(height: 8),
-        // One row on a phone; wraps rather than cutting a code short.
-        Wrap(
-          spacing: 12,
-          runSpacing: 6,
-          children: [
-            _Code(icon: Icons.tag_rounded, name: 'SKU', value: product.productCode),
-            _Code(icon: Icons.view_week_outlined, name: 'Barcode', value: product.productBarcode),
-            _Code(icon: Icons.straighten_rounded, name: 'Unit', value: product.uom),
-          ],
-        ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         _Prices(product: product),
       ],
     );
   }
 }
 
-/// The whole cover over a blurred copy of itself. Tap to see it full screen.
-class _Photo extends StatelessWidget {
-  const _Photo({required this.product, required this.productKey});
+/// The cover, with its pencil. Tap to see it full screen.
+class _Cover extends StatelessWidget {
+  const _Cover({required this.product});
 
   final Product product;
-  final ProductKey productKey;
 
   @override
   Widget build(BuildContext context) {
     final url = product.imageUrl;
-    return Semantics(
-      button: url != null,
-      label: url == null ? null : 'Open picture',
-      child: GestureDetector(
-        onTap: url == null ? null : () => showProductImage(context, NetworkImage(url)),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadii.card),
-          child: SizedBox(
-            height: 210,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                ColoredBox(color: context.tokens.skeleton),
-                if (url != null) ...[
-                  ImageFiltered(
-                    imageFilter: ImageFilter.blur(sigmaX: 22, sigmaY: 22, tileMode: TileMode.clamp),
-                    // Decoded tiny, as the blur hides the detail anyway.
-                    child: Image.network(
-                      url,
-                      fit: BoxFit.cover,
-                      cacheWidth: 64,
-                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                    ),
-                  ),
-                  const ColoredBox(color: Color(0x33101422)),
-                ],
-                Padding(
-                  padding: url == null ? EdgeInsets.zero : const EdgeInsets.symmetric(vertical: 14),
-                  child: ProductImage(
-                    imageUrl: url,
-                    heroTag: product.heroTag,
-                    borderRadius: 0,
-                    fallbackIconSize: 56,
-                    fit: BoxFit.contain,
-                  ),
-                ),
-                Positioned(
-                  top: 8,
-                  right: 8,
-                  child: EditSectionButton(section: ProductSection.image, product: product, onPicture: true),
-                ),
-                Positioned(
-                  left: 10,
-                  right: 10,
-                  bottom: 10,
-                  child: _StockPills(product: product, productKey: productKey),
-                ),
-              ],
+    return SizedBox(
+      width: 104,
+      height: 138,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Semantics(
+            button: url != null,
+            label: url == null ? null : 'Open picture',
+            child: GestureDetector(
+              onTap: url == null ? null : () => showProductImage(context, NetworkImage(url)),
+              child: ProductImage(
+                imageUrl: url,
+                heroTag: product.heroTag,
+                borderRadius: AppRadii.control,
+                fallbackIconSize: 40,
+              ),
             ),
           ),
-        ),
+          Positioned(
+            right: 2,
+            bottom: 2,
+            child: EditSectionButton(section: ProductSection.image, product: product, onPicture: true),
+          ),
+        ],
       ),
     );
   }
@@ -146,14 +124,22 @@ class ProductSummarySkeleton extends StatelessWidget {
     return Semantics(
       label: 'Loading product',
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 20),
         children: const [
-          SkeletonBox(height: 210, radius: AppRadii.card),
-          SizedBox(height: 16),
-          SkeletonBox(height: 22),
-          SizedBox(height: 10),
-          SkeletonBox(height: 14),
-          SizedBox(height: 16),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SkeletonBox(width: 104, height: 138, radius: AppRadii.control),
+              SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [SkeletonBox(height: 20), SizedBox(height: 10), SkeletonBox(width: 140, height: 14)],
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: 12),
           SkeletonBox(height: 66, radius: AppRadii.card),
           SizedBox(height: 14),
           SkeletonBox(height: 62, radius: AppRadii.control),
@@ -207,7 +193,7 @@ class _Prices extends StatelessWidget {
         Container(width: 1, height: 36, margin: const EdgeInsets.symmetric(horizontal: 10), color: t.border);
     return AppCard(
       tone: product.isNettPrice ? AppTone.nett : null,
-      padding: const EdgeInsets.fromLTRB(14, 6, 14, 12),
+      padding: const EdgeInsets.fromLTRB(12, 2, 8, 10),
       child: Column(
         children: [
           Row(
@@ -280,24 +266,9 @@ class _StockPills extends ConsumerWidget {
       spacing: 6,
       runSpacing: 6,
       children: [
+        if (product.status != ProductStatus.active) ProductBadge(product: product, kind: ProductBadgeKind.status),
         if (level != null) StatusPill(label: stockLevelLabel(level), tone: stockLevelTone(level)),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: BoxDecoration(color: const Color(0xE6192137), borderRadius: BorderRadius.circular(AppRadii.pill)),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.warehouse_outlined, size: 13, color: Colors.white),
-              const SizedBox(width: 5),
-              Flexible(
-                child: Text(
-                  '${code ?? 'ALL'} · $quantity',
-                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
-                ),
-              ),
-            ],
-          ),
-        ),
+        StatusPill(label: '${code ?? 'ALL'} · $quantity'),
       ],
     );
   }
