@@ -38,7 +38,11 @@ class _FakeStockPickRepository implements StockPickRepository {
     searchCallCount++;
     lastStatus = status;
     lastWarehouse = warehouse;
-    return StockPickSearchResult(items: items, totalElements: items.length, totalPages: 1);
+    return StockPickSearchResult(
+      items: items.skip(page * size).take(size).toList(),
+      totalElements: items.length,
+      totalPages: (items.length / size).ceil(),
+    );
   }
 
   @override
@@ -73,10 +77,12 @@ class _FakeStockPickRepository implements StockPickRepository {
   }
 }
 
-const _samplePick = StockPick(
+final _samplePick = _pick('IP0001');
+
+StockPick _pick(String id) => StockPick(
   companyId: 'BAS',
   branchId: 'BAS1',
-  stockPickId: 'IP0001',
+  stockPickId: id,
   status: 'OPEN',
   whseCode: 'BBPOS',
   stockPickDate: '2026-07-24',
@@ -85,7 +91,7 @@ const _samplePick = StockPick(
   totalNettPrice: 299,
   totalNettCost: 130.8,
   dateUpdated: '2026-07-24T10:00:00',
-  lines: [],
+  lines: const [],
 );
 
 void main() {
@@ -96,7 +102,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          stockPickRepositoryProvider.overrideWithValue(_FakeStockPickRepository(items: const [_samplePick])),
+          stockPickRepositoryProvider.overrideWithValue(_FakeStockPickRepository(items: [_samplePick])),
           warehousesProvider('BAS').overrideWith((ref) async => _warehouses),
           authStateProvider.overrideWith((ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container))),
         ],
@@ -136,7 +142,7 @@ void main() {
   testWidgets('changing the status filter re-queries with the selected status', (tester) async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
-    final repo = _FakeStockPickRepository(items: const [_samplePick]);
+    final repo = _FakeStockPickRepository(items: [_samplePick]);
 
     await tester.pumpWidget(
       ProviderScope(
@@ -161,7 +167,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final container = ProviderContainer();
     addTearDown(container.dispose);
-    final repo = _FakeStockPickRepository(items: const [_samplePick]);
+    final repo = _FakeStockPickRepository(items: [_samplePick]);
 
     await tester.pumpWidget(
       ProviderScope(
@@ -186,10 +192,35 @@ void main() {
     expect(repo.lastWarehouse, 'BBPOS2');
   });
 
+  testWidgets('keeps the server order and loads older picks on scrolling down', (tester) async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final repo = _FakeStockPickRepository(items: [for (var i = 45; i > 0; i--) _pick('IP${1000 + i}')]);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          stockPickRepositoryProvider.overrideWithValue(repo),
+          warehousesProvider('BAS').overrideWith((ref) async => _warehouses),
+          authStateProvider.overrideWith((ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container))),
+        ],
+        child: const MaterialApp(home: StockPickListPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('IP1045'), findsOneWidget);
+    final callsAtFirst = repo.searchCallCount;
+
+    await tester.scrollUntilVisible(find.text('IP1001'), 400, scrollable: find.byType(Scrollable).last, maxScrolls: 60);
+    expect(repo.searchCallCount - callsAtFirst, 2);
+    await tester.pumpAndSettle();
+    expect(find.text('Show more'), findsNothing);
+  });
+
   testWidgets('pull-to-refresh re-queries', (tester) async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
-    final repo = _FakeStockPickRepository(items: const [_samplePick]);
+    final repo = _FakeStockPickRepository(items: [_samplePick]);
 
     await tester.pumpWidget(
       ProviderScope(

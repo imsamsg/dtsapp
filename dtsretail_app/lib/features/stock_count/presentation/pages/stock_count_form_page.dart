@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../../../core/widgets/app_error_view.dart';
 import '../../../../core/widgets/scanned_items_panel.dart';
 import '../../../../shared/widgets/added_items.dart';
@@ -15,6 +16,7 @@ import '../../../product/domain/entities/product.dart';
 import '../../../product/presentation/product_entry.dart';
 import '../../domain/entities/stock_count_line.dart';
 import '../providers/stock_count_providers.dart';
+import '../../../../shared/warehouse/current_warehouse.dart';
 import '../../../../shared/warehouse/warehouse_providers.dart';
 import '../widgets/stock_count_line_card.dart';
 import '../widgets/variance_badge.dart';
@@ -484,7 +486,7 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> with Pr
         stockcntId: _savedId!,
         userId: session.loginId,
       );
-      _finish('Stock updated from $_savedId');
+      _finish('Count $_savedId: stock updated');
     } catch (error) {
       if (mounted) setState(() => _errorMessage = 'Approved, but stock was not updated: $error');
     } finally {
@@ -492,12 +494,21 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> with Pr
     }
   }
 
-  void _finish(String message) {
+  /// Leaves for the list, where a new count is on top, and says what was done.
+  void _finish(String title) {
     ref.invalidate(stockCountSearchProvider);
     ref.invalidate(stockCountDetailProvider);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-    Navigator.of(context).pop();
+    ref.read(stockCountTabProvider.notifier).state = 0;
+    final warehouse = ref.read(currentWarehouseProvider.notifier);
+    if (warehouse.state != null) warehouse.state = _warehouseCode;
+    final qty = _lines.fold<double>(0, (sum, line) => sum + line.countQty);
+    showAppToast(
+      context,
+      title: title,
+      message: '${_lines.length} ${_lines.length == 1 ? 'item' : 'items'} · Counted ${formatQty(qty)}',
+    );
+    context.go('/stock-counts');
   }
 
   /// Creates or updates the count. False when it is no longer editable.
@@ -549,7 +560,7 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> with Pr
     });
 
     try {
-      if (await _persist(session)) _finish('Count saved');
+      if (await _persist(session)) _finish('Count $_savedId saved');
     } catch (error) {
       if (mounted) setState(() => _errorMessage = 'Failed to save: $error');
     } finally {

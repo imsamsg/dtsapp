@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:dtsretail_app/core/widgets/scanned_items_panel.dart';
 import 'package:dtsretail_app/core/services/barcode_scanner_service.dart';
 import 'package:dtsretail_app/features/authentication/domain/entities/auth_session.dart';
@@ -13,8 +14,10 @@ import 'package:dtsretail_app/features/stock_pick/domain/entities/stock_pick.dar
 import 'package:dtsretail_app/features/stock_pick/domain/entities/stock_pick_line.dart';
 import 'package:dtsretail_app/features/stock_pick/domain/repository/stock_pick_repository.dart';
 import 'package:dtsretail_app/features/stock_pick/presentation/pages/stock_pick_form_page.dart';
+import 'package:dtsretail_app/features/stock_pick/presentation/pages/stock_pick_list_page.dart';
 import 'package:dtsretail_app/features/stock_pick/presentation/providers/stock_pick_providers.dart';
 import 'package:dtsretail_app/features/stock_pick/presentation/widgets/stock_pick_line_card.dart';
+import 'package:dtsretail_app/shared/warehouse/current_warehouse.dart';
 import 'package:dtsretail_app/shared/warehouse/warehouse.dart';
 import 'package:dtsretail_app/shared/warehouse/warehouse_providers.dart';
 
@@ -29,6 +32,7 @@ class _FakeStockPickRepository implements StockPickRepository {
   final Map<String, StockPick> _byId;
   final List<Map<String, Object?>> updateCalls = [];
   final List<Map<String, Object?>> createCalls = [];
+  String? lastWarehouse;
 
   @override
   Future<StockPickSearchResult> search({
@@ -39,6 +43,7 @@ class _FakeStockPickRepository implements StockPickRepository {
     int page = 0,
     int size = 20,
   }) async {
+    lastWarehouse = warehouse;
     return StockPickSearchResult(items: _byId.values.toList(), totalElements: _byId.length, totalPages: 1);
   }
 
@@ -199,12 +204,22 @@ const _closedPick = StockPick(
   lines: [_existingLine],
 );
 
+/// Opens [form] over the stand-in for the list, where a save comes back to.
+Widget _app(Widget form, {bool watchDetail = false}) => MaterialApp.router(
+  routerConfig: GoRouter(
+    initialLocation: '/stock-picks',
+    routes: [
+      GoRoute(path: '/stock-picks', builder: (_, _) => _ScreenBehindForm(watchDetail: watchDetail)),
+      GoRoute(path: '/form', builder: (_, _) => form),
+    ],
+  ),
+);
+
 /// Stands in for the list and detail screens underneath the form: both keep
 /// watching their providers while the form is open on top.
 class _ScreenBehindForm extends ConsumerWidget {
-  const _ScreenBehindForm({required this.form, this.watchDetail = false});
+  const _ScreenBehindForm({this.watchDetail = false});
 
-  final Widget form;
   final bool watchDetail;
 
   @override
@@ -219,7 +234,7 @@ class _ScreenBehindForm extends ConsumerWidget {
           Text('list: ${list.value?.items.map((pick) => '${pick.stockPickId}=${pick.totalQty}').join(',')}'),
           Text('detail: ${detail?.value?.totalQty}'),
           TextButton(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => form)),
+            onPressed: () => context.push('/form'),
             child: const Text('Open form'),
           ),
         ],
@@ -242,11 +257,9 @@ void main() {
             warehousesProvider('BAS').overrideWith((ref) async => _warehouses),
             authStateProvider.overrideWith((ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container))),
           ],
-          child: const MaterialApp(
-            home: _ScreenBehindForm(
-              watchDetail: true,
-              form: StockPickFormPage(companyId: 'BAS', branchId: 'BAS1', stockPickId: 'IP001'),
-            ),
+          child: _app(
+            const StockPickFormPage(companyId: 'BAS', branchId: 'BAS1', stockPickId: 'IP001'),
+            watchDetail: true,
           ),
         ),
       );
@@ -279,7 +292,7 @@ void main() {
             warehousesProvider('BAS').overrideWith((ref) async => _warehouses),
             authStateProvider.overrideWith((ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container))),
           ],
-          child: const MaterialApp(home: _ScreenBehindForm(form: StockPickFormPage(whseCode: 'BBPOS'))),
+          child: _app(const StockPickFormPage(whseCode: 'BBPOS')),
         ),
       );
       await tester.pumpAndSettle();
@@ -292,6 +305,52 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('list: IP_NEW=1.0'), findsOneWidget);
+    });
+
+    testWidgets('saving a pick started elsewhere goes to the list and says it is saved', (tester) async {
+      final fakeRepo = _FakeStockPickRepository({});
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            stockPickRepositoryProvider.overrideWithValue(fakeRepo),
+            productRepositoryProvider.overrideWithValue(_FakeProductRepository(_scannedProduct)),
+            barcodeScannerServiceProvider.overrideWithValue(_FakeBarcodeScannerService('1234567890')),
+            warehousesProvider('BAS').overrideWith((ref) async => _warehouses),
+            authStateProvider.overrideWith((ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container))),
+            // The list is showing another warehouse.
+            currentWarehouseProvider.overrideWith((ref) => 'BBPOS2'),
+          ],
+          child: MaterialApp.router(
+            routerConfig: GoRouter(
+              routes: [
+                GoRoute(
+                  path: '/',
+                  builder: (context, _) =>
+                      TextButton(onPressed: () => context.push('/form'), child: const Text('Start pick')),
+                ),
+                GoRoute(path: '/form', builder: (_, _) => const StockPickFormPage(whseCode: 'BBPOS')),
+                GoRoute(path: '/stock-picks', builder: (_, _) => const StockPickListPage()),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Start pick'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Scan'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save pick'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(StockPickListPage), findsOneWidget);
+      expect(find.text('IP_NEW'), findsOneWidget);
+      expect(find.text('Pick IP_NEW saved'), findsOneWidget);
+      expect(find.text('1 item · Qty 1'), findsOneWidget);
+      expect(fakeRepo.lastWarehouse, 'BBPOS');
     });
 
     testWidgets('create mode without a whseCode shows a defensive error and no form', (tester) async {
@@ -352,27 +411,12 @@ void main() {
             warehousesProvider('BAS').overrideWith((ref) async => _warehouses),
             authStateProvider.overrideWith((ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container))),
           ],
-          child: MaterialApp(
-            home: Builder(
-              builder: (context) => Scaffold(
-                body: Center(
-                  child: ElevatedButton(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const StockPickFormPage(companyId: 'BAS', branchId: 'BAS1', stockPickId: 'IP001'),
-                      ),
-                    ),
-                    child: const Text('Open Form'),
-                  ),
-                ),
-              ),
-            ),
-          ),
+          child: _app(const StockPickFormPage(companyId: 'BAS', branchId: 'BAS1', stockPickId: 'IP001')),
         ),
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Open Form'));
+      await tester.tap(find.text('Open form'));
       await tester.pumpAndSettle();
 
       expect(find.text('Existing Product'), findsOneWidget);
@@ -385,7 +429,7 @@ void main() {
       expect(fakeRepo.updateCalls, hasLength(1));
       expect(fakeRepo.updateCalls.single['stockPickId'], 'IP001');
       expect(fakeRepo.updateCalls.single['whseCode'], 'BBPOS');
-      expect(find.text('Open Form'), findsOneWidget);
+      expect(find.text('Open form'), findsOneWidget);
     });
 
     testWidgets('edit mode blocks editing a pick that is no longer OPEN', (tester) async {
@@ -599,11 +643,11 @@ Future<_FakeStockPickRepository> _pumpEdit(WidgetTester tester) async {
         warehousesProvider('BAS').overrideWith((ref) async => _warehouses),
         authStateProvider.overrideWith((ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container))),
       ],
-      child: const MaterialApp(
-        home: StockPickFormPage(companyId: 'BAS', branchId: 'BAS1', stockPickId: 'IP001'),
-      ),
+      child: _app(const StockPickFormPage(companyId: 'BAS', branchId: 'BAS1', stockPickId: 'IP001')),
     ),
   );
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Open form'));
   await tester.pumpAndSettle();
   return repo;
 }

@@ -23,8 +23,6 @@ class StockPickListPage extends ConsumerStatefulWidget {
 }
 
 class _StockPickListPageState extends ConsumerState<StockPickListPage> {
-  int _tab = 0;
-
   static const _tabs = [
     (null, 'All'),
     ('OPEN', 'Open'),
@@ -38,10 +36,11 @@ class _StockPickListPageState extends ConsumerState<StockPickListPage> {
     if (authState is! AuthAuthenticated) return const SizedBox.shrink();
     final session = authState.session;
 
+    final tab = ref.watch(stockPickTabProvider);
     final query = StockPickSearchQuery(
       companyId: session.companyId,
       branchId: session.branchId,
-      status: _tabs[_tab].$1,
+      status: _tabs[tab].$1,
       warehouse: ref.watch(currentWarehouseProvider),
     );
     final resultAsync = ref.watch(stockPickSearchProvider(query));
@@ -62,8 +61,8 @@ class _StockPickListPageState extends ConsumerState<StockPickListPage> {
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
             child: SegmentedTabs(
               labels: [for (final tab in _tabs) tab.$2],
-              selected: _tab,
-              onChanged: (i) => setState(() => _tab = i),
+              selected: tab,
+              onChanged: (i) => ref.read(stockPickTabProvider.notifier).state = i,
             ),
           ),
           Expanded(
@@ -82,20 +81,32 @@ class _StockPickListPageState extends ConsumerState<StockPickListPage> {
                     ],
                   );
                 }
+                final search = ref.read(stockPickSearchProvider(query).notifier);
                 return RefreshIndicator(
                   onRefresh: () => ref.refresh(stockPickSearchProvider(query).future),
-                  child: GroupedListView(
-                    itemCount: result.items.length,
-                    itemBuilder: (_, index, place) {
-                      final stockPick = result.items[index];
-                      return StockPickCard(
-                        stockPick: stockPick,
-                        place: place,
-                        onTap: () => context.push(
-                          '/stock-picks/${stockPick.companyId}/${stockPick.branchId}/${stockPick.stockPickId}',
-                        ),
-                      );
+                  child: NotificationListener<ScrollUpdateNotification>(
+                    onNotification: (scroll) {
+                      if (scroll.metrics.extentAfter < 300) search.loadMore();
+                      return false;
                     },
+                    child: GroupedListView(
+                      // Back to the top for another search or a new latest pick.
+                      key: ValueKey((query, result.items.first.stockPickId)),
+                      footer: search.hasMore
+                          ? TextButton(onPressed: search.loadMore, child: const Text('Show more'))
+                          : null,
+                      itemCount: result.items.length,
+                      itemBuilder: (_, index, place) {
+                        final stockPick = result.items[index];
+                        return StockPickCard(
+                          stockPick: stockPick,
+                          place: place,
+                          onTap: () => context.push(
+                            '/stock-picks/${stockPick.companyId}/${stockPick.branchId}/${stockPick.stockPickId}',
+                          ),
+                        );
+                      },
+                    ),
                   ),
                 );
               },

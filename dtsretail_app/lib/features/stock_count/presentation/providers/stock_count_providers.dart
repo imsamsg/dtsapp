@@ -39,14 +39,68 @@ class StockCountSearchQuery {
   int get hashCode => Object.hash(companyId, branchId, status, warehouse);
 }
 
-final stockCountSearchProvider = FutureProvider.family<StockCountSearchResult, StockCountSearchQuery>((ref, query) {
-  return ref.watch(searchStockCountsUsecaseProvider)(
-    companyId: query.companyId,
-    branchId: query.branchId,
-    status: query.status,
-    warehouse: query.warehouse,
+/// The counts of a search, latest first, with more pages added by [loadMore].
+class StockCountSearchNotifier extends FamilyAsyncNotifier<StockCountSearchResult, StockCountSearchQuery> {
+  int _page = 0;
+  bool _loadingMore = false;
+
+  /// Tells a page that was asked for before a refresh from the current ones.
+  Object? _load;
+
+  @override
+  Future<StockCountSearchResult> build(StockCountSearchQuery arg) {
+    _page = 0;
+    _loadingMore = false;
+    _load = Object();
+    return _search(0);
+  }
+
+  bool get hasMore => _page + 1 < (state.value?.totalPages ?? 0);
+
+  /// Adds the next page. When that fails the list stays, and the next scroll
+  /// to the end tries again.
+  Future<void> loadMore() async {
+    if (_loadingMore || state.isLoading || !hasMore) return;
+    _loadingMore = true;
+    final load = _load;
+    try {
+      final next = await _search(_page + 1);
+      if (load != _load) return;
+      final items = state.requireValue.items;
+      // A count saved since the last page moves the others down by one.
+      final shown = {for (final count in items) count.stockcntId};
+      _page++;
+      state = AsyncData(
+        StockCountSearchResult(
+          items: [...items, ...next.items.where((count) => !shown.contains(count.stockcntId))],
+          totalElements: next.totalElements,
+          totalPages: next.totalPages,
+        ),
+      );
+    } catch (_) {
+      // Tried again on the next scroll.
+    } finally {
+      if (load == _load) _loadingMore = false;
+    }
+  }
+
+  Future<StockCountSearchResult> _search(int page) => ref.read(searchStockCountsUsecaseProvider)(
+    companyId: arg.companyId,
+    branchId: arg.branchId,
+    status: arg.status,
+    warehouse: arg.warehouse,
+    page: page,
   );
-});
+}
+
+final stockCountSearchProvider =
+    AsyncNotifierProvider.family<StockCountSearchNotifier, StockCountSearchResult, StockCountSearchQuery>(
+      StockCountSearchNotifier.new,
+    );
+
+/// The status tab open on the list. Saving a count goes back to the first one,
+/// All, so the count is in the list.
+final stockCountTabProvider = StateProvider.autoDispose<int>((ref) => 0);
 
 final stockCountDetailProvider = FutureProvider.family<StockCount, ({String companyId, String branchId, String stockcntId})>(
   (ref, args) {
