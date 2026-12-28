@@ -33,34 +33,20 @@ class EmptyResultsView extends StatelessWidget {
             Container(
               width: 96,
               height: 96,
-              decoration: BoxDecoration(
-                color: bg,
-                borderRadius: BorderRadius.circular(28),
-              ),
+              decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(28)),
               child: Icon(icon, size: 40, color: fg),
             ),
             const SizedBox(height: 20),
             if (title != null) ...[
-              Text(
-                title!,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
+              Text(title!, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 8),
             ],
             Text(
               message,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                color: title == null ? t.text : t.muted,
-                fontSize: 15,
-                height: 1.5,
-              ),
+              style: TextStyle(color: title == null ? t.text : t.muted, fontSize: 15, height: 1.5),
             ),
-            for (final action in actions) ...[
-              const SizedBox(height: 12),
-              action,
-            ],
+            for (final action in actions) ...[const SizedBox(height: 12), action],
           ],
         ),
       ),

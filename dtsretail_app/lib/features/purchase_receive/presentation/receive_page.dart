@@ -65,11 +65,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
   String get _supplierName {
     final auth = ref.read(authStateProvider);
     if (auth is! AuthAuthenticated) return widget.suppCode;
-    final supplier = (
-      companyId: auth.session.companyId,
-      branchId: auth.session.branchId,
-      suppCode: widget.suppCode,
-    );
+    final supplier = (companyId: auth.session.companyId, branchId: auth.session.branchId, suppCode: widget.suppCode);
     return ref.read(supplierTermsProvider(supplier)).valueOrNull?.name ?? widget.suppCode;
   }
 
@@ -114,7 +110,6 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
   }
 
   Future<void> _addCode(SupplierKey supplier, String code) async {
-
     // Scanned before with room left: one more of the same.
     final again = _lines.where((l) => l.matches(code) && l.canTakeMore).firstOrNull;
     if (again != null) {
@@ -135,7 +130,10 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     final currency = _invoice!.currCode;
     final added = {for (final l in _lines) l.key};
     String? blocked(PoLine l) => orderLineBlock(l, currCode: currency, isAdded: added.contains(l.key));
-    final free = [for (final l in lines) if (blocked(l) == null) l];
+    final free = [
+      for (final l in lines)
+        if (blocked(l) == null) l,
+    ];
     if (free.isEmpty) {
       return _say(
         lines.every((l) => added.contains(l.key))
@@ -210,7 +208,8 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
       icon: Icons.playlist_add_rounded,
       tone: AppTone.warning,
       title: 'Not on an open order',
-      message: '${line.description} is not on an open order from this supplier. '
+      message:
+          '${line.description} is not on an open order from this supplier. '
           'If you add it, an order is created for it when the stock is updated.',
       actions: [
         FilledButton(
@@ -253,14 +252,22 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
       final scanned = await repo.scanDocument(photo!.bytes, photo.name);
       if (scanned.isEmpty) return (scanned: scanned, lines: const <PoLine>[]);
       final lines = await repo.outstandingLines(supplier.companyId, supplier.branchId, supplier.suppCode);
-      return (scanned: scanned, lines: [for (final l in lines) if (l.isIn(_invoice!.currCode)) l]);
+      return (
+        scanned: scanned,
+        lines: [
+          for (final l in lines)
+            if (l.isIn(_invoice!.currCode)) l,
+        ],
+      );
     });
     if (read == null || !mounted) return;
     if (read.scanned.isEmpty) {
       return _say('No item lines were found. Retake the photo flat and in good light.');
     }
     final quantities = await Navigator.of(context).push<Map<String, double>>(
-      MaterialPageRoute(builder: (_) => ScanReviewPage(scanned: read.scanned, orderLines: read.lines)),
+      MaterialPageRoute(
+        builder: (_) => ScanReviewPage(scanned: read.scanned, orderLines: read.lines),
+      ),
     );
     if (quantities == null || !mounted) return;
     setState(() {
@@ -455,10 +462,8 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
         bottomBar: invoice == null || loaded == null ? null : _bottomBar(session, loaded, invoice),
         body: terms.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, _) => AppErrorView(
-            message: '$error',
-            onRetry: () => ref.invalidate(supplierTermsProvider(supplier)),
-          ),
+          error: (error, _) =>
+              AppErrorView(message: '$error', onRetry: () => ref.invalidate(supplierTermsProvider(supplier))),
           data: (terms) => invoice == null
               ? InvoiceForm(
                   supplier: supplier,
@@ -485,10 +490,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     final ready = matchDifference(invoice, _lines) == 0 && !_lines.any((l) => l.isOver);
     return BottomActions(
       children: [
-        FilledButton(
-          onPressed: ready ? () => _complete(session, terms) : null,
-          child: const Text('Complete receipt'),
-        ),
+        FilledButton(onPressed: ready ? () => _complete(session, terms) : null, child: const Text('Complete receipt')),
       ],
     );
   }
@@ -513,9 +515,19 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                   onTap: () => setState(() => _editingInvoice = true),
                   child: TotalsPanel(
                     totals: [
-                      (key: const Key('total_items'), label: 'Items', value: '${_lines.length}'),
-                      (key: const Key('total_goods'), label: 'Items total, ${invoice.currCode}', value: formatAmount(itemsTotal(_lines))),
-                      (key: const Key('total_invoice'), label: 'Invoice, ${invoice.currCode}', value: formatAmount(invoice.subTotal)),
+                      (key: const Key('total_items'), label: 'Items', value: '${_lines.length}', icon: null),
+                      (
+                        key: const Key('total_goods'),
+                        label: 'Items total, ${invoice.currCode}',
+                        value: formatAmount(itemsTotal(_lines)),
+                        icon: null,
+                      ),
+                      (
+                        key: const Key('total_invoice'),
+                        label: 'Invoice, ${invoice.currCode}',
+                        value: formatAmount(invoice.subTotal),
+                        icon: null,
+                      ),
                     ],
                   ),
                 ),
@@ -613,7 +625,12 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
       columns: [
         (
           _orderColumn,
-          Text(order?.docNo ?? 'No order', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: t.muted, fontSize: 13)),
+          Text(
+            order?.docNo ?? 'No order',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: t.muted, fontSize: 13),
+          ),
         ),
         (
           _dueColumn,
@@ -686,7 +703,12 @@ class _MatchStatus extends StatelessWidget {
         children: [
           Icon(icon, size: 18, color: fg),
           const SizedBox(width: 8),
-          Expanded(child: Text(text, style: TextStyle(color: fg, fontSize: 13, fontWeight: FontWeight.w700))),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(color: fg, fontSize: 13, fontWeight: FontWeight.w700),
+            ),
+          ),
         ],
       ),
     );

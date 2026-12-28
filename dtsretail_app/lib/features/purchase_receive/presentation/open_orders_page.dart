@@ -17,7 +17,9 @@ typedef OpenOrdersResult = ({List<PoLine> lines, String? missingCode});
 /// The supplier's open orders. Items load only for an order that is opened or
 /// for a search.
 class OpenOrdersPage extends ConsumerStatefulWidget {
-  const OpenOrdersPage({super.key, required this.supplier,
+  const OpenOrdersPage({
+    super.key,
+    required this.supplier,
     required this.currCode,
     required this.addedKeys,
     this.subtitle = '',
@@ -153,22 +155,22 @@ class _OpenOrdersPageState extends ConsumerState<OpenOrdersPage> {
   }
 
   Widget _orders() {
-    return ref.watch(openOrdersProvider(widget.supplier)).when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, _) => AppErrorView(
-        message: '$error',
-        onRetry: () => ref.invalidate(openOrdersProvider(widget.supplier)),
-      ),
-      data: (orders) => orders.isEmpty
-          ? const EmptyResultsView(message: 'This supplier has no open orders.')
-          : CardListView(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
-              gap: 8,
-              equalHeight: false,
-              itemCount: orders.length,
-              itemBuilder: (_, index) => _orderCard(orders[index]),
-            ),
-    );
+    return ref
+        .watch(openOrdersProvider(widget.supplier))
+        .when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) =>
+              AppErrorView(message: '$error', onRetry: () => ref.invalidate(openOrdersProvider(widget.supplier))),
+          data: (orders) => orders.isEmpty
+              ? const EmptyResultsView(message: 'This supplier has no open orders.')
+              : CardListView(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                  gap: 8,
+                  equalHeight: false,
+                  itemCount: orders.length,
+                  itemBuilder: (_, index) => _orderCard(orders[index]),
+                ),
+        );
   }
 
   Widget _orderCard(OpenOrder order) {
@@ -204,7 +206,10 @@ class _OpenOrdersPageState extends ConsumerState<OpenOrdersPage> {
                       ],
                     ),
                   ),
-                  Text('$currency ${formatAmount(order.subTotal)}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                  Text(
+                    '$currency ${formatAmount(order.subTotal)}',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
                   Icon(lines == null ? Icons.expand_more_rounded : Icons.expand_less_rounded, color: t.muted),
                 ],
               ),
@@ -250,7 +255,10 @@ class _OpenOrdersPageState extends ConsumerState<OpenOrdersPage> {
       future: future,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator()));
+          return const Padding(
+            padding: EdgeInsets.all(20),
+            child: Center(child: CircularProgressIndicator()),
+          );
         }
         if (snapshot.hasError) {
           return Padding(
@@ -287,7 +295,10 @@ class _OpenOrdersPageState extends ConsumerState<OpenOrdersPage> {
             ),
           );
         }
-        final free = [for (final l in lines) if (_blocked(l) == null) l];
+        final free = [
+          for (final l in lines)
+            if (_blocked(l) == null) l,
+        ];
         final allSelected = free.isNotEmpty && free.every((l) => _selected.containsKey(l.key));
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14),

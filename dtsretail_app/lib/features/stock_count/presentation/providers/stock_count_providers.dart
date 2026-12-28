@@ -15,10 +15,18 @@ final stockCountRepositoryProvider = Provider<StockCountRepository>((ref) {
   return StockCountRepositoryImpl(ref.watch(stockCountRemoteDatasourceProvider));
 });
 
-final searchStockCountsUsecaseProvider = Provider((ref) => SearchStockCountsUsecase(ref.watch(stockCountRepositoryProvider)));
-final getStockCountDetailUsecaseProvider = Provider((ref) => GetStockCountDetailUsecase(ref.watch(stockCountRepositoryProvider)));
-final createStockCountUsecaseProvider = Provider((ref) => CreateStockCountUsecase(ref.watch(stockCountRepositoryProvider)));
-final updateStockCountUsecaseProvider = Provider((ref) => UpdateStockCountUsecase(ref.watch(stockCountRepositoryProvider)));
+final searchStockCountsUsecaseProvider = Provider(
+  (ref) => SearchStockCountsUsecase(ref.watch(stockCountRepositoryProvider)),
+);
+final getStockCountDetailUsecaseProvider = Provider(
+  (ref) => GetStockCountDetailUsecase(ref.watch(stockCountRepositoryProvider)),
+);
+final createStockCountUsecaseProvider = Provider(
+  (ref) => CreateStockCountUsecase(ref.watch(stockCountRepositoryProvider)),
+);
+final updateStockCountUsecaseProvider = Provider(
+  (ref) => UpdateStockCountUsecase(ref.watch(stockCountRepositoryProvider)),
+);
 
 class StockCountSearchQuery {
   const StockCountSearchQuery({required this.companyId, required this.branchId, this.status, this.warehouse});
@@ -102,12 +110,11 @@ final stockCountSearchProvider =
 /// All, so the count is in the list.
 final stockCountTabProvider = StateProvider.autoDispose<int>((ref) => 0);
 
-final stockCountDetailProvider = FutureProvider.family<StockCount, ({String companyId, String branchId, String stockcntId})>(
-  (ref, args) {
-    return ref.watch(getStockCountDetailUsecaseProvider)(
-      companyId: args.companyId,
-      branchId: args.branchId,
-      stockcntId: args.stockcntId,
-    );
-  },
-);
+final stockCountDetailProvider =
+    FutureProvider.family<StockCount, ({String companyId, String branchId, String stockcntId})>((ref, args) {
+      return ref.watch(getStockCountDetailUsecaseProvider)(
+        companyId: args.companyId,
+        branchId: args.branchId,
+        stockcntId: args.stockcntId,
+      );
+    });

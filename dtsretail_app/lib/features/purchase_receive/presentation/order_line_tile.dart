@@ -73,9 +73,8 @@ class OrderLineTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    blockedReason ?? (showProduct
-                            ? [line.prodCode, if (showOrder) line.docNo].join(' · ')
-                            : 'Line ${line.lineNo}'),
+                    blockedReason ??
+                        (showProduct ? [line.prodCode, if (showOrder) line.docNo].join(' · ') : 'Line ${line.lineNo}'),
                     style: TextStyle(color: blocked ? t.warningFg : t.muted, fontSize: 12),
                   ),
                 ],

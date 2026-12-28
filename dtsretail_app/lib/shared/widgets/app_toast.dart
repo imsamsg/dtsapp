@@ -29,7 +29,10 @@ void showAppToast(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: TextStyle(color: t.bg, fontSize: 13, fontWeight: FontWeight.w700)),
+                Text(
+                  title,
+                  style: TextStyle(color: t.bg, fontSize: 13, fontWeight: FontWeight.w700),
+                ),
                 Text(
                   message,
                   maxLines: 1,

@@ -53,5 +53,6 @@ class StockCountSearchResponseDto {
   final int totalElements;
   final int totalPages;
 
-  factory StockCountSearchResponseDto.fromJson(Map<String, dynamic> json) => _$StockCountSearchResponseDtoFromJson(json);
+  factory StockCountSearchResponseDto.fromJson(Map<String, dynamic> json) =>
+      _$StockCountSearchResponseDtoFromJson(json);
 }

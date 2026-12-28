@@ -12,7 +12,9 @@ import '../../domain/usecases/get_terminals_by_branch_usecase.dart';
 import '../../domain/usecases/search_pos_shifts_usecase.dart';
 
 final posShiftRemoteDatasourceProvider = Provider((ref) => PosShiftRemoteDatasource(ref.watch(dioClientProvider)));
-final posTerminalRemoteDatasourceProvider = Provider((ref) => PosTerminalRemoteDatasource(ref.watch(dioClientProvider)));
+final posTerminalRemoteDatasourceProvider = Provider(
+  (ref) => PosTerminalRemoteDatasource(ref.watch(dioClientProvider)),
+);
 
 final posShiftRepositoryProvider = Provider<PosShiftRepository>((ref) {
   return PosShiftRepositoryImpl(ref.watch(posShiftRemoteDatasourceProvider));
@@ -23,23 +25,23 @@ final posTerminalRepositoryProvider = Provider<PosTerminalRepository>((ref) {
 });
 
 final searchPosShiftsUsecaseProvider = Provider((ref) => SearchPosShiftsUsecase(ref.watch(posShiftRepositoryProvider)));
-final getTerminalsByBranchUsecaseProvider =
-    Provider((ref) => GetTerminalsByBranchUsecase(ref.watch(posTerminalRepositoryProvider)));
+final getTerminalsByBranchUsecaseProvider = Provider(
+  (ref) => GetTerminalsByBranchUsecase(ref.watch(posTerminalRepositoryProvider)),
+);
 
-final terminalsByBranchProvider =
-    FutureProvider.family<List<PosTerminal>, ({String companyId, String branchId})>((ref, args) {
+final terminalsByBranchProvider = FutureProvider.family<List<PosTerminal>, ({String companyId, String branchId})>((
+  ref,
+  args,
+) {
   return ref.watch(getTerminalsByBranchUsecaseProvider)(companyId: args.companyId, branchId: args.branchId);
 });
 
 typedef ShiftKey = ({String companyId, String branchId, String terminalId, String shiftNo});
 
 final shiftBillsProvider = FutureProvider.autoDispose.family<List<ShiftBill>, ShiftKey>((ref, key) {
-  return ref.watch(posShiftRepositoryProvider).getBills(
-        companyId: key.companyId,
-        branchId: key.branchId,
-        terminalId: key.terminalId,
-        shiftNo: key.shiftNo,
-      );
+  return ref
+      .watch(posShiftRepositoryProvider)
+      .getBills(companyId: key.companyId, branchId: key.branchId, terminalId: key.terminalId, shiftNo: key.shiftNo);
 });
 
 /// UI-only preset — never serialized to the backend as a string (the query

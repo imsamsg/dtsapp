@@ -273,6 +273,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Save pick'));
       await tester.pumpAndSettle();
+      // Stays on the pick; back shows the screens behind it.
+      expect(find.text('Save pick'), findsOneWidget);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
 
       expect(find.text('detail: 4.0'), findsOneWidget);
       expect(find.text('list: IP001=4.0'), findsOneWidget);
@@ -303,11 +307,15 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Save pick'));
       await tester.pumpAndSettle();
+      // Stays on the pick; back shows the screens behind it.
+      expect(find.text('Save pick'), findsOneWidget);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
 
       expect(find.text('list: IP_NEW=1.0'), findsOneWidget);
     });
 
-    testWidgets('saving a pick started elsewhere goes to the list and says it is saved', (tester) async {
+    testWidgets('saving a new pick stays on it with its number, and saving again updates it', (tester) async {
       final fakeRepo = _FakeStockPickRepository({});
       final container = ProviderContainer();
       addTearDown(container.dispose);
@@ -346,11 +354,19 @@ void main() {
       await tester.tap(find.text('Save pick'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(StockPickListPage), findsOneWidget);
-      expect(find.text('IP_NEW'), findsOneWidget);
+      expect(find.byType(StockPickListPage), findsNothing);
+      expect(find.textContaining('IP_NEW · BBPOS'), findsOneWidget);
       expect(find.text('Pick IP_NEW saved'), findsOneWidget);
       expect(find.text('1 item · Qty 1'), findsOneWidget);
-      expect(fakeRepo.lastWarehouse, 'BBPOS');
+      expect(find.text('Scanned Product'), findsOneWidget);
+      expect(fakeRepo.createCalls, hasLength(1));
+
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+      await tester.tap(find.text('Save pick'));
+      await tester.pumpAndSettle();
+      expect(fakeRepo.createCalls, hasLength(1));
+      expect(fakeRepo.updateCalls.single['stockPickId'], 'IP_NEW');
+      expect(fakeRepo.updateCalls.single['whseCode'], 'BBPOS');
     });
 
     testWidgets('create mode without a whseCode shows a defensive error and no form', (tester) async {
@@ -429,7 +445,7 @@ void main() {
       expect(fakeRepo.updateCalls, hasLength(1));
       expect(fakeRepo.updateCalls.single['stockPickId'], 'IP001');
       expect(fakeRepo.updateCalls.single['whseCode'], 'BBPOS');
-      expect(find.text('Open form'), findsOneWidget);
+      expect(find.text('Save pick'), findsOneWidget);
     });
 
     testWidgets('edit mode blocks editing a pick that is no longer OPEN', (tester) async {

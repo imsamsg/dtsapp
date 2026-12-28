@@ -144,26 +144,26 @@ class _ProductFilterPageState extends ConsumerState<ProductFilterPage> {
       showBack: true,
       showBottomNav: false,
       bottomBar: Row(
-          children: [
-            Expanded(
-              flex: 2,
-              child: OutlinedButton.icon(
-                onPressed: () => setState(() => _load(const ProductFilter())),
-                icon: const Icon(Icons.filter_alt_off_outlined, size: 20),
-                label: const Text('Clear'),
-              ),
+        children: [
+          Expanded(
+            flex: 2,
+            child: OutlinedButton.icon(
+              onPressed: () => setState(() => _load(const ProductFilter())),
+              icon: const Icon(Icons.filter_alt_off_outlined, size: 20),
+              label: const Text('Clear'),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              flex: 3,
-              child: FilledButton.icon(
-                onPressed: _search,
-                icon: const Icon(Icons.search_rounded, size: 20),
-                label: const Text('Search'),
-              ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 3,
+            child: FilledButton.icon(
+              onPressed: _search,
+              icon: const Icon(Icons.search_rounded, size: 20),
+              label: const Text('Search'),
             ),
-          ],
-        ),
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 20),
         children: [

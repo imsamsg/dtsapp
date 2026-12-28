@@ -15,7 +15,12 @@ import '../providers/product_list_notifier.dart';
 import '../widgets/product_row.dart';
 
 class ProductPickerPage extends ConsumerStatefulWidget {
-  const ProductPickerPage({super.key, required this.companyId, required this.onProductSelected, this.initialSearch = ''});
+  const ProductPickerPage({
+    super.key,
+    required this.companyId,
+    required this.onProductSelected,
+    this.initialSearch = '',
+  });
 
   final String companyId;
   final void Function(Product) onProductSelected;
@@ -124,8 +129,7 @@ class _ProductPickerPageState extends ConsumerState<ProductPickerPage> {
       initialValue: _searchKey,
       onSelected: (value) => setState(() => _searchKey = value),
       itemBuilder: (_) => [
-        for (final entry in ProductSearchKey.labels.entries)
-          PopupMenuItem(value: entry.key, child: Text(entry.value)),
+        for (final entry in ProductSearchKey.labels.entries) PopupMenuItem(value: entry.key, child: Text(entry.value)),
       ],
       child: Container(
         height: 48,
@@ -163,7 +167,9 @@ class _ProductPickerPageState extends ConsumerState<ProductPickerPage> {
 
     if (state.error != null) {
       return AppErrorView(
-        message: state.error is ApiException ? (state.error as ApiException).message : 'Unable to load products. Please try again.',
+        message: state.error is ApiException
+            ? (state.error as ApiException).message
+            : 'Unable to load products. Please try again.',
         onRetry: () => ref.read(productListProvider(query).notifier).refresh(),
       );
     }
@@ -186,12 +192,13 @@ class _ProductPickerPageState extends ConsumerState<ProductPickerPage> {
           product: product,
           place: place,
           heroTag: '${product.heroTag}-picker',
-          showBarcode: true,
           onTap: () => _selectProduct(product),
         );
       },
       footer: state.isLoadingMore
-          ? const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
+          ? const Center(
+              child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()),
+            )
           : null,
     );
   }

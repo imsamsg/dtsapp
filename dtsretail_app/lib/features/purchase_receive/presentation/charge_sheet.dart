@@ -42,21 +42,27 @@ class _ChargeSheetState extends ConsumerState<ChargeSheet> {
         padding: EdgeInsets.fromLTRB(20, 20, 20, 16 + MediaQuery.viewInsetsOf(context).bottom),
         child: codes.when(
           loading: () => const SizedBox(height: 160, child: Center(child: CircularProgressIndicator())),
-          error: (error, _) => AppErrorView(
-            message: '$error',
-            onRetry: () => ref.invalidate(chargeCodesProvider(widget.companyId)),
-          ),
+          error: (error, _) =>
+              AppErrorView(message: '$error', onRetry: () => ref.invalidate(chargeCodesProvider(widget.companyId))),
           data: (codes) {
-            final free = [for (final c in codes) if (c.code == widget.initial?.code || !widget.taken.contains(c.code)) c];
+            final free = [
+              for (final c in codes)
+                if (c.code == widget.initial?.code || !widget.taken.contains(c.code)) c,
+            ];
             final picked = free.where((c) => c.code == _code).firstOrNull;
             return Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(widget.initial == null ? 'Add charge' : 'Edit charge', style: Theme.of(context).textTheme.titleLarge),
+                Text(
+                  widget.initial == null ? 'Add charge' : 'Edit charge',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
                 const SizedBox(height: 16),
                 if (free.isEmpty)
-                  Text(codes.isEmpty ? 'No charge codes are set up yet.' : 'Every charge code is already on this invoice.')
+                  Text(
+                    codes.isEmpty ? 'No charge codes are set up yet.' : 'Every charge code is already on this invoice.',
+                  )
                 else ...[
                   DropdownButtonFormField<String>(
                     key: const Key('charge_code'),
@@ -88,9 +94,9 @@ class _ChargeSheetState extends ConsumerState<ChargeSheet> {
                   FilledButton(
                     onPressed: picked == null || amount <= 0
                         ? null
-                        : () => Navigator.of(context).pop(
-                            InvoiceCharge(code: picked.code, description: picked.description, amount: amount),
-                          ),
+                        : () => Navigator.of(
+                            context,
+                          ).pop(InvoiceCharge(code: picked.code, description: picked.description, amount: amount)),
                     child: Text(widget.initial == null ? 'Add charge' : 'Save charge'),
                   ),
                 ],

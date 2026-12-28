@@ -182,7 +182,10 @@ Map<String, dynamic> buildReceivePayload({
 }) {
   String day(DateTime date) => date.toIso8601String().substring(0, 10);
   double local(double amount) => roundMoney(amount * invoice.exchRate);
-  final received = [for (final line in lines) if (line.qty > 0) line];
+  final received = [
+    for (final line in lines)
+      if (line.qty > 0) line,
+  ];
   return {
     'companyId': companyId,
     'branchId': branchId,

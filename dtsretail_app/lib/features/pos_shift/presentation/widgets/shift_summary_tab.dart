@@ -66,7 +66,8 @@ class _Payments extends StatelessWidget {
       title: 'Payments',
       canFold: true,
       children: [
-        if (modes.isEmpty) Text('No payments recorded yet.', style: TextStyle(color: context.tokens.muted, fontSize: 13)),
+        if (modes.isEmpty)
+          Text('No payments recorded yet.', style: TextStyle(color: context.tokens.muted, fontSize: 13)),
         for (final mode in modes)
           _PaymentRow(label: mode.payMode, amount: mode.totalAmount, share: total <= 0 ? 0 : mode.totalAmount / total),
         const ShiftRule(),
@@ -152,7 +153,10 @@ class _SalesByHour extends StatelessWidget {
         'Busiest ${DateFormat('h a').format(busiest.hour)} · ${formatMoney(busiest.amount)}',
         style: TextStyle(color: context.tokens.muted, fontSize: 12),
       ),
-      children: [const SizedBox(height: 4), HourlySalesChart(hours: insights.hourly)],
+      children: [
+        const SizedBox(height: 4),
+        HourlySalesChart(hours: insights.hourly),
+      ],
     );
   }
 }
@@ -176,7 +180,10 @@ class _TopProducts extends StatelessWidget {
               children: [
                 SizedBox(
                   width: 20,
-                  child: Text('${i + 1}', style: TextStyle(color: t.muted, fontSize: 12, fontWeight: FontWeight.w600)),
+                  child: Text(
+                    '${i + 1}',
+                    style: TextStyle(color: t.muted, fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
                 ),
                 Expanded(
                   child: Text(
@@ -331,7 +338,9 @@ class _Exceptions extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 4),
     child: Row(
       children: [
-        Expanded(child: Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
+        Expanded(
+          child: Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+        ),
         StatusPill(label: '$count', tone: AppTone.warning),
       ],
     ),

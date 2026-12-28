@@ -30,7 +30,11 @@ class StockCountRepositoryImpl implements StockCountRepository {
   }
 
   @override
-  Future<StockCount> getDetail({required String companyId, required String branchId, required String stockcntId}) async {
+  Future<StockCount> getDetail({
+    required String companyId,
+    required String branchId,
+    required String stockcntId,
+  }) async {
     final dto = await _remote.getDetail(companyId: companyId, branchId: branchId, stockcntId: stockcntId);
     return dto.toDomain();
   }
@@ -91,8 +95,7 @@ class StockCountRepositoryImpl implements StockCountRepository {
     required String branchId,
     required String stockcntId,
     required String userId,
-  }) =>
-      _remote.approve(companyId: companyId, branchId: branchId, stockcntId: stockcntId, userId: userId);
+  }) => _remote.approve(companyId: companyId, branchId: branchId, stockcntId: stockcntId, userId: userId);
 
   @override
   Future<void> postStock({
@@ -100,6 +103,5 @@ class StockCountRepositoryImpl implements StockCountRepository {
     required String branchId,
     required String stockcntId,
     required String userId,
-  }) =>
-      _remote.postStock(companyId: companyId, branchId: branchId, stockcntId: stockcntId, userId: userId);
+  }) => _remote.postStock(companyId: companyId, branchId: branchId, stockcntId: stockcntId, userId: userId);
 }

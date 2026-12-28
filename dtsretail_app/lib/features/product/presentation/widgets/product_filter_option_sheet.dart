@@ -28,12 +28,18 @@ Future<ProductFilterChoice?> showProductFilterOptions(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (_) => _ProductFilterOptionSheet(companyId: companyId, field: field, selected: selected, allowAny: allowAny),
+    builder: (_) =>
+        _ProductFilterOptionSheet(companyId: companyId, field: field, selected: selected, allowAny: allowAny),
   );
 }
 
 class _ProductFilterOptionSheet extends ConsumerStatefulWidget {
-  const _ProductFilterOptionSheet({required this.companyId, required this.field, this.selected, required this.allowAny});
+  const _ProductFilterOptionSheet({
+    required this.companyId,
+    required this.field,
+    this.selected,
+    required this.allowAny,
+  });
 
   final String companyId;
   final ProductFilterField field;

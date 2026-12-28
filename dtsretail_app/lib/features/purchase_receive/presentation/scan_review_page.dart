@@ -49,9 +49,10 @@ class _ScanReviewPageState extends ConsumerState<ScanReviewPage> {
       context: context,
       builder: (_) => NewProductDialog(
         scanned: _matches[index].scanned,
-        create: (product) => ref
-            .read(receiveRepositoryProvider)
-            .createProduct({'companyId': auth.session.companyId, ...product}, auth.session.loginId),
+        create: (product) => ref.read(receiveRepositoryProvider).createProduct({
+          'companyId': auth.session.companyId,
+          ...product,
+        }, auth.session.loginId),
       ),
     );
     if (code != null && mounted) setState(() => _created[index] = code);
@@ -68,14 +69,17 @@ class _ScanReviewPageState extends ConsumerState<ScanReviewPage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 20),
         children: [
-          Text('${_matches.length} ${_matches.length == 1 ? 'line' : 'lines'} read. Nothing is saved until you receive.',
-              style: TextStyle(color: t.muted, fontSize: 13)),
+          Text(
+            '${_matches.length} ${_matches.length == 1 ? 'line' : 'lines'} read. Nothing is saved until you receive.',
+            style: TextStyle(color: t.muted, fontSize: 13),
+          ),
           const SizedBox(height: 12),
           if (over.isNotEmpty) ...[
             BannerCard(
               tone: AppTone.warning,
               icon: Icons.warning_amber_rounded,
-              title: 'More than is due for ${over.map((l) => l.description).join(', ')}. Only the due quantity is filled in.',
+              title:
+                  'More than is due for ${over.map((l) => l.description).join(', ')}. Only the due quantity is filled in.',
             ),
             const SizedBox(height: 12),
           ],
@@ -91,8 +95,10 @@ class _ScanReviewPageState extends ConsumerState<ScanReviewPage> {
                       Row(
                         children: [
                           Expanded(
-                            child: Text(match.line?.description ?? match.scanned.description,
-                                style: const TextStyle(fontWeight: FontWeight.w700)),
+                            child: Text(
+                              match.line?.description ?? match.scanned.description,
+                              style: const TextStyle(fontWeight: FontWeight.w700),
+                            ),
                           ),
                           StatusPill(
                             label: switch (match.kind) {
@@ -124,8 +130,10 @@ class _ScanReviewPageState extends ConsumerState<ScanReviewPage> {
                               : (on) => setState(() => on == true ? _accepted.add(i) : _accepted.remove(i)),
                         )
                       else if (_created.containsKey(i))
-                        Text('Code ${_created[i]}. Raise a purchase order to receive it.',
-                            style: TextStyle(color: t.muted, fontSize: 12))
+                        Text(
+                          'Code ${_created[i]}. Raise a purchase order to receive it.',
+                          style: TextStyle(color: t.muted, fontSize: 12),
+                        )
                       else
                         TextButton.icon(
                           onPressed: () => _addProduct(i),

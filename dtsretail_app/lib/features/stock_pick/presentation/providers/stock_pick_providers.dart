@@ -16,11 +16,21 @@ final stockPickRepositoryProvider = Provider<StockPickRepository>((ref) {
   return StockPickRepositoryImpl(ref.watch(stockPickRemoteDatasourceProvider));
 });
 
-final searchStockPicksUsecaseProvider = Provider((ref) => SearchStockPicksUsecase(ref.watch(stockPickRepositoryProvider)));
-final getStockPickDetailUsecaseProvider = Provider((ref) => GetStockPickDetailUsecase(ref.watch(stockPickRepositoryProvider)));
-final createStockPickUsecaseProvider = Provider((ref) => CreateStockPickUsecase(ref.watch(stockPickRepositoryProvider)));
-final updateStockPickUsecaseProvider = Provider((ref) => UpdateStockPickUsecase(ref.watch(stockPickRepositoryProvider)));
-final deleteStockPickUsecaseProvider = Provider((ref) => DeleteStockPickUsecase(ref.watch(stockPickRepositoryProvider)));
+final searchStockPicksUsecaseProvider = Provider(
+  (ref) => SearchStockPicksUsecase(ref.watch(stockPickRepositoryProvider)),
+);
+final getStockPickDetailUsecaseProvider = Provider(
+  (ref) => GetStockPickDetailUsecase(ref.watch(stockPickRepositoryProvider)),
+);
+final createStockPickUsecaseProvider = Provider(
+  (ref) => CreateStockPickUsecase(ref.watch(stockPickRepositoryProvider)),
+);
+final updateStockPickUsecaseProvider = Provider(
+  (ref) => UpdateStockPickUsecase(ref.watch(stockPickRepositoryProvider)),
+);
+final deleteStockPickUsecaseProvider = Provider(
+  (ref) => DeleteStockPickUsecase(ref.watch(stockPickRepositoryProvider)),
+);
 
 class StockPickSearchQuery {
   const StockPickSearchQuery({required this.companyId, required this.branchId, this.status, this.warehouse});
@@ -104,12 +114,11 @@ final stockPickSearchProvider =
 /// All, so the pick is in the list.
 final stockPickTabProvider = StateProvider.autoDispose<int>((ref) => 0);
 
-final stockPickDetailProvider = FutureProvider.family<StockPick, ({String companyId, String branchId, String stockPickId})>(
-  (ref, args) {
-    return ref.watch(getStockPickDetailUsecaseProvider)(
-      companyId: args.companyId,
-      branchId: args.branchId,
-      stockPickId: args.stockPickId,
-    );
-  },
-);
+final stockPickDetailProvider =
+    FutureProvider.family<StockPick, ({String companyId, String branchId, String stockPickId})>((ref, args) {
+      return ref.watch(getStockPickDetailUsecaseProvider)(
+        companyId: args.companyId,
+        branchId: args.branchId,
+        stockPickId: args.stockPickId,
+      );
+    });

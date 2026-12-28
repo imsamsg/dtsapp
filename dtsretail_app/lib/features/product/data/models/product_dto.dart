@@ -81,11 +81,7 @@ class ProductDto {
 
 @JsonSerializable()
 class ProductSearchResponseDto {
-  ProductSearchResponseDto({
-    required this.content,
-    required this.totalElements,
-    required this.totalPages,
-  });
+  ProductSearchResponseDto({required this.content, required this.totalElements, required this.totalPages});
 
   final List<ProductDto> content;
   final int totalElements;

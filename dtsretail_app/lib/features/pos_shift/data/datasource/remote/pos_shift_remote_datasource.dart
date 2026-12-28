@@ -17,13 +17,16 @@ class PosShiftRemoteDatasource {
     DateTime? toDate,
   }) {
     return guardApiCall(() async {
-      final response = await _dio.get('/pos/posshifts', queryParameters: {
-        'companyId': companyId,
-        'branchId': branchId,
-        if (terminalId != null) 'terminalId': terminalId,
-        if (fromDate != null) 'fromDate': _formatDate(fromDate),
-        if (toDate != null) 'toDate': _formatDate(toDate),
-      });
+      final response = await _dio.get(
+        '/pos/posshifts',
+        queryParameters: {
+          'companyId': companyId,
+          'branchId': branchId,
+          if (terminalId != null) 'terminalId': terminalId,
+          if (fromDate != null) 'fromDate': _formatDate(fromDate),
+          if (toDate != null) 'toDate': _formatDate(toDate),
+        },
+      );
       final body = response.data as Map<String, dynamic>;
       final list = body['data'] as List;
       return list.map((e) => PosShiftDto.fromJson(e as Map<String, dynamic>)).toList();
@@ -38,12 +41,10 @@ class PosShiftRemoteDatasource {
     required String shiftNo,
   }) {
     return guardApiCall(() async {
-      final response = await _dio.get('/pos/shiftbills', queryParameters: {
-        'companyId': companyId,
-        'branchId': branchId,
-        'terminalId': terminalId,
-        'shiftNo': shiftNo,
-      });
+      final response = await _dio.get(
+        '/pos/shiftbills',
+        queryParameters: {'companyId': companyId, 'branchId': branchId, 'terminalId': terminalId, 'shiftNo': shiftNo},
+      );
       final body = response.data as Map<String, dynamic>;
       return (body['data'] as List).map((e) => shiftBillFromJson(e as Map<String, dynamic>)).toList();
     });

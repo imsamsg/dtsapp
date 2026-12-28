@@ -29,13 +29,16 @@ class HourlySalesChart extends StatelessWidget {
                 Expanded(
                   child: Tooltip(
                     triggerMode: TooltipTriggerMode.tap,
-                    message: '${_range(h.hour)}\n${formatMoney(h.amount)} · ${h.bills} ${h.bills == 1 ? 'receipt' : 'receipts'}',
+                    message:
+                        '${_range(h.hour)}\n${formatMoney(h.amount)} · ${h.bills} ${h.bills == 1 ? 'receipt' : 'receipts'}',
                     child: Align(
                       alignment: Alignment.bottomCenter,
                       child: Container(
                         constraints: const BoxConstraints(maxWidth: 24),
                         margin: const EdgeInsets.symmetric(horizontal: 2),
-                        height: peak <= 0 || h.amount <= 0 ? 0 : (h.amount / peak * _height).clamp(3, _height).toDouble(),
+                        height: peak <= 0 || h.amount <= 0
+                            ? 0
+                            : (h.amount / peak * _height).clamp(3, _height).toDouble(),
                         decoration: BoxDecoration(
                           color: t.fill,
                           borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),

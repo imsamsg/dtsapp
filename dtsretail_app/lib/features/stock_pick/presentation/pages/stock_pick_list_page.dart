@@ -23,12 +23,7 @@ class StockPickListPage extends ConsumerStatefulWidget {
 }
 
 class _StockPickListPageState extends ConsumerState<StockPickListPage> {
-  static const _tabs = [
-    (null, 'All'),
-    ('OPEN', 'Open'),
-    ('APPROVED', 'Approved'),
-    ('CLOSED', 'Closed'),
-  ];
+  static const _tabs = [(null, 'All'), ('OPEN', 'Open'), ('APPROVED', 'Approved'), ('CLOSED', 'Closed')];
 
   @override
   Widget build(BuildContext context) {
@@ -49,11 +44,7 @@ class _StockPickListPageState extends ConsumerState<StockPickListPage> {
       currentPath: '/stock-picks',
       title: 'Stock picks',
       trailing: [
-        AppHeaderAction(
-          icon: Icons.add_rounded,
-          label: 'Create',
-          onPressed: () => _openWarehousePicker(session),
-        ),
+        AppHeaderAction(icon: Icons.add_rounded, label: 'Create', onPressed: () => _openWarehousePicker(session)),
       ],
       body: Column(
         children: [

@@ -24,36 +24,30 @@ StockPickDto _$StockPickDtoFromJson(Map<String, dynamic> json) => StockPickDto(
       .toList(),
 );
 
-Map<String, dynamic> _$StockPickDtoToJson(StockPickDto instance) =>
-    <String, dynamic>{
-      'companyId': instance.companyId,
-      'branchId': instance.branchId,
-      'stockPickId': instance.stockPickId,
-      'type': instance.type,
-      'stockPickDate': instance.stockPickDate,
-      'status': instance.status,
-      'whseCode': instance.whseCode,
-      'totalItems': instance.totalItems,
-      'totalQty': instance.totalQty,
-      'totalNettPrice': instance.totalNettPrice,
-      'totalNettCost': instance.totalNettCost,
-      'dateUpdated': instance.dateUpdated,
-      'details': instance.details,
-    };
+Map<String, dynamic> _$StockPickDtoToJson(StockPickDto instance) => <String, dynamic>{
+  'companyId': instance.companyId,
+  'branchId': instance.branchId,
+  'stockPickId': instance.stockPickId,
+  'type': instance.type,
+  'stockPickDate': instance.stockPickDate,
+  'status': instance.status,
+  'whseCode': instance.whseCode,
+  'totalItems': instance.totalItems,
+  'totalQty': instance.totalQty,
+  'totalNettPrice': instance.totalNettPrice,
+  'totalNettCost': instance.totalNettCost,
+  'dateUpdated': instance.dateUpdated,
+  'details': instance.details,
+};
 
-StockPickSearchResponseDto _$StockPickSearchResponseDtoFromJson(
-  Map<String, dynamic> json,
-) => StockPickSearchResponseDto(
-  content: (json['content'] as List<dynamic>)
-      .map((e) => StockPickDto.fromJson(e as Map<String, dynamic>))
-      .toList(),
-  totalElements: (json['totalElements'] as num).toInt(),
-  totalPages: (json['totalPages'] as num).toInt(),
-);
+StockPickSearchResponseDto _$StockPickSearchResponseDtoFromJson(Map<String, dynamic> json) =>
+    StockPickSearchResponseDto(
+      content: (json['content'] as List<dynamic>).map((e) => StockPickDto.fromJson(e as Map<String, dynamic>)).toList(),
+      totalElements: (json['totalElements'] as num).toInt(),
+      totalPages: (json['totalPages'] as num).toInt(),
+    );
 
-Map<String, dynamic> _$StockPickSearchResponseDtoToJson(
-  StockPickSearchResponseDto instance,
-) => <String, dynamic>{
+Map<String, dynamic> _$StockPickSearchResponseDtoToJson(StockPickSearchResponseDto instance) => <String, dynamic>{
   'content': instance.content,
   'totalElements': instance.totalElements,
   'totalPages': instance.totalPages,

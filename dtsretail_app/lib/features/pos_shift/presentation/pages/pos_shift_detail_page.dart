@@ -56,6 +56,7 @@ class _PosShiftDetailPageState extends ConsumerState<PosShiftDetailPage> {
         // The tabs show the provider's error state.
       }
     }
+
     final count = bills.valueOrNull?.length;
 
     return AppPageScaffold(

@@ -36,8 +36,7 @@ class ShiftSalesInsights {
   final List<ProductSales> topProducts;
   final double discounts;
 
-  HourlySales? get busiestHour =>
-      hourly.isEmpty ? null : hourly.reduce((best, h) => h.amount > best.amount ? h : best);
+  HourlySales? get busiestHour => hourly.isEmpty ? null : hourly.reduce((best, h) => h.amount > best.amount ? h : best);
 
   static List<HourlySales> _hourly(List<ShiftBill> bills) {
     final byHour = <DateTime, HourlySales>{};
@@ -75,10 +74,9 @@ class ShiftSalesInsights {
         amount: (current?.amount ?? 0) + line.amount,
       );
     }
-    return byCode.values.toList()
-      ..sort((a, b) {
-        final byQuantity = b.quantity.compareTo(a.quantity);
-        return byQuantity != 0 ? byQuantity : b.amount.compareTo(a.amount);
-      });
+    return byCode.values.toList()..sort((a, b) {
+      final byQuantity = b.quantity.compareTo(a.quantity);
+      return byQuantity != 0 ? byQuantity : b.amount.compareTo(a.amount);
+    });
   }
 }

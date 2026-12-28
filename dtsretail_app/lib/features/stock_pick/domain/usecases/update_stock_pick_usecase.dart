@@ -14,6 +14,12 @@ class UpdateStockPickUsecase {
     required String whseCode,
     required List<StockPickLine> lines,
   }) {
-    return _repository.update(companyId: companyId, branchId: branchId, stockPickId: stockPickId, whseCode: whseCode, lines: lines);
+    return _repository.update(
+      companyId: companyId,
+      branchId: branchId,
+      stockPickId: stockPickId,
+      whseCode: whseCode,
+      lines: lines,
+    );
   }
 }

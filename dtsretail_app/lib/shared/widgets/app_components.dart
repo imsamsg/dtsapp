@@ -30,10 +30,7 @@ class StatusPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final (bg, fg) = toneColors(context, tone);
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(AppRadii.small),
-      ),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadii.small)),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         child: Text(
@@ -93,10 +90,7 @@ class AppCard extends StatelessWidget {
     };
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(AppRadii.card),
-      side: BorderSide(
-        color: selected ? AppColors.primaryFill : line,
-        width: selected ? 2 : 1,
-      ),
+      side: BorderSide(color: selected ? AppColors.primaryFill : line, width: selected ? 2 : 1),
     );
     return Material(
       color: bg,
@@ -111,13 +105,7 @@ class AppCard extends StatelessWidget {
 }
 
 class BannerCard extends StatelessWidget {
-  const BannerCard({
-    super.key,
-    required this.tone,
-    required this.title,
-    this.message,
-    this.icon,
-  });
+  const BannerCard({super.key, required this.tone, required this.title, this.message, this.icon});
 
   final AppTone tone;
   final String title;
@@ -130,35 +118,22 @@ class BannerCard extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(AppRadii.card),
-      ),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadii.card)),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (icon != null) ...[
-            Icon(icon, size: 20, color: fg),
-            const SizedBox(width: 10),
-          ],
+          if (icon != null) ...[Icon(icon, size: 20, color: fg), const SizedBox(width: 10)],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   title,
-                  style: TextStyle(
-                    color: fg,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: TextStyle(color: fg, fontSize: 14, fontWeight: FontWeight.w700),
                 ),
                 if (message != null) ...[
                   const SizedBox(height: 2),
-                  Text(
-                    message!,
-                    style: TextStyle(color: fg, fontSize: 13, height: 1.4),
-                  ),
+                  Text(message!, style: TextStyle(color: fg, fontSize: 13, height: 1.4)),
                 ],
               ],
             ),
@@ -220,11 +195,7 @@ class KeyValueRow extends StatelessWidget {
           Expanded(
             child: Text(
               value,
-              style: TextStyle(
-                color: valueColor ?? t.text,
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-              ),
+              style: TextStyle(color: valueColor ?? t.text, fontSize: 14, fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -286,13 +257,7 @@ class AppSearchField extends StatelessWidget {
 /// Pill-style segmented control from the Figma list screens. The highlight
 /// slides to the chosen tab. [icons], when given, sit above the labels.
 class SegmentedTabs extends StatelessWidget {
-  const SegmentedTabs({
-    super.key,
-    required this.labels,
-    required this.selected,
-    required this.onChanged,
-    this.icons,
-  });
+  const SegmentedTabs({super.key, required this.labels, required this.selected, required this.onChanged, this.icons});
 
   final List<String> labels;
   final List<IconData>? icons;
@@ -307,10 +272,7 @@ class SegmentedTabs extends StatelessWidget {
     final still = MediaQuery.disableAnimationsOf(context);
     return Container(
       padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: t.skeleton,
-        borderRadius: BorderRadius.circular(AppRadii.control),
-      ),
+      decoration: BoxDecoration(color: t.skeleton, borderRadius: BorderRadius.circular(AppRadii.control)),
       child: Stack(
         children: [
           Positioned.fill(
@@ -331,12 +293,7 @@ class SegmentedTabs extends StatelessWidget {
               ),
             ),
           ),
-          Row(
-            children: [
-              for (var i = 0; i < labels.length; i++)
-                Expanded(child: _tab(t, i)),
-            ],
-          ),
+          Row(children: [for (var i = 0; i < labels.length; i++) Expanded(child: _tab(t, i))]),
         ],
       ),
     );
@@ -464,36 +421,22 @@ Future<T?> showAppDialog<T>(
               Container(
                 width: 40,
                 height: 40,
-                decoration: BoxDecoration(
-                  color: bg,
-                  borderRadius: BorderRadius.circular(AppRadii.control),
-                ),
+                decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadii.control)),
                 child: Icon(icon, color: fg, size: 22),
               ),
               const SizedBox(height: 14),
               Text(title, style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 8),
-              Text(
-                message,
-                style: TextStyle(color: t.muted, fontSize: 14, height: 1.5),
-              ),
+              Text(message, style: TextStyle(color: t.muted, fontSize: 14, height: 1.5)),
               if (summary.isNotEmpty) ...[
                 const SizedBox(height: 14),
                 AppCard(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 8,
-                  ),
-                  child: Column(
-                    children: [for (final (k, v) in summary) KeyValueRow(k, v)],
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  child: Column(children: [for (final (k, v) in summary) KeyValueRow(k, v)]),
                 ),
               ],
               const SizedBox(height: 18),
-              for (var i = 0; i < actions.length; i++) ...[
-                if (i > 0) const SizedBox(height: 10),
-                actions[i],
-              ],
+              for (var i = 0; i < actions.length; i++) ...[if (i > 0) const SizedBox(height: 10), actions[i]],
             ],
           ),
         ),

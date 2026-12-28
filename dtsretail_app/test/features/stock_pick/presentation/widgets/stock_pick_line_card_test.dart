@@ -1,3 +1,5 @@
+import 'package:dtsretail_app/features/product/presentation/providers/product_providers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dtsretail_app/features/stock_pick/domain/entities/stock_pick_line.dart';
@@ -12,23 +14,24 @@ const _line = StockPickLine(
   qty: 3,
 );
 
-Future<void> _pump(
-  WidgetTester tester, {
-  ValueChanged<double>? onQtyChanged,
-  VoidCallback? onRemove,
-}) {
+Future<void> _pump(WidgetTester tester, {ValueChanged<double>? onQtyChanged, VoidCallback? onRemove}) {
   tester.view.physicalSize = const Size(360, 640);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   return tester.pumpWidget(
-    MaterialApp(
-      home: Scaffold(
-        body: Align(
-          alignment: Alignment.topCenter,
-          child: StockPickLineCard(place: (first: true, last: true, wide: false),
-            line: _line,
-            onQtyChanged: onQtyChanged ?? (_) {},
-            onRemove: onRemove ?? () {},
+    ProviderScope(
+      overrides: [productDetailProvider.overrideWith((ref, _) => Future.error('no product'))],
+      child: MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topCenter,
+            child: StockPickLineCard(
+              place: (first: true, last: true, wide: false),
+              line: _line,
+              companyId: 'BAS',
+              onQtyChanged: onQtyChanged ?? (_) {},
+              onRemove: onRemove ?? () {},
+            ),
           ),
         ),
       ),

@@ -102,12 +102,22 @@ class _PosShiftListPageState extends ConsumerState<PosShiftListPage> {
   }
 
   Future<void> _pickFromDate() async {
-    final picked = await showDatePicker(context: context, initialDate: _fromDate, firstDate: DateTime(2020), lastDate: _toDate);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _fromDate,
+      firstDate: DateTime(2020),
+      lastDate: _toDate,
+    );
     if (picked != null) setState(() => _fromDate = picked);
   }
 
   Future<void> _pickToDate() async {
-    final picked = await showDatePicker(context: context, initialDate: _toDate, firstDate: _fromDate, lastDate: DateTime.now());
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _toDate,
+      firstDate: _fromDate,
+      lastDate: DateTime.now(),
+    );
     if (picked != null) setState(() => _toDate = picked);
   }
 
@@ -119,7 +129,9 @@ class _PosShiftListPageState extends ConsumerState<PosShiftListPage> {
 
     final query = _query(session.companyId);
     final state = ref.watch(posShiftListProvider(query));
-    final terminalsAsync = ref.watch(terminalsByBranchProvider((companyId: session.companyId, branchId: session.branchId)));
+    final terminalsAsync = ref.watch(
+      terminalsByBranchProvider((companyId: session.companyId, branchId: session.branchId)),
+    );
     final terminals = terminalsAsync.asData?.value ?? const <PosTerminal>[];
     final terminalName = _terminalId == null
         ? 'All terminals'
@@ -128,13 +140,7 @@ class _PosShiftListPageState extends ConsumerState<PosShiftListPage> {
     return AppPageScaffold(
       currentPath: '/pos-shifts',
       title: 'POS shifts',
-      trailing: [
-        AppHeaderAction(
-          icon: Icons.tune_rounded,
-          label: 'Filters',
-          onPressed: () => _openFilters(terminals),
-        ),
-      ],
+      trailing: [AppHeaderAction(icon: Icons.tune_rounded, label: 'Filters', onPressed: () => _openFilters(terminals))],
       body: Column(
         children: [
           Padding(
@@ -190,9 +196,15 @@ class _PosShiftListPageState extends ConsumerState<PosShiftListPage> {
                     isExpanded: true,
                     decoration: const InputDecoration(labelText: 'Terminal'),
                     items: [
-                      const DropdownMenuItem(value: null, child: Text('All Terminals', overflow: TextOverflow.ellipsis)),
+                      const DropdownMenuItem(
+                        value: null,
+                        child: Text('All Terminals', overflow: TextOverflow.ellipsis),
+                      ),
                       for (final t in terminals)
-                        DropdownMenuItem(value: t.terminalId, child: Text(t.displayName, overflow: TextOverflow.ellipsis)),
+                        DropdownMenuItem(
+                          value: t.terminalId,
+                          child: Text(t.displayName, overflow: TextOverflow.ellipsis),
+                        ),
                     ],
                     onChanged: (value) => update(() => _terminalId = value),
                   ),
@@ -234,10 +246,7 @@ class _PosShiftListPageState extends ConsumerState<PosShiftListPage> {
                     ),
                   ],
                   const SizedBox(height: 18),
-                  FilledButton(
-                    onPressed: () => Navigator.of(sheetContext).pop(),
-                    child: const Text('Show shifts'),
-                  ),
+                  FilledButton(onPressed: () => Navigator.of(sheetContext).pop(), child: const Text('Show shifts')),
                   const SizedBox(height: 10),
                   TintedButton(
                     label: 'Reset filters',
@@ -260,7 +269,9 @@ class _PosShiftListPageState extends ConsumerState<PosShiftListPage> {
     if (state.error != null) {
       return AppErrorView(
         title: "Couldn't load shifts",
-        message: state.error is ApiException ? (state.error as ApiException).message : 'Unable to load POS shifts. Please try again.',
+        message: state.error is ApiException
+            ? (state.error as ApiException).message
+            : 'Unable to load POS shifts. Please try again.',
         onRetry: () => ref.invalidate(posShiftListProvider(query)),
       );
     }
@@ -296,9 +307,9 @@ class _PosShiftListPageState extends ConsumerState<PosShiftListPage> {
         children: [
           TotalsPanel(
             totals: [
-              (key: null, label: 'Shifts', value: '${state.allItems.length}'),
-              (key: null, label: 'Open now', value: '$openNow'),
-              (key: null, label: 'Total sales', value: formatMoney(totalSales)),
+              (key: null, label: 'Shifts', value: '${state.allItems.length}', icon: Icons.schedule_rounded),
+              (key: null, label: 'Open now', value: '$openNow', icon: Icons.lock_open_rounded),
+              (key: null, label: 'Total sales', value: formatMoney(totalSales), icon: Icons.point_of_sale_rounded),
             ],
           ),
           for (final MapEntry(key: day, value: shifts) in _byDay(state.visibleItems).entries) ...[

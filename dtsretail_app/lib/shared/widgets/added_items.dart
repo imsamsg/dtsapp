@@ -28,6 +28,7 @@ class AddedItemRow extends StatelessWidget {
     required this.place,
     this.isLatest = false,
     this.detail,
+    this.leading,
     this.options = const [],
     this.columns = const [],
     this.columnsAfterQty = const [],
@@ -45,8 +46,12 @@ class AddedItemRow extends StatelessWidget {
   /// Tints the item that was added last.
   final bool isLatest;
 
-  /// Extra line under the item, where there is no room for columns.
+  /// Extra line under the item, where there is no room for columns. It runs
+  /// the full width of the row, under [leading] and the quantity too.
   final Widget? detail;
+
+  /// Before the title, such as the product's picture.
+  final Widget? leading;
 
   /// Shown above "Remove item".
   final List<ItemOption> options;
@@ -77,6 +82,7 @@ class AddedItemRow extends StatelessWidget {
           child: place.wide
               ? Row(
                   children: [
+                    if (leading != null) ...[leading!, const SizedBox(width: 10)],
                     Expanded(child: _title()),
                     for (final (column, cell) in columns) RowCell(width: column.width, end: column.end, child: cell),
                     RowCell(width: _qtyWidth, end: true, child: stepper),
@@ -92,7 +98,8 @@ class AddedItemRow extends StatelessWidget {
                     ),
                   ],
                 )
-              : Row(
+              : leading == null
+              ? Row(
                   children: [
                     Expanded(
                       child: Column(
@@ -108,6 +115,28 @@ class AddedItemRow extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     stepper,
+                  ],
+                )
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        leading!,
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [_title(), const SizedBox(height: 2), _subtitle(t)],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        stepper,
+                      ],
+                    ),
+                    if (detail != null) ...[const SizedBox(height: 6), detail!],
                   ],
                 ),
         ),
@@ -213,7 +242,10 @@ class _RemoveBackground extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('Remove', style: TextStyle(color: fg, fontWeight: FontWeight.w700)),
+          Text(
+            'Remove',
+            style: TextStyle(color: fg, fontWeight: FontWeight.w700),
+          ),
           const SizedBox(width: 8),
           Icon(Icons.delete_outline_rounded, color: fg),
         ],

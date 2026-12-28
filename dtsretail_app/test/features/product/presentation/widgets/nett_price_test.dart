@@ -36,7 +36,9 @@ void main() {
       final card = tester.widget<Material>(
         find.descendant(of: find.byType(AppCard), matching: find.byType(Material)).first,
       );
-      expect(card.color, nett ? AppTokens.light.nettBg : AppTokens.light.surface);
+      // Only the price is marked; the card keeps its colour.
+      expect(card.color, AppTokens.light.surface);
+      expect(find.byKey(const Key('nett_price')), nett ? findsOneWidget : findsNothing);
     });
   }
 }
