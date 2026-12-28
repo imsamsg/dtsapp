@@ -94,6 +94,12 @@ class _Repository implements NotificationRepository {
   }
 
   @override
+  Future<void> deleteAll() async {
+    if (fails) throw const NetworkException('Unable to reach the server.');
+    items.clear();
+  }
+
+  @override
   Future<void> markAllRead() async {
     for (final (index, item) in items.indexed) {
       items[index] = item.withRead(true);
@@ -296,6 +302,23 @@ void main() {
       expect(find.text('Fineliner Pen has 2 left.'), findsNothing);
       expect(find.text('Notification deleted'), findsOneWidget);
       expect(repository.items.map((item) => item.id), [1]);
+    });
+
+    testWidgets('clear all asks first, then empties the list', (tester) async {
+      await openInbox(tester);
+      await tester.tap(find.byKey(const Key('clear_all_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(repository.items, hasLength(2));
+
+      await tester.tap(find.byKey(const Key('clear_all_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm_clear_all')));
+      await tester.pumpAndSettle();
+      expect(repository.items, isEmpty);
+      expect(find.text('No notifications yet'), findsOneWidget);
+      expect(find.byKey(const Key('clear_all_button')), findsNothing);
     });
 
     testWidgets('a refused delete brings the row back', (tester) async {

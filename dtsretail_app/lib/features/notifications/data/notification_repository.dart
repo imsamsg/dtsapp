@@ -30,6 +30,9 @@ class NotificationRepository {
   /// event never comes back.
   Future<void> delete(int id) => guardApiCall(() => _dio.delete<Object?>('/notifications/$id'));
 
+  /// Empties the user's list.
+  Future<void> deleteAll() => guardApiCall(() => _dio.delete<Object?>('/notifications'));
+
   Future<void> markAllRead() => guardApiCall(() => _dio.post<Object?>('/notifications/read-all'));
 
   Future<void> registerDevice({
