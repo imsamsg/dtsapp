@@ -64,6 +64,12 @@ Future<void> _phoneSurface(WidgetTester tester) async {
   addTearDown(() => tester.binding.setSurfaceSize(null));
 }
 
+class _FakeStockPickSearch extends StockPickSearchNotifier {
+  @override
+  Future<StockPickSearchResult> build(StockPickSearchQuery arg) async =>
+      const StockPickSearchResult(items: [], totalElements: 12, totalPages: 1);
+}
+
 List<Override> _overrides(ProviderContainer container, {BarcodeScannerService? scanner}) => [
   authStateProvider.overrideWith(
     (ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container)),
@@ -71,9 +77,7 @@ List<Override> _overrides(ProviderContainer container, {BarcodeScannerService? s
   stockCountSearchProvider.overrideWith(
     (ref, query) => const StockCountSearchResult(items: [], totalElements: 7, totalPages: 1),
   ),
-  stockPickSearchProvider.overrideWith(
-    (ref, query) => const StockPickSearchResult(items: [], totalElements: 12, totalPages: 1),
-  ),
+  stockPickSearchProvider.overrideWith(_FakeStockPickSearch.new),
   posShiftRepositoryProvider.overrideWithValue(_FakePosShiftRepository()),
   warehousesProvider.overrideWith(
     (ref, companyId) async => const [Warehouse(code: 'BBPOS', description: 'Main', branchCode: 'BAS1')],

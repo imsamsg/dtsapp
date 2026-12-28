@@ -1,6 +1,7 @@
 // lib/features/stock_pick/presentation/pages/stock_pick_form_page.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../../../core/widgets/app_error_view.dart';
 import '../../../../core/widgets/scanned_items_panel.dart';
 import '../../../../shared/widgets/app_components.dart';
@@ -10,12 +11,14 @@ import '../../../../shared/widgets/empty_results_view.dart';
 import '../../../../shared/widgets/added_items.dart';
 import '../../../../shared/widgets/grouped_list.dart';
 import '../../../../shared/widgets/totals_panel.dart';
+import '../../../../shared/warehouse/current_warehouse.dart';
 import '../../../../shared/warehouse/warehouse_providers.dart';
 import '../../../authentication/domain/entities/auth_session.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
 import '../../../pos_shift/presentation/shift_format.dart';
 import '../../../product/domain/entities/product.dart';
 import '../../../product/presentation/product_entry.dart';
+import '../../domain/entities/stock_pick.dart';
 import '../../domain/entities/stock_pick_line.dart';
 import '../providers/stock_pick_providers.dart';
 import '../widgets/stock_pick_line_card.dart';
@@ -325,6 +328,19 @@ class _StockPickFormPageState extends ConsumerState<StockPickFormPage> with Prod
     return line;
   }
 
+  /// Leaves for the list, where a new pick is on top.
+  void _showInList(StockPick saved) {
+    ref.read(stockPickTabProvider.notifier).state = 0;
+    final warehouse = ref.read(currentWarehouseProvider.notifier);
+    if (warehouse.state != null) warehouse.state = saved.whseCode;
+    showAppToast(
+      context,
+      title: 'Pick ${saved.stockPickId} saved',
+      message: '${saved.totalItems} ${saved.totalItems == 1 ? 'item' : 'items'} · Qty ${formatQuantity(saved.totalQty)}',
+    );
+    context.go('/stock-picks');
+  }
+
   Future<void> _submit(AuthSession session) async {
     setState(() {
       _isSaving = true;
@@ -334,6 +350,7 @@ class _StockPickFormPageState extends ConsumerState<StockPickFormPage> with Prod
     final container = ProviderScope.containerOf(context, listen: false);
 
     try {
+      final StockPick saved;
       if (widget.isEditing) {
         final usecase = ref.read(getStockPickDetailUsecaseProvider);
         final current = await usecase(
@@ -350,7 +367,7 @@ class _StockPickFormPageState extends ConsumerState<StockPickFormPage> with Prod
           return;
         }
 
-        await ref.read(updateStockPickUsecaseProvider)(
+        saved = await ref.read(updateStockPickUsecaseProvider)(
           companyId: session.companyId,
           branchId: session.branchId,
           stockPickId: widget.stockPickId!,
@@ -358,7 +375,7 @@ class _StockPickFormPageState extends ConsumerState<StockPickFormPage> with Prod
           lines: _lines,
         );
       } else {
-        await ref.read(createStockPickUsecaseProvider)(
+        saved = await ref.read(createStockPickUsecaseProvider)(
           companyId: session.companyId,
           branchId: session.branchId,
           whseCode: _warehouseCode!,
@@ -367,7 +384,7 @@ class _StockPickFormPageState extends ConsumerState<StockPickFormPage> with Prod
       }
       container.invalidate(stockPickSearchProvider);
       container.invalidate(stockPickDetailProvider);
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) _showInList(saved);
     } catch (error) {
       if (mounted) setState(() => _errorMessage = 'Failed to save: $error');
     } finally {
