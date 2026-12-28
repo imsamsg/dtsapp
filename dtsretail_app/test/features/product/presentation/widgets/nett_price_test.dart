@@ -41,4 +41,33 @@ void main() {
       expect(find.byKey(const Key('nett_price')), nett ? findsOneWidget : findsNothing);
     });
   }
+
+  for (final promo in [true, false]) {
+    testWidgets('promotion icon: $promo', (tester) async {
+      final product = Product(
+        companyId: 'BAS',
+        productTypeCode: 'BOOK',
+        productCode: 'P1',
+        productBarcode: '1',
+        productTitle: 'Title',
+        productBrand: '',
+        isEnabled: true,
+        isDiscontinued: false,
+        priceWithGst: 2,
+        priceWithoutGst: 2,
+        cost: 1,
+        uom: 'PCS',
+        qtyOnHand: 4,
+        isOnPromo: promo,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ProductCard(product: product, onTap: () {}),
+          ),
+        ),
+      );
+      expect(find.byKey(const Key('promo_icon')), promo ? findsOneWidget : findsNothing);
+    });
+  }
 }

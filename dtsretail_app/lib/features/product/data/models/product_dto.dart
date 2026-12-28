@@ -37,6 +37,7 @@ class ProductDto {
     this.productDimWidth,
     this.productDimHeight,
     this.productPriceNettYN,
+    this.prodPromoYN,
     this.gstYN,
   });
 
@@ -74,6 +75,9 @@ class ProductDto {
   final double? productDimWidth;
   final double? productDimHeight;
   final bool? productPriceNettYN;
+
+  /// On a promotion. Older servers do not send it.
+  final bool? prodPromoYN;
   final bool? gstYN;
 
   factory ProductDto.fromJson(Map<String, dynamic> json) => _$ProductDtoFromJson(json);

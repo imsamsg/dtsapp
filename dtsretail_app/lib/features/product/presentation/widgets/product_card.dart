@@ -104,6 +104,7 @@ class ProductCard extends StatelessWidget {
             ],
           ),
         ),
+        if (product.isOnPromo) const Positioned(right: 6, top: 6, child: PromoIcon(size: 24)),
         if (product.isNettPrice) const Positioned(right: 6, bottom: 6, child: NettPill()),
       ],
     ),

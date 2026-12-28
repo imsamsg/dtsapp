@@ -518,6 +518,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                 child: GestureDetector(
                   onTap: () => setState(() => _editingInvoice = true),
                   child: TotalsPanel(
+                    matched: _lines.isNotEmpty && difference == 0 && !_lines.any((l) => l.isOver),
                     totals: [
                       (key: const Key('total_items'), label: 'Items', value: '${_lines.length}', icon: Icons.format_list_bulleted_rounded),
                       (key: const Key('total_goods'), label: 'Items total', value: '${invoice.currCode} ${formatAmount(itemsTotal(_lines))}', icon: Icons.inventory_2_outlined),
@@ -693,13 +694,19 @@ class _MatchStatus extends StatelessWidget {
       _ => (AppTone.danger, Icons.error_outline_rounded, '$amount more than the invoice'),
     };
     final (bg, fg) = toneColors(context, tone);
-    return Container(
+    return AnimatedContainer(
       key: const Key('match_status'),
+      duration: const Duration(milliseconds: 400),
+      curve: Curves.easeOut,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadii.control)),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: fg),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 300),
+            transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
+            child: Icon(icon, key: ValueKey(icon), size: 18, color: fg),
+          ),
           const SizedBox(width: 8),
           Expanded(child: Text(text, style: TextStyle(color: fg, fontSize: 13, fontWeight: FontWeight.w700))),
         ],

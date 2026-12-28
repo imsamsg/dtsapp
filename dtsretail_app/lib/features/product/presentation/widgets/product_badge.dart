@@ -41,6 +41,30 @@ class NettPill extends StatelessWidget {
   }
 }
 
+/// Shows that the product is on a promotion: a small amber tag icon.
+class PromoIcon extends StatelessWidget {
+  const PromoIcon({super.key, this.size = 20});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'On promotion',
+      child: Semantics(
+        label: 'On promotion',
+        child: Container(
+          key: const Key('promo_icon'),
+          width: size,
+          height: size,
+          decoration: const BoxDecoration(color: AppColors.promoFill, shape: BoxShape.circle),
+          child: Icon(Icons.local_offer_rounded, size: size * .6, color: Colors.white),
+        ),
+      ),
+    );
+  }
+}
+
 /// The price with GST. A nett price sits on its own green chip; the rest of
 /// the row or panel keeps its colour.
 class PriceTag extends StatelessWidget {

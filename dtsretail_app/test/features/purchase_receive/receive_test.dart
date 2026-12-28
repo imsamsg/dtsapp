@@ -347,6 +347,8 @@ void main() {
     await tester.pump();
     await _tap(tester, 'Use this price');
     expect(_canComplete(tester), isTrue);
+    // The totals strip turns green once the items match the invoice.
+    expect(find.byKey(const Key('totals_matched')), findsOneWidget);
   });
 
   testWidgets('back goes to the invoice and keeps the items', (tester) async {

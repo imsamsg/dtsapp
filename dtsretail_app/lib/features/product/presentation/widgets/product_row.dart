@@ -60,6 +60,7 @@ class ProductRow extends StatelessWidget {
     final price = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (product.isOnPromo) ...[const PromoIcon(), const SizedBox(width: 6)],
         if (product.isNettPrice) ...[const NettPill(), const SizedBox(width: 6)],
         PriceTag(product: product),
       ],

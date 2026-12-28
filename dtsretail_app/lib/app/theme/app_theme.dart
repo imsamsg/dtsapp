@@ -28,6 +28,9 @@ class AppColors {
   static const nettFill = Color(0xFF3F7A0E);
   static const onNettFill = Color(0xFFFFFFFF);
 
+  /// Promotion tag, the same in both themes as it also sits on pictures.
+  static const promoFill = Color(0xFFD9480F);
+
   /// Behind the signed-in user in the menu and in settings.
   static const brandGradient = LinearGradient(
     begin: Alignment.topLeft,
