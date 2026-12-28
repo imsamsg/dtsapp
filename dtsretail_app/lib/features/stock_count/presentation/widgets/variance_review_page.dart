@@ -33,9 +33,7 @@ class VarianceReviewPage extends StatelessWidget {
       showBottomNav: false,
       bottomBar: BottomActions(
         children: [
-          OutlinedButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const FittedBox(child: Text('Back to count', maxLines: 1)),
+          OutlinedButton(onPressed: () => Navigator.of(context).pop(), child: const FittedBox(child: Text('Back to count', maxLines: 1)),
           ),
           FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Update stock')),
         ],
@@ -51,12 +49,7 @@ class VarianceReviewPage extends StatelessWidget {
                   (key: null, label: 'To check', value: '${differ.length}', icon: Icons.report_problem_outlined),
                   (key: null, label: 'Short', value: formatSignedQty(units(short)), icon: Icons.trending_down_rounded),
                   (key: null, label: 'Excess', value: formatSignedQty(units(excess)), icon: Icons.trending_up_rounded),
-                  (
-                    key: null,
-                    label: 'Net units',
-                    value: formatSignedQty(units(differ)),
-                    icon: Icons.compare_arrows_rounded,
-                  ),
+                  (key: null, label: 'Net units', value: formatSignedQty(units(differ)), icon: Icons.compare_arrows_rounded),
                 ],
               ),
               const SizedBox(height: 8),
@@ -71,7 +64,8 @@ class VarianceReviewPage extends StatelessWidget {
                       tone: AppTone.warning,
                       icon: Icons.warning_amber_rounded,
                       title: 'Stock in $warehouse changes for ${_products(differ.length)}',
-                      message: '${short.length} down, ${excess.length} up. This cannot be undone from the app.',
+                      message:
+                          '${short.length} down, ${excess.length} up. This cannot be undone from the app.',
                     ),
             ],
           ),
@@ -128,7 +122,10 @@ class VarianceReviewPage extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: Icon(Icons.arrow_forward_rounded, size: 14, color: t.muted),
                     ),
-                    Text(formatQty(line.countQty), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                    Text(
+                      formatQty(line.countQty),
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                    ),
                   ],
                 ),
               ),

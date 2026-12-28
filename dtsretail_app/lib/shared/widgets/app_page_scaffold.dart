@@ -244,10 +244,7 @@ class _Workspace extends StatelessWidget {
           id: TourTargetId.workspace,
           child: Row(
             mainAxisSize: MainAxisSize.min,
-            children: [
-              _CompanyChip(),
-              Flexible(child: _WarehouseStrip()),
-            ],
+            children: [_CompanyChip(), Flexible(child: _WarehouseStrip())],
           ),
         ),
       ),
@@ -270,10 +267,7 @@ class _ActionButton extends StatelessWidget {
       tooltip: action.label,
       constraints: const BoxConstraints.tightFor(width: 48, height: 48),
       onPressed: action.onPressed,
-      icon: CountBadge(
-        count: action.badge,
-        child: Icon(action.icon, size: 22, color: context.tokens.text),
-      ),
+      icon: CountBadge(count: action.badge, child: Icon(action.icon, size: 22, color: context.tokens.text)),
     );
     return target == null ? button : TourTarget(id: target, child: button);
   }
@@ -289,7 +283,9 @@ class _WarehouseStrip extends ConsumerWidget {
     if (auth is! AuthAuthenticated) return const SizedBox.shrink();
     final session = auth.session;
     final code = ref.watch(currentWarehouseProvider);
-    final warehouses = ref.watch(warehousesProvider(session.companyId)).asData?.value ?? const [];
+    final warehouses =
+        ref.watch(warehousesProvider(session.companyId)).asData?.value ??
+        const [];
     final match = warehouses.where((w) => w.code == code);
     final label = code == null
         ? 'All warehouses'
@@ -309,8 +305,10 @@ class _WarehouseStrip extends ConsumerWidget {
           confirmLabel: 'Use warehouse',
           allowAll: true,
           initialCode: code,
-          onWarehouseSelected: (c) => ref.read(currentWarehouseProvider.notifier).state = c,
-          onAllSelected: () => ref.read(currentWarehouseProvider.notifier).state = null,
+          onWarehouseSelected: (c) =>
+              ref.read(currentWarehouseProvider.notifier).state = c,
+          onAllSelected: () =>
+              ref.read(currentWarehouseProvider.notifier).state = null,
         ),
       ),
       child: SizedBox(
@@ -323,7 +321,11 @@ class _WarehouseStrip extends ConsumerWidget {
                 ' · $label',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: t.muted, fontSize: 12, fontWeight: FontWeight.w500),
+                style: TextStyle(
+                  color: t.muted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
             const SizedBox(width: 2),
@@ -359,10 +361,7 @@ class _CompanyChip extends ConsumerWidget {
         alignment: Alignment.center,
         child: Row(
           children: [
-            Text(
-              auth.session.companyId,
-              style: TextStyle(color: t.text, fontSize: 12, fontWeight: FontWeight.w700),
-            ),
+            Text(auth.session.companyId, style: TextStyle(color: t.text, fontSize: 12, fontWeight: FontWeight.w700)),
             if (canSwitch) Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: t.muted),
           ],
         ),

@@ -20,19 +20,16 @@ class StockPickRemoteDatasource {
     int size = 20,
   }) {
     return guardApiCall(() async {
-      final response = await _dio.get(
-        '/inventory/stock-picks/search',
-        queryParameters: {
-          'companyId': companyId,
-          'branchId': branchId,
-          if (status != null) 'status': status,
-          if (warehouse != null) 'warehouse': warehouse,
-          'sortBy': 'stockPickDate',
-          'sortDirection': 'desc',
-          'page': page,
-          'size': size,
-        },
-      );
+      final response = await _dio.get('/inventory/stock-picks/search', queryParameters: {
+        'companyId': companyId,
+        'branchId': branchId,
+        if (status != null) 'status': status,
+        if (warehouse != null) 'warehouse': warehouse,
+        'sortBy': 'stockPickDate',
+        'sortDirection': 'desc',
+        'page': page,
+        'size': size,
+      });
       return StockPickSearchResponseDto.fromJson(response.data as Map<String, dynamic>);
     });
   }

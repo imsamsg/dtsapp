@@ -35,14 +35,19 @@ class StockPickDetailPage extends ConsumerWidget {
       showBack: true,
       trailing: [
         if (isOpen)
-          AppHeaderAction(icon: Icons.delete_outline, label: 'Delete', onPressed: () => _confirmDelete(context, ref)),
+          AppHeaderAction(
+            icon: Icons.delete_outline,
+            label: 'Delete',
+            onPressed: () => _confirmDelete(context, ref),
+          ),
       ],
       bottomBar: isOpen
           ? BottomActions(
               children: [
                 FilledButton(
-                  onPressed: () =>
-                      context.push('/stock-picks/new?companyId=$companyId&branchId=$branchId&stockPickId=$stockPickId'),
+                  onPressed: () => context.push(
+                    '/stock-picks/new?companyId=$companyId&branchId=$branchId&stockPickId=$stockPickId',
+                  ),
                   child: const Text('Continue pick'),
                 ),
               ],
@@ -56,24 +61,9 @@ class StockPickDetailPage extends ConsumerWidget {
             children: [
               TotalsPanel(
                 totals: [
-                  (
-                    key: null,
-                    label: 'Items',
-                    value: '${stockPick.lines.length}',
-                    icon: Icons.format_list_bulleted_rounded,
-                  ),
-                  (
-                    key: null,
-                    label: 'Quantity',
-                    value: formatQuantity(stockPick.totalQty),
-                    icon: Icons.inventory_2_outlined,
-                  ),
-                  (
-                    key: null,
-                    label: 'Value',
-                    value: formatMoney(stockPick.totalNettPrice),
-                    icon: Icons.payments_outlined,
-                  ),
+                  (key: null, label: 'Items', value: '${stockPick.lines.length}', icon: Icons.format_list_bulleted_rounded),
+                  (key: null, label: 'Quantity', value: formatQuantity(stockPick.totalQty), icon: Icons.inventory_2_outlined),
+                  (key: null, label: 'Value', value: formatMoney(stockPick.totalNettPrice), icon: Icons.payments_outlined),
                 ],
               ),
               if (!stockPick.isOpen) ...[
@@ -124,11 +114,7 @@ class StockPickDetailPage extends ConsumerWidget {
     if (confirmed != true) return;
 
     try {
-      await ref.read(deleteStockPickUsecaseProvider)(
-        companyId: companyId,
-        branchId: branchId,
-        stockPickId: stockPickId,
-      );
+      await ref.read(deleteStockPickUsecaseProvider)(companyId: companyId, branchId: branchId, stockPickId: stockPickId);
       ref.invalidate(stockPickSearchProvider);
       if (context.mounted) Navigator.of(context).pop();
     } catch (error) {

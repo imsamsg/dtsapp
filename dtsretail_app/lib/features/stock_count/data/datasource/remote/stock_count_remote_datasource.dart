@@ -22,19 +22,16 @@ class StockCountRemoteDatasource {
     int size = 20,
   }) {
     return guardApiCall(() async {
-      final response = await _dio.get(
-        '/inventory/stock-counts/search',
-        queryParameters: {
-          'companyId': companyId,
-          'branchId': branchId,
-          if (status != null) 'status': status,
-          if (warehouse != null) 'warehouse': warehouse,
-          'sortBy': 'stockcntDate',
-          'sortDirection': 'desc',
-          'page': page,
-          'size': size,
-        },
-      );
+      final response = await _dio.get('/inventory/stock-counts/search', queryParameters: {
+        'companyId': companyId,
+        'branchId': branchId,
+        if (status != null) 'status': status,
+        if (warehouse != null) 'warehouse': warehouse,
+        'sortBy': 'stockcntDate',
+        'sortDirection': 'desc',
+        'page': page,
+        'size': size,
+      });
       final body = response.data as Map<String, dynamic>;
       return StockCountSearchResponseDto.fromJson(body['data'] as Map<String, dynamic>);
     });
@@ -78,19 +75,11 @@ class StockCountRemoteDatasource {
     });
   }
 
-  Future<void> approve({
-    required String companyId,
-    required String branchId,
-    required String stockcntId,
-    required String userId,
-  }) => _action('$companyId/$branchId/$stockcntId/approve', userId);
+  Future<void> approve({required String companyId, required String branchId, required String stockcntId, required String userId}) =>
+      _action('$companyId/$branchId/$stockcntId/approve', userId);
 
-  Future<void> postStock({
-    required String companyId,
-    required String branchId,
-    required String stockcntId,
-    required String userId,
-  }) => _action('$companyId/$branchId/$stockcntId/post-stock', userId);
+  Future<void> postStock({required String companyId, required String branchId, required String stockcntId, required String userId}) =>
+      _action('$companyId/$branchId/$stockcntId/post-stock', userId);
 
   Future<void> _action(String path, String userId) {
     return guardApiCall(() async {

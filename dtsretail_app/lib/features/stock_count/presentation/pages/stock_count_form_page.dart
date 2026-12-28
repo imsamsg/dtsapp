@@ -172,7 +172,9 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> with Pr
         EmptyResultsView(
           icon: Icons.warehouse_outlined,
           message: 'No warehouse was selected. Please start again from Stock Counts.',
-          actions: [OutlinedButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Go Back'))],
+          actions: [
+            OutlinedButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Go Back')),
+          ],
         ),
       );
     }
@@ -192,30 +194,10 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> with Pr
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
             child: TotalsPanel(
               totals: [
-                (
-                  key: const Key('total_items'),
-                  label: 'Items',
-                  value: '${_lines.length}',
-                  icon: Icons.format_list_bulleted_rounded,
-                ),
-                (
-                  key: const Key('total_counted'),
-                  label: 'Counted',
-                  value: formatQty(counted),
-                  icon: Icons.fact_check_outlined,
-                ),
-                (
-                  key: const Key('total_to_check'),
-                  label: 'To check',
-                  value: '$toCheck',
-                  icon: Icons.report_problem_outlined,
-                ),
-                (
-                  key: const Key('total_variance'),
-                  label: 'Net units',
-                  value: formatSignedQty(net),
-                  icon: Icons.compare_arrows_rounded,
-                ),
+                (key: const Key('total_items'), label: 'Items', value: '${_lines.length}', icon: Icons.format_list_bulleted_rounded),
+                (key: const Key('total_counted'), label: 'Counted', value: formatQty(counted), icon: Icons.fact_check_outlined),
+                (key: const Key('total_to_check'), label: 'To check', value: '$toCheck', icon: Icons.report_problem_outlined),
+                (key: const Key('total_variance'), label: 'Net units', value: formatSignedQty(net), icon: Icons.compare_arrows_rounded),
               ],
             ),
           ),
@@ -385,10 +367,11 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> with Pr
   /// Counts one more of [product], from a scan or the product search. The line
   /// moves to the top of the list, also when the product was already there.
   StockCountLine _addOrMergeProduct(Product product) {
-    final existingIndex = _lines.indexWhere((line) => line.isProduct(product.productTypeCode, product.productCode));
+    final existingIndex = _lines.indexWhere(
+      (line) => line.isProduct(product.productTypeCode, product.productCode),
+    );
     final existing = existingIndex == -1 ? null : _lines[existingIndex];
-    final line =
-        existing?.copyWith(countQty: existing.countQty + 1) ??
+    final line = existing?.copyWith(countQty: existing.countQty + 1) ??
         StockCountLine(
           productCode: product.productCode,
           productTypeCode: product.productTypeCode,
@@ -472,14 +455,12 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> with Pr
     setState(() => _isSaving = true);
     try {
       if (!await _persist(session)) return;
-      await ref
-          .read(stockCountRepositoryProvider)
-          .approve(
-            companyId: session.companyId,
-            branchId: session.branchId,
-            stockcntId: _savedId!,
-            userId: session.loginId,
-          );
+      await ref.read(stockCountRepositoryProvider).approve(
+        companyId: session.companyId,
+        branchId: session.branchId,
+        stockcntId: _savedId!,
+        userId: session.loginId,
+      );
       if (mounted) setState(() => _approved = true);
     } catch (error) {
       if (mounted) {
@@ -499,14 +480,12 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> with Pr
       _errorMessage = null;
     });
     try {
-      await ref
-          .read(stockCountRepositoryProvider)
-          .postStock(
-            companyId: session.companyId,
-            branchId: session.branchId,
-            stockcntId: _savedId!,
-            userId: session.loginId,
-          );
+      await ref.read(stockCountRepositoryProvider).postStock(
+        companyId: session.companyId,
+        branchId: session.branchId,
+        stockcntId: _savedId!,
+        userId: session.loginId,
+      );
       _finish('Count $_savedId: stock updated');
     } catch (error) {
       if (mounted) setState(() => _errorMessage = 'Approved, but stock was not updated: $error');

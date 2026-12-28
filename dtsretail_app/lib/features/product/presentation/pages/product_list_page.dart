@@ -200,41 +200,41 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 6, 12, 6),
       child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              state.isLoading || state.error != null ? 'Results' : '$total ${total == 1 ? 'product' : 'products'}',
-              style: Theme.of(context).textTheme.titleMedium,
+      children: [
+        Expanded(
+          child: Text(
+            state.isLoading || state.error != null ? 'Results' : '$total ${total == 1 ? 'product' : 'products'}',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+        PopupMenuButton<_SortOption>(
+          tooltip: 'Sort',
+          initialValue: sort,
+          onSelected: (option) => setState(() {
+            _sortBy = option.sortBy;
+            _sortDirection = option.sortDirection;
+          }),
+          itemBuilder: (context) => [
+            for (final option in _sortOptions) PopupMenuItem(value: option, child: Text(option.label)),
+          ],
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.swap_vert_rounded, size: 18, color: t.primary),
+                const SizedBox(width: 4),
+                Text(
+                  sort.label,
+                  style: TextStyle(color: t.primary, fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+              ],
             ),
           ),
-          PopupMenuButton<_SortOption>(
-            tooltip: 'Sort',
-            initialValue: sort,
-            onSelected: (option) => setState(() {
-              _sortBy = option.sortBy;
-              _sortDirection = option.sortDirection;
-            }),
-            itemBuilder: (context) => [
-              for (final option in _sortOptions) PopupMenuItem(value: option, child: Text(option.label)),
-            ],
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.swap_vert_rounded, size: 18, color: t.primary),
-                  const SizedBox(width: 4),
-                  Text(
-                    sort.label,
-                    style: TextStyle(color: t.primary, fontSize: 13, fontWeight: FontWeight.w600),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          const _ViewSwitch(),
-        ],
+        ),
+        const SizedBox(width: 10),
+        const _ViewSwitch(),
+      ],
       ),
     );
   }
@@ -398,9 +398,7 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
     // The open product shows the same cover beside the results.
     String? tag(Product product) => split ? '${product.heroTag}-result' : null;
     final footer = state.isLoadingMore
-        ? const Center(
-            child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()),
-          )
+        ? const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
         : null;
     return RefreshIndicator(
       onRefresh: () => ref.read(productListProvider(query).notifier).refresh(),
@@ -422,20 +420,15 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
           },
           footer: footer,
         ),
-        ProductView.cards => _grid(
-          state.items.length,
-          (_, index) {
-            final product = state.items[index];
-            return ProductCard(
-              product: product,
-              selected: identical(product, open),
-              heroTag: tag(product),
-              onTap: () => show(product),
-            );
-          },
-          controller: _scrollController,
-          footer: footer,
-        ),
+        ProductView.cards => _grid(state.items.length, (_, index) {
+          final product = state.items[index];
+          return ProductCard(
+            product: product,
+            selected: identical(product, open),
+            heroTag: tag(product),
+            onTap: () => show(product),
+          );
+        }, controller: _scrollController, footer: footer),
       },
     );
   }

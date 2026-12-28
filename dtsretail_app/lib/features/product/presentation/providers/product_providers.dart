@@ -15,21 +15,18 @@ final productRepositoryProvider = Provider<ProductRepository>((ref) {
 });
 
 final searchProductsUsecaseProvider = Provider((ref) => SearchProductsUsecase(ref.watch(productRepositoryProvider)));
-final findProductByBarcodeUsecaseProvider = Provider(
-  (ref) => FindProductByBarcodeUsecase(ref.watch(productRepositoryProvider)),
-);
-final getProductDetailUsecaseProvider = Provider(
-  (ref) => GetProductDetailUsecase(ref.watch(productRepositoryProvider)),
-);
+final findProductByBarcodeUsecaseProvider = Provider((ref) => FindProductByBarcodeUsecase(ref.watch(productRepositoryProvider)));
+final getProductDetailUsecaseProvider = Provider((ref) => GetProductDetailUsecase(ref.watch(productRepositoryProvider)));
 
-final productDetailProvider =
-    FutureProvider.family<Product, ({String companyId, String productTypeCode, String productCode})>((ref, args) {
-      return ref.watch(getProductDetailUsecaseProvider)(
-        companyId: args.companyId,
-        productTypeCode: args.productTypeCode,
-        productCode: args.productCode,
-      );
-    });
+final productDetailProvider = FutureProvider.family<Product, ({String companyId, String productTypeCode, String productCode})>(
+  (ref, args) {
+    return ref.watch(getProductDetailUsecaseProvider)(
+      companyId: args.companyId,
+      productTypeCode: args.productTypeCode,
+      productCode: args.productCode,
+    );
+  },
+);
 
 typedef ProductUpdater =
     Future<void> Function({

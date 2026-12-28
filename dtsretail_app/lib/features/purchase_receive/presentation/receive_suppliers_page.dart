@@ -34,8 +34,10 @@ class _ReceiveSuppliersPageState extends ConsumerState<ReceiveSuppliersPage> {
       title: 'Receive stock',
       body: suppliers.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) =>
-            AppErrorView(message: '$error', onRetry: () => ref.invalidate(suppliersToReceiveProvider(branch))),
+        error: (error, _) => AppErrorView(
+          message: '$error',
+          onRetry: () => ref.invalidate(suppliersToReceiveProvider(branch)),
+        ),
         data: (all) {
           if (all.isEmpty) {
             return const EmptyResultsView(

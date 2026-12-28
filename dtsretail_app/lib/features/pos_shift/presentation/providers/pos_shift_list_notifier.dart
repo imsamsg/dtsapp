@@ -24,7 +24,12 @@ class PosShiftListState {
   /// fresh [PosShiftListState] construction (in [PosShiftListNotifier]'s
   /// fetch failure path), so any successful copyWith implicitly clears a
   /// stale error. Mirrors ProductListState's same documented behavior.
-  PosShiftListState copyWith({List<PosShift>? allItems, int? visibleCount, bool? isLoading, bool? isRefreshing}) {
+  PosShiftListState copyWith({
+    List<PosShift>? allItems,
+    int? visibleCount,
+    bool? isLoading,
+    bool? isRefreshing,
+  }) {
     return PosShiftListState(
       allItems: allItems ?? this.allItems,
       visibleCount: visibleCount ?? this.visibleCount,

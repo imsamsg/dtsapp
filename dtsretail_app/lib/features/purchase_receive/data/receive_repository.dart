@@ -34,10 +34,8 @@ class ReceiveRepository {
 
   Future<List<SupplierBacklog>> suppliers(String companyId, String branchId) {
     return guardApiCall(() async {
-      final response = await _dio.get(
-        '/purchase/orders/outstanding-suppliers',
-        queryParameters: {'companyId': companyId, 'branchId': branchId},
-      );
+      final response = await _dio.get('/purchase/orders/outstanding-suppliers',
+          queryParameters: {'companyId': companyId, 'branchId': branchId});
       return [
         for (final row in (response.data as List).cast<Map<String, dynamic>>())
           (
@@ -54,10 +52,8 @@ class ReceiveRepository {
   /// a photographed document, which has names rather than codes.
   Future<List<PoLine>> outstandingLines(String companyId, String branchId, String suppCode) {
     return guardApiCall(() async {
-      final response = await _dio.get(
-        '/purchase/orders/outstanding-lines',
-        queryParameters: {'companyId': companyId, 'branchId': branchId, 'suppCode': suppCode},
-      );
+      final response = await _dio.get('/purchase/orders/outstanding-lines',
+          queryParameters: {'companyId': companyId, 'branchId': branchId, 'suppCode': suppCode});
       return (response.data as List).cast<Map<String, dynamic>>().map(PoLine.fromJson).toList();
     });
   }
@@ -85,9 +81,8 @@ class ReceiveRepository {
 
   /// Open order lines whose code, barcode or title contains [text], on up to
   /// 50 orders, newest order first.
-  Future<List<PoLine>> findLines(String companyId, String branchId, String suppCode, String text) => guardApiCall(
-    () async => _lines(await _linesPage(companyId, branchId, suppCode, {'productSearch': text, 'size': 50})),
-  );
+  Future<List<PoLine>> findLines(String companyId, String branchId, String suppCode, String text) =>
+      guardApiCall(() async => _lines(await _linesPage(companyId, branchId, suppCode, {'productSearch': text, 'size': 50})));
 
   Future<Map<String, dynamic>> _linesPage(
     String companyId,
@@ -95,10 +90,8 @@ class ReceiveRepository {
     String suppCode,
     Map<String, dynamic> filter,
   ) async {
-    final response = await _dio.get(
-      '/purchase/orders/outstanding-lines/page',
-      queryParameters: {'companyId': companyId, 'branchId': branchId, 'suppCode': suppCode, ...filter},
-    );
+    final response = await _dio.get('/purchase/orders/outstanding-lines/page',
+        queryParameters: {'companyId': companyId, 'branchId': branchId, 'suppCode': suppCode, ...filter});
     return response.data as Map<String, dynamic>;
   }
 
@@ -119,9 +112,7 @@ class ReceiveRepository {
         _dio.get('/fx-rates/rate', queryParameters: {'companyId': companyId, 'currencyCode': ''}),
       ]);
       final supplier = supplierResponse.data as Map<String, dynamic>;
-      final local = _text(
-        ((rateResponse.data as Map<String, dynamic>)['data'] as Map<String, dynamic>)['localCurrency'],
-      );
+      final local = _text(((rateResponse.data as Map<String, dynamic>)['data'] as Map<String, dynamic>)['localCurrency']);
       final rates = <String, double>{
         for (final row in (gstResponse.data as List).cast<Map<String, dynamic>>())
           if (row['value'] case final num value) _text(row['code']).toUpperCase(): value.toDouble(),
@@ -148,10 +139,8 @@ class ReceiveRepository {
   /// Local currency per unit of [currCode], or null when none is set up.
   Future<double?> exchangeRate(String companyId, String currCode) {
     return guardApiCall(() async {
-      final response = await _dio.get(
-        '/fx-rates/rate',
-        queryParameters: {'companyId': companyId, 'currencyCode': currCode},
-      );
+      final response =
+          await _dio.get('/fx-rates/rate', queryParameters: {'companyId': companyId, 'currencyCode': currCode});
       final data = (response.data as Map<String, dynamic>)['data'] as Map<String, dynamic>;
       // The server answers 1 when it has no rate, which would cost the stock wrongly.
       return data['matchType'] == 'NONE' ? null : (data['rate'] as num?)?.toDouble();
@@ -177,10 +166,8 @@ class ReceiveRepository {
     String productCode,
   ) {
     return guardApiCall(() async {
-      final response = await _dio.get(
-        '/product-suppliers',
-        queryParameters: {'companyId': companyId, 'productCode': productCode, 'suppCode': suppCode},
-      );
+      final response = await _dio.get('/product-suppliers',
+          queryParameters: {'companyId': companyId, 'productCode': productCode, 'suppCode': suppCode});
       // The server matches on code alone, which other product types can share.
       final row = ((response.data as Map<String, dynamic>)['data'] as List)
           .cast<Map<String, dynamic>>()
@@ -199,11 +186,7 @@ class ReceiveRepository {
   /// Returns the new receive number.
   Future<String> create(Map<String, dynamic> payload, String userId) {
     return guardApiCall(() async {
-      final response = await _dio.post(
-        '/purchase/receives',
-        data: payload,
-        options: Options(headers: {'X-User-Id': userId}),
-      );
+      final response = await _dio.post('/purchase/receives', data: payload, options: Options(headers: {'X-User-Id': userId}));
       return ((response.data as Map<String, dynamic>)['data'] as Map<String, dynamic>)['poReceiveId'] as String;
     });
   }
@@ -217,11 +200,9 @@ class ReceiveRepository {
   /// Lines read from a photo of a supplier document. Nothing is saved.
   Future<List<ScannedLine>> scanDocument(List<int> bytes, String fileName) {
     return guardApiCall(() async {
-      final file = MultipartFile.fromBytes(
-        bytes,
-        filename: fileName,
-        contentType: DioMediaType('image', fileName.toLowerCase().endsWith('.png') ? 'png' : 'jpeg'),
-      );
+      final file = MultipartFile.fromBytes(bytes,
+          filename: fileName,
+          contentType: DioMediaType('image', fileName.toLowerCase().endsWith('.png') ? 'png' : 'jpeg'));
       final response = await _dio.post('/purchase/receives/scan-document', data: FormData.fromMap({'file': file}));
       return (response.data as List).cast<Map<String, dynamic>>().map(ScannedLine.fromJson).toList();
     });
@@ -230,16 +211,11 @@ class ReceiveRepository {
   /// Creates a catalogue product under the next free code for this month.
   Future<String> createProduct(Map<String, dynamic> product, String userId) {
     return guardApiCall(() async {
-      final next = await _dio.get(
-        '/inventory/products/next-code',
-        queryParameters: {'companyId': product['companyId']},
-      );
+      final next = await _dio.get('/inventory/products/next-code',
+          queryParameters: {'companyId': product['companyId']});
       final code = (next.data as Map<String, dynamic>)['code'] as String;
-      await _dio.post(
-        '/inventory/products/create',
-        data: {...product, 'productCode': code},
-        options: Options(headers: {'X-User-Id': userId}),
-      );
+      await _dio.post('/inventory/products/create',
+          data: {...product, 'productCode': code}, options: Options(headers: {'X-User-Id': userId}));
       return code;
     });
   }

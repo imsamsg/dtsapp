@@ -30,11 +30,7 @@ class StockPickRepositoryImpl implements StockPickRepository {
   }
 
   @override
-  Future<StockPick> getDetail({
-    required String companyId,
-    required String branchId,
-    required String stockPickId,
-  }) async {
+  Future<StockPick> getDetail({required String companyId, required String branchId, required String stockPickId}) async {
     final dto = await _remote.getDetail(companyId: companyId, branchId: branchId, stockPickId: stockPickId);
     return dto.toDomain();
   }
@@ -79,12 +75,7 @@ class StockPickRepositoryImpl implements StockPickRepository {
       lines: lines,
       lineNos: match.lineNos,
     );
-    final resultDto = await _remote.update(
-      requestDto,
-      companyId: companyId,
-      branchId: branchId,
-      stockPickId: stockPickId,
-    );
+    final resultDto = await _remote.update(requestDto, companyId: companyId, branchId: branchId, stockPickId: stockPickId);
     return resultDto.toDomain();
   }
 

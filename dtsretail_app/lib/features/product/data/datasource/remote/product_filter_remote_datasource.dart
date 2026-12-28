@@ -22,25 +22,22 @@ class ProductFilterRemoteDatasource {
     String sortDirection = 'asc',
   }) {
     return guardApiCall(() async {
-      final response = await _dio.get(
-        '/inventory/products/advanced-search',
-        queryParameters: {
-          'companyId': companyId,
-          'matchMode': filter.matchMode.apiValue,
-          if (filter.code.isNotEmpty) 'code': filter.code,
-          if (filter.title.isNotEmpty) 'title': filter.title,
-          for (final entry in filter.options.entries) entry.key.name: entry.value.code,
-          if (filter.nettOnly) 'priceNett': true,
-          if (filter.minPrice != null) 'minPrice': filter.minPrice,
-          if (filter.maxPrice != null) 'maxPrice': filter.maxPrice,
-          if (filter.shopifyOnly) 'web': 'SHOPIFY',
-          if (filter.status != null) 'status': filter.status!.apiValue,
-          'page': page,
-          'size': size,
-          'sortBy': sortBy,
-          'sortDirection': sortDirection,
-        },
-      );
+      final response = await _dio.get('/inventory/products/advanced-search', queryParameters: {
+        'companyId': companyId,
+        'matchMode': filter.matchMode.apiValue,
+        if (filter.code.isNotEmpty) 'code': filter.code,
+        if (filter.title.isNotEmpty) 'title': filter.title,
+        for (final entry in filter.options.entries) entry.key.name: entry.value.code,
+        if (filter.nettOnly) 'priceNett': true,
+        if (filter.minPrice != null) 'minPrice': filter.minPrice,
+        if (filter.maxPrice != null) 'maxPrice': filter.maxPrice,
+        if (filter.shopifyOnly) 'web': 'SHOPIFY',
+        if (filter.status != null) 'status': filter.status!.apiValue,
+        'page': page,
+        'size': size,
+        'sortBy': sortBy,
+        'sortDirection': sortDirection,
+      });
       return ProductSearchResponseDto.fromJson(response.data as Map<String, dynamic>).toDomain();
     });
   }
@@ -52,15 +49,12 @@ class ProductFilterRemoteDatasource {
   }) {
     return guardApiCall(() async {
       if (field == ProductFilterField.supplier) {
-        final response = await _dio.get(
-          '/suppliers/search',
-          queryParameters: {
-            'companyId': companyId,
-            if (text.isNotEmpty) 'search': text,
-            'relevance': true,
-            'size': optionLimit,
-          },
-        );
+        final response = await _dio.get('/suppliers/search', queryParameters: {
+          'companyId': companyId,
+          if (text.isNotEmpty) 'search': text,
+          'relevance': true,
+          'size': optionLimit,
+        });
         return _parse((response.data as Map<String, dynamic>)['content'], code: 'suppCode', description: 'suppName');
       }
       final table = switch (field) {
@@ -72,10 +66,11 @@ class ProductFilterRemoteDatasource {
         ProductFilterField.originCurrency => 'currency',
         ProductFilterField.supplier => throw StateError('Handled above'),
       };
-      final response = await _dio.get(
-        '/reference-codes/$table/search',
-        queryParameters: {'companyId': companyId, 'search': text, 'limit': optionLimit},
-      );
+      final response = await _dio.get('/reference-codes/$table/search', queryParameters: {
+        'companyId': companyId,
+        'search': text,
+        'limit': optionLimit,
+      });
       return _parse(response.data, code: 'code', description: 'desc');
     });
   }

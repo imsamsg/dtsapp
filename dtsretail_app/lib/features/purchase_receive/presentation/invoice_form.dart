@@ -323,10 +323,7 @@ class _InvoiceFormState extends ConsumerState<InvoiceForm> {
                         Row(
                           children: [
                             Expanded(
-                              child: Text(
-                                'Charges',
-                                style: TextStyle(color: t.muted, fontWeight: FontWeight.w600),
-                              ),
+                              child: Text('Charges', style: TextStyle(color: t.muted, fontWeight: FontWeight.w600)),
                             ),
                             TextButton.icon(
                               onPressed: _editCharge,
@@ -340,8 +337,13 @@ class _InvoiceFormState extends ConsumerState<InvoiceForm> {
                             onTap: () => _editCharge(index),
                             child: Row(
                               children: [
-                                Expanded(child: Text(charge.description, maxLines: 1, overflow: TextOverflow.ellipsis)),
-                                Text(formatAmount(charge.amount), style: const TextStyle(fontWeight: FontWeight.w600)),
+                                Expanded(
+                                  child: Text(charge.description, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                ),
+                                Text(
+                                  formatAmount(charge.amount),
+                                  style: const TextStyle(fontWeight: FontWeight.w600),
+                                ),
                                 IconButton(
                                   tooltip: 'Remove ${charge.description}',
                                   icon: Icon(Icons.close_rounded, size: 20, color: t.muted),

@@ -14,13 +14,6 @@ class SearchStockPicksUsecase {
     int page = 0,
     int size = 20,
   }) {
-    return _repository.search(
-      companyId: companyId,
-      branchId: branchId,
-      status: status,
-      warehouse: warehouse,
-      page: page,
-      size: size,
-    );
+    return _repository.search(companyId: companyId, branchId: branchId, status: status, warehouse: warehouse, page: page, size: size);
   }
 }

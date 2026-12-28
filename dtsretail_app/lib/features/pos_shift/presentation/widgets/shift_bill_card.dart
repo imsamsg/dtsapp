@@ -7,7 +7,13 @@ import 'shift_parts.dart';
 
 /// A receipt (parent) that opens to its product lines and payment (children).
 class ShiftBillCard extends StatelessWidget {
-  const ShiftBillCard({super.key, required this.bill, required this.expanded, required this.onToggle, this.query = ''});
+  const ShiftBillCard({
+    super.key,
+    required this.bill,
+    required this.expanded,
+    required this.onToggle,
+    this.query = '',
+  });
 
   final ShiftBill bill;
   final bool expanded;
@@ -108,9 +114,7 @@ class _BillDetail extends StatelessWidget {
           children: [
             Container(
               // The rail ties the lines to the receipt above them.
-              decoration: BoxDecoration(
-                border: Border(left: BorderSide(color: t.skeleton, width: 2)),
-              ),
+              decoration: BoxDecoration(border: Border(left: BorderSide(color: t.skeleton, width: 2))),
               padding: const EdgeInsets.only(left: 6),
               child: Column(
                 children: [
@@ -211,12 +215,7 @@ class _BillLine extends StatelessWidget {
           const SizedBox(width: 12),
           Text(
             formatMoney(line.amount),
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              height: 1.3,
-              fontFeatures: tabularFigures,
-            ),
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3, fontFeatures: tabularFigures),
           ),
         ],
       ),

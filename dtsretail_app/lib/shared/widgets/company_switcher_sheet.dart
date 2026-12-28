@@ -68,7 +68,10 @@ class _CompanySwitcherSheetState extends ConsumerState<CompanySwitcherSheet> {
             Flexible(
               child: companies.when(
                 loading: () => const Center(heightFactor: 2, child: CircularProgressIndicator()),
-                error: (error, _) => AppErrorView(message: '$error', onRetry: () => ref.invalidate(companiesProvider)),
+                error: (error, _) => AppErrorView(
+                  message: '$error',
+                  onRetry: () => ref.invalidate(companiesProvider),
+                ),
                 data: (list) => ListView(
                   shrinkWrap: true,
                   children: [
@@ -91,10 +94,8 @@ class _CompanySwitcherSheetState extends ConsumerState<CompanySwitcherSheet> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(company.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                                    Text(
-                                      '${company.branchId} · ${company.roleName}',
-                                      style: TextStyle(color: t.muted, fontSize: 12),
-                                    ),
+                                    Text('${company.branchId} · ${company.roleName}',
+                                        style: TextStyle(color: t.muted, fontSize: 12)),
                                   ],
                                 ),
                               ),

@@ -33,20 +33,19 @@ class StockCountDetailPage extends ConsumerWidget {
       title: 'Update stock?',
       message: 'Warehouse stock changes by each line variance. This cannot be undone from the app.',
       actions: [
-        Builder(
-          builder: (c) => FilledButton(onPressed: () => Navigator.of(c).pop(true), child: const Text('Update stock')),
-        ),
-        Builder(
-          builder: (c) => OutlinedButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('Cancel')),
-        ),
+        Builder(builder: (c) => FilledButton(onPressed: () => Navigator.of(c).pop(true), child: const Text('Update stock'))),
+        Builder(builder: (c) => OutlinedButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('Cancel'))),
       ],
     );
     if (confirmed != true || !context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await ref
-          .read(stockCountRepositoryProvider)
-          .postStock(companyId: companyId, branchId: branchId, stockcntId: stockcntId, userId: auth.session.loginId);
+      await ref.read(stockCountRepositoryProvider).postStock(
+        companyId: companyId,
+        branchId: branchId,
+        stockcntId: stockcntId,
+        userId: auth.session.loginId,
+      );
       messenger.showSnackBar(const SnackBar(content: Text('Stock updated')));
     } catch (error) {
       messenger.showSnackBar(SnackBar(content: Text('Stock was not updated: $error')));
@@ -70,10 +69,14 @@ class StockCountDetailPage extends ConsumerWidget {
       showBack: true,
       bottomBar: switch (count) {
         StockCount(isOpen: true) => BottomActions(
-          children: [FilledButton(onPressed: () => context.push(editPath), child: const Text('Continue count'))],
+          children: [
+            FilledButton(onPressed: () => context.push(editPath), child: const Text('Continue count')),
+          ],
         ),
         StockCount(status: 'APPROVED') => BottomActions(
-          children: [FilledButton(onPressed: () => _updateStock(context, ref), child: const Text('Update stock'))],
+          children: [
+            FilledButton(onPressed: () => _updateStock(context, ref), child: const Text('Update stock')),
+          ],
         ),
         _ => null,
       },
@@ -102,8 +105,9 @@ class _Summary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    double units(Variance variance) =>
-        count.lines.where((line) => varianceOf(line) == variance).fold(0, (sum, line) => sum + line.variance!.abs());
+    double units(Variance variance) => count.lines
+        .where((line) => varianceOf(line) == variance)
+        .fold(0, (sum, line) => sum + line.variance!.abs());
     final toCheck = count.lines
         .where((line) => const [Variance.short, Variance.excess].contains(varianceOf(line)))
         .length;
@@ -178,7 +182,10 @@ class _LineRow extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: const TextStyle(fontSize: 14, height: 1.25, fontWeight: FontWeight.w700),
     );
-    final counted = Text(formatQty(line.countQty), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700));
+    final counted = Text(
+      formatQty(line.countQty),
+      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+    );
     return GroupedRow(
       first: place.first,
       last: place.last,

@@ -10,6 +10,8 @@ class PosShiftStatusChip extends StatelessWidget {
   final bool isOpen;
 
   @override
-  Widget build(BuildContext context) =>
-      StatusPill(label: isOpen ? 'Open' : 'Closed', tone: isOpen ? AppTone.info : AppTone.neutral);
+  Widget build(BuildContext context) => StatusPill(
+    label: isOpen ? 'Open' : 'Closed',
+    tone: isOpen ? AppTone.info : AppTone.neutral,
+  );
 }

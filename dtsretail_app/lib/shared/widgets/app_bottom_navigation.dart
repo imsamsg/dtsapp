@@ -36,10 +36,7 @@ class AppBottomNavigation extends ConsumerWidget {
                 for (final (icon, label, path) in _items)
                   Expanded(
                     child: path == null
-                        ? TourTarget(
-                            id: TourTargetId.scan,
-                            child: _ScanButton(onTap: () => scanProduct(context, ref)),
-                          )
+                        ? TourTarget(id: TourTargetId.scan, child: _ScanButton(onTap: () => scanProduct(context, ref)))
                         : _NavItem(
                             icon: icon,
                             label: label,

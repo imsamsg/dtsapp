@@ -78,27 +78,13 @@ class _NewProductDialogState extends State<NewProductDialog> {
               onSelectionChanged: (value) => setState(() => _type = value.first),
             ),
             const SizedBox(height: 12),
-            TextField(
-              controller: _title,
-              decoration: const InputDecoration(labelText: 'Title'),
-            ),
+            TextField(controller: _title, decoration: const InputDecoration(labelText: 'Title')),
             const SizedBox(height: 10),
-            TextField(
-              controller: _barcode,
-              decoration: const InputDecoration(labelText: 'Barcode'),
-            ),
+            TextField(controller: _barcode, decoration: const InputDecoration(labelText: 'Barcode')),
             const SizedBox(height: 10),
-            TextField(
-              controller: _cost,
-              keyboardType: number,
-              decoration: const InputDecoration(labelText: 'Cost'),
-            ),
+            TextField(controller: _cost, keyboardType: number, decoration: const InputDecoration(labelText: 'Cost')),
             const SizedBox(height: 10),
-            TextField(
-              controller: _price,
-              keyboardType: number,
-              decoration: const InputDecoration(labelText: 'Selling price'),
-            ),
+            TextField(controller: _price, keyboardType: number, decoration: const InputDecoration(labelText: 'Selling price')),
             if (_error != null) ...[
               const SizedBox(height: 10),
               Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),

@@ -32,7 +32,8 @@ class WarehousePickerSheet extends ConsumerStatefulWidget {
   final VoidCallback? onAllSelected;
 
   @override
-  ConsumerState<WarehousePickerSheet> createState() => _WarehousePickerSheetState();
+  ConsumerState<WarehousePickerSheet> createState() =>
+      _WarehousePickerSheetState();
 }
 
 class _WarehousePickerSheetState extends ConsumerState<WarehousePickerSheet> {
@@ -53,7 +54,12 @@ class _WarehousePickerSheetState extends ConsumerState<WarehousePickerSheet> {
 
     return SafeArea(
       child: Padding(
-        padding: EdgeInsets.only(left: 20, right: 20, top: 20, bottom: MediaQuery.of(context).viewInsets.bottom + 16),
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 20,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -70,7 +76,10 @@ class _WarehousePickerSheetState extends ConsumerState<WarehousePickerSheet> {
               child: warehousesAsync.when(
                 data: (warehouses) {
                   if (!_all) {
-                    _selected ??= _pickDefault(warehouses, widget.initialCode ?? rememberedAsync.asData?.value.read());
+                    _selected ??= _pickDefault(
+                      warehouses,
+                      widget.initialCode ?? rememberedAsync.asData?.value.read(),
+                    );
                   }
                   return ListView(
                     shrinkWrap: true,
@@ -106,9 +115,15 @@ class _WarehousePickerSheetState extends ConsumerState<WarehousePickerSheet> {
               ),
             ),
             const SizedBox(height: 16),
-            FilledButton(onPressed: (_selected == null && !_all) ? null : _confirm, child: Text(widget.confirmLabel)),
+            FilledButton(
+              onPressed: (_selected == null && !_all) ? null : _confirm,
+              child: Text(widget.confirmLabel),
+            ),
             const SizedBox(height: 10),
-            TintedButton(label: 'Cancel', onPressed: () => Navigator.of(context).pop()),
+            TintedButton(
+              label: 'Cancel',
+              onPressed: () => Navigator.of(context).pop(),
+            ),
           ],
         ),
       ),
@@ -145,7 +160,12 @@ class _WarehousePickerSheetState extends ConsumerState<WarehousePickerSheet> {
 }
 
 class _WarehouseTile extends StatelessWidget {
-  const _WarehouseTile({required this.title, required this.subtitle, required this.selected, required this.onTap});
+  const _WarehouseTile({
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.onTap,
+  });
 
   final String title;
   final String subtitle;
@@ -169,21 +189,32 @@ class _WarehouseTile extends StatelessWidget {
                 color: selected ? t.tint : t.bg,
                 borderRadius: BorderRadius.circular(AppRadii.control),
               ),
-              child: Icon(Icons.warehouse_outlined, color: selected ? t.primary : t.muted),
+              child: Icon(
+                Icons.warehouse_outlined,
+                color: selected ? t.primary : t.muted,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                   const SizedBox(height: 2),
                   Text(subtitle, style: TextStyle(color: t.muted, fontSize: 12)),
                 ],
               ),
             ),
             Icon(
-              selected ? Icons.check_circle_outline_rounded : Icons.radio_button_unchecked_rounded,
+              selected
+                  ? Icons.check_circle_outline_rounded
+                  : Icons.radio_button_unchecked_rounded,
               color: selected ? t.primary : t.muted,
             ),
           ],
