@@ -47,7 +47,11 @@ class _FakeStockCountRepository implements StockCountRepository {
     searchCallCount++;
     lastStatus = status;
     lastWarehouse = warehouse;
-    return StockCountSearchResult(items: items, totalElements: items.length, totalPages: 1);
+    return StockCountSearchResult(
+      items: items.skip(page * size).take(size).toList(),
+      totalElements: items.length,
+      totalPages: (items.length / size).ceil(),
+    );
   }
 
   @override
@@ -81,10 +85,12 @@ class _FakeStockCountRepository implements StockCountRepository {
   }
 }
 
-const _sampleCount = StockCount(
+final _sampleCount = _count('SC0089');
+
+StockCount _count(String id) => StockCount(
   companyId: 'BAS',
   branchId: 'BAS1',
-  stockcntId: 'SC0089',
+  stockcntId: id,
   cntType: 'POSCNT',
   status: 'OPEN',
   stockcntDate: '2020-08-02',
@@ -93,7 +99,7 @@ const _sampleCount = StockCount(
   totalCountQty: 45,
   totalVarQty: -2,
   dateUpdated: '2020-08-02T10:00:00',
-  lines: [],
+  lines: const [],
 );
 
 void main() {
@@ -104,7 +110,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          stockCountRepositoryProvider.overrideWithValue(_FakeStockCountRepository(items: const [_sampleCount])),
+          stockCountRepositoryProvider.overrideWithValue(_FakeStockCountRepository(items: [_sampleCount])),
           authStateProvider.overrideWith((ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container))),
           warehousesProvider('BAS').overrideWith((ref) async => _warehouses),
         ],
@@ -148,7 +154,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          stockCountRepositoryProvider.overrideWithValue(_FakeStockCountRepository(items: const [_sampleCount])),
+          stockCountRepositoryProvider.overrideWithValue(_FakeStockCountRepository(items: [_sampleCount])),
           authStateProvider.overrideWith((ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container))),
           warehousesProvider('BAS').overrideWith((ref) async => _warehouses),
         ],
@@ -166,7 +172,7 @@ void main() {
   testWidgets('changing the status filter re-queries with the selected status', (tester) async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
-    final repo = _FakeStockCountRepository(items: const [_sampleCount]);
+    final repo = _FakeStockCountRepository(items: [_sampleCount]);
 
     await tester.pumpWidget(
       ProviderScope(
@@ -191,7 +197,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final container = ProviderContainer();
     addTearDown(container.dispose);
-    final repo = _FakeStockCountRepository(items: const [_sampleCount]);
+    final repo = _FakeStockCountRepository(items: [_sampleCount]);
 
     await tester.pumpWidget(
       ProviderScope(
@@ -216,10 +222,35 @@ void main() {
     expect(repo.lastWarehouse, 'BBPOS2');
   });
 
+  testWidgets('keeps the server order and loads older counts on scrolling down', (tester) async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final repo = _FakeStockCountRepository(items: [for (var i = 45; i > 0; i--) _count('SC${1000 + i}')]);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          stockCountRepositoryProvider.overrideWithValue(repo),
+          warehousesProvider('BAS').overrideWith((ref) async => _warehouses),
+          authStateProvider.overrideWith((ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container))),
+        ],
+        child: const MaterialApp(home: StockCountListPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('SC1045'), findsOneWidget);
+    final callsAtFirst = repo.searchCallCount;
+
+    await tester.scrollUntilVisible(find.text('SC1001'), 400, scrollable: find.byType(Scrollable).last, maxScrolls: 60);
+    expect(repo.searchCallCount - callsAtFirst, 2);
+    await tester.pumpAndSettle();
+    expect(find.text('Show more'), findsNothing);
+  });
+
   testWidgets('pull-to-refresh re-queries', (tester) async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
-    final repo = _FakeStockCountRepository(items: const [_sampleCount]);
+    final repo = _FakeStockCountRepository(items: [_sampleCount]);
 
     await tester.pumpWidget(
       ProviderScope(

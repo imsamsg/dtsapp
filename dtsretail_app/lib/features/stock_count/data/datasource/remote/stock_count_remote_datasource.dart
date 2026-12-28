@@ -27,6 +27,8 @@ class StockCountRemoteDatasource {
         'branchId': branchId,
         if (status != null) 'status': status,
         if (warehouse != null) 'warehouse': warehouse,
+        'sortBy': 'stockcntDate',
+        'sortDirection': 'desc',
         'page': page,
         'size': size,
       });

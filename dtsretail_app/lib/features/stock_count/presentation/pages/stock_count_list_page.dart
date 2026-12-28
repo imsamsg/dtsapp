@@ -22,8 +22,6 @@ class StockCountListPage extends ConsumerStatefulWidget {
 }
 
 class _StockCountListPageState extends ConsumerState<StockCountListPage> {
-  int _tab = 0;
-
   static const _tabs = [
     (null, 'All'),
     ('OPEN', 'Open'),
@@ -38,10 +36,11 @@ class _StockCountListPageState extends ConsumerState<StockCountListPage> {
     if (authState is! AuthAuthenticated) return const SizedBox.shrink();
     final session = authState.session;
 
+    final tab = ref.watch(stockCountTabProvider);
     final query = StockCountSearchQuery(
       companyId: session.companyId,
       branchId: session.branchId,
-      status: _tabs[_tab].$1,
+      status: _tabs[tab].$1,
       warehouse: ref.watch(currentWarehouseProvider),
     );
     final resultAsync = ref.watch(stockCountSearchProvider(query));
@@ -50,11 +49,7 @@ class _StockCountListPageState extends ConsumerState<StockCountListPage> {
       currentPath: '/stock-counts',
       title: 'Stock counts',
       trailing: [
-        AppHeaderAction(
-          icon: Icons.add_rounded,
-          label: 'Create',
-          onPressed: () => _openWarehousePicker(session),
-        ),
+        AppHeaderAction(icon: Icons.add_rounded, label: 'Create', onPressed: () => _openWarehousePicker(session)),
       ],
       body: Column(
         children: [
@@ -62,8 +57,8 @@ class _StockCountListPageState extends ConsumerState<StockCountListPage> {
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
             child: SegmentedTabs(
               labels: [for (final tab in _tabs) tab.$2],
-              selected: _tab,
-              onChanged: (i) => setState(() => _tab = i),
+              selected: tab,
+              onChanged: (i) => ref.read(stockCountTabProvider.notifier).state = i,
             ),
           ),
           Expanded(
@@ -82,20 +77,32 @@ class _StockCountListPageState extends ConsumerState<StockCountListPage> {
                     ],
                   );
                 }
+                final search = ref.read(stockCountSearchProvider(query).notifier);
                 return RefreshIndicator(
                   onRefresh: () => ref.refresh(stockCountSearchProvider(query).future),
-                  child: GroupedListView(
-                    itemCount: result.items.length,
-                    itemBuilder: (_, index, place) {
-                      final stockCount = result.items[index];
-                      return StockCountCard(
-                        stockCount: stockCount,
-                        place: place,
-                        onTap: () => context.push(
-                          '/stock-counts/${stockCount.companyId}/${stockCount.branchId}/${stockCount.stockcntId}',
-                        ),
-                      );
+                  child: NotificationListener<ScrollUpdateNotification>(
+                    onNotification: (scroll) {
+                      if (scroll.metrics.extentAfter < 300) search.loadMore();
+                      return false;
                     },
+                    child: GroupedListView(
+                      // Back to the top for another search or a new latest count.
+                      key: ValueKey((query, result.items.first.stockcntId)),
+                      footer: search.hasMore
+                          ? TextButton(onPressed: search.loadMore, child: const Text('Show more'))
+                          : null,
+                      itemCount: result.items.length,
+                      itemBuilder: (_, index, place) {
+                        final stockCount = result.items[index];
+                        return StockCountCard(
+                          stockCount: stockCount,
+                          place: place,
+                          onTap: () => context.push(
+                            '/stock-counts/${stockCount.companyId}/${stockCount.branchId}/${stockCount.stockcntId}',
+                          ),
+                        );
+                      },
+                    ),
                   ),
                 );
               },

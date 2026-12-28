@@ -64,6 +64,12 @@ Future<void> _phoneSurface(WidgetTester tester) async {
   addTearDown(() => tester.binding.setSurfaceSize(null));
 }
 
+class _FakeStockCountSearch extends StockCountSearchNotifier {
+  @override
+  Future<StockCountSearchResult> build(StockCountSearchQuery arg) async =>
+      const StockCountSearchResult(items: [], totalElements: 7, totalPages: 1);
+}
+
 class _FakeStockPickSearch extends StockPickSearchNotifier {
   @override
   Future<StockPickSearchResult> build(StockPickSearchQuery arg) async =>
@@ -74,9 +80,7 @@ List<Override> _overrides(ProviderContainer container, {BarcodeScannerService? s
   authStateProvider.overrideWith(
     (ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container)),
   ),
-  stockCountSearchProvider.overrideWith(
-    (ref, query) => const StockCountSearchResult(items: [], totalElements: 7, totalPages: 1),
-  ),
+  stockCountSearchProvider.overrideWith(_FakeStockCountSearch.new),
   stockPickSearchProvider.overrideWith(_FakeStockPickSearch.new),
   posShiftRepositoryProvider.overrideWithValue(_FakePosShiftRepository()),
   warehousesProvider.overrideWith(

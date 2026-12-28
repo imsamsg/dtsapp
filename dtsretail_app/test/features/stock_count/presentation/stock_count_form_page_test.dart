@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:dtsretail_app/core/widgets/scanned_items_panel.dart';
 import 'package:dtsretail_app/core/services/barcode_scanner_service.dart';
 import 'package:dtsretail_app/features/authentication/domain/entities/auth_session.dart';
@@ -305,20 +306,20 @@ void main() {
             authStateProvider.overrideWith((ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container))),
             warehousesProvider('BAS').overrideWith((ref) async => _warehouses),
           ],
-          child: MaterialApp(
-            home: Builder(
-              builder: (context) => Scaffold(
-                body: Center(
-                  child: ElevatedButton(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const StockCountFormPage(companyId: 'BAS', branchId: 'BAS1', stockcntId: 'SC001'),
-                      ),
-                    ),
-                    child: const Text('Open Form'),
-                  ),
+          child: MaterialApp.router(
+            routerConfig: GoRouter(
+              initialLocation: '/stock-counts',
+              routes: [
+                GoRoute(
+                  path: '/stock-counts',
+                  builder: (context, _) =>
+                      Scaffold(body: TextButton(onPressed: () => context.push('/form'), child: const Text('Open Form'))),
                 ),
-              ),
+                GoRoute(
+                  path: '/form',
+                  builder: (_, _) => const StockCountFormPage(companyId: 'BAS', branchId: 'BAS1', stockcntId: 'SC001'),
+                ),
+              ],
             ),
           ),
         ),
@@ -339,8 +340,10 @@ void main() {
       expect(fakeRepo.updateCalls, hasLength(1));
       expect(fakeRepo.updateCalls.single['stockcntId'], 'SC001');
       expect(fakeRepo.updateCalls.single['whseCode'], 'BBPOS');
-      // Successful submit pops back to the launching screen.
+      // A save goes to the count list and names the count.
       expect(find.text('Open Form'), findsOneWidget);
+      expect(find.text('Count SC001 saved'), findsOneWidget);
+      expect(find.text('1 item · Counted 3'), findsOneWidget);
     });
 
     testWidgets('edit mode blocks editing a count that is no longer OPEN', (tester) async {
