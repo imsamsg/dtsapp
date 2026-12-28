@@ -18,6 +18,8 @@ class StockCountDto {
     this.totalVarQty,
     this.dateUpdated,
     this.details,
+    this.createdBy,
+    this.updatedBy,
   });
 
   final String companyId;
@@ -32,6 +34,12 @@ class StockCountDto {
   final double? totalVarQty;
   final String? dateUpdated;
   final List<StockCountLineDto>? details;
+
+  /// Who saves the count. The server records SYSTEM without it.
+  @JsonKey(includeIfNull: false)
+  final String? createdBy;
+  @JsonKey(includeIfNull: false)
+  final String? updatedBy;
 
   factory StockCountDto.fromJson(Map<String, dynamic> json) => _$StockCountDtoFromJson(json);
   Map<String, dynamic> toJson() => _$StockCountDtoToJson(this);

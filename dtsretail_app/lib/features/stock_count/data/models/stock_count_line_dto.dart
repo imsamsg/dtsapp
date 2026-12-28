@@ -13,6 +13,7 @@ class StockCountLineDto {
     required this.countQty,
     this.compQty,
     this.varQty,
+    this.productBarcode,
   });
 
   final String productCode;
@@ -23,6 +24,10 @@ class StockCountLineDto {
   final double countQty;
   final double? compQty;
   final double? varQty;
+
+  /// Filled by the server from the product, never stored.
+  @JsonKey(includeToJson: false)
+  final String? productBarcode;
 
   factory StockCountLineDto.fromJson(Map<String, dynamic> json) => _$StockCountLineDtoFromJson(json);
   Map<String, dynamic> toJson() => _$StockCountLineDtoToJson(this);

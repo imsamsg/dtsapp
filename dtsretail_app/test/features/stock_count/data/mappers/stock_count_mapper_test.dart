@@ -60,4 +60,30 @@ void main() {
     expect(dto.details, hasLength(1));
     expect(dto.details!.first.productCode, '2007786553');
   });
+
+  test('a new count carries its date and who made it, an update only who changed it', () {
+    final created = stockCountToCreateDto(
+      companyId: 'BAS',
+      branchId: 'BAS1',
+      cntType: 'CNT',
+      whseCode: 'W',
+      lines: const [],
+      stockcntDate: DateTime(2026, 12, 8, 23, 30),
+      createdBy: 'SAM',
+    ).toJson();
+    expect(created['stockcntDate'], '2026-12-08');
+    expect(created['createdBy'], 'SAM');
+
+    final updated = stockCountToCreateDto(
+      companyId: 'BAS',
+      branchId: 'BAS1',
+      cntType: 'CNT',
+      whseCode: 'W',
+      lines: const [],
+      updatedBy: 'SAM',
+    ).toJson();
+    expect(updated['stockcntDate'], isNull);
+    expect(updated['updatedBy'], 'SAM');
+    expect(updated.containsKey('createdBy'), isFalse);
+  });
 }

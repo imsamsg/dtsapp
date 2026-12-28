@@ -50,6 +50,8 @@ class StockCountRepositoryImpl implements StockCountRepository {
       cntType: cntType,
       whseCode: whseCode,
       lines: lines,
+      stockcntDate: DateTime.now(),
+      createdBy: userId,
     );
     final resultDto = await _remote.create(requestDto, userId: userId);
     return resultDto.toDomain();
@@ -71,6 +73,7 @@ class StockCountRepositoryImpl implements StockCountRepository {
       cntType: cntType,
       whseCode: whseCode,
       lines: lines,
+      updatedBy: userId,
     );
     final resultDto = await _remote.update(
       requestDto,

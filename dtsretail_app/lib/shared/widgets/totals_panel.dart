@@ -1,19 +1,16 @@
 import 'package:flutter/material.dart';
-import '../../../../app/theme/app_theme.dart';
-import '../../../pos_shift/presentation/shift_format.dart';
-import '../../domain/entities/stock_pick_line.dart';
+import '../../app/theme/app_theme.dart';
 
-/// Warehouse and running totals above the items of a pick.
-class StockPickTotalsPanel extends StatelessWidget {
-  const StockPickTotalsPanel({super.key, required this.warehouse, required this.lines});
+/// Warehouse and three running totals above the items of a document. The last
+/// total gets the most room.
+class TotalsPanel extends StatelessWidget {
+  const TotalsPanel({super.key, required this.warehouse, required this.totals});
 
   final String warehouse;
-  final List<StockPickLine> lines;
+  final List<({Key key, String label, String value})> totals;
 
   @override
   Widget build(BuildContext context) {
-    final qty = lines.fold<double>(0, (sum, line) => sum + line.qty);
-    final price = lines.fold<double>(0, (sum, line) => sum + line.total);
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
       decoration: BoxDecoration(
@@ -41,11 +38,15 @@ class StockPickTotalsPanel extends StatelessWidget {
           IntrinsicHeight(
             child: Row(
               children: [
-                _Total(key: const Key('total_items'), label: 'Total items', value: '${lines.length}'),
-                const _Line(),
-                _Total(key: const Key('total_qty'), label: 'Total qty', value: formatQuantity(qty)),
-                const _Line(),
-                _Total(key: const Key('total_price'), label: 'Total price', value: formatMoney(price), flex: 3),
+                for (final (index, total) in totals.indexed) ...[
+                  if (index > 0) const _Line(),
+                  _Total(
+                    key: total.key,
+                    label: total.label,
+                    value: total.value,
+                    flex: index == totals.length - 1 ? 3 : 2,
+                  ),
+                ],
               ],
             ),
           ),
@@ -67,7 +68,7 @@ class _Line extends StatelessWidget {
 }
 
 class _Total extends StatelessWidget {
-  const _Total({super.key, required this.label, required this.value, this.flex = 2});
+  const _Total({super.key, required this.label, required this.value, required this.flex});
 
   final String label;
   final String value;

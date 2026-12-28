@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import '../models/stock_count_dto.dart';
 import '../models/stock_count_line_dto.dart';
 import '../../domain/entities/stock_count.dart';
@@ -13,6 +14,7 @@ extension StockCountLineDtoMapper on StockCountLineDto {
       cost: productCost ?? 0,
       countQty: countQty,
       compQty: compQty,
+      barcode: productBarcode ?? '',
     );
   }
 
@@ -59,12 +61,17 @@ extension StockCountSearchResponseDtoMapper on StockCountSearchResponseDto {
   }
 }
 
+/// [stockcntDate] and [createdBy] are for a new count, [updatedBy] for an
+/// existing one, whose date the server keeps.
 StockCountDto stockCountToCreateDto({
   required String companyId,
   required String branchId,
   required String cntType,
   required String whseCode,
   required List<StockCountLine> lines,
+  DateTime? stockcntDate,
+  String? createdBy,
+  String? updatedBy,
 }) {
   return StockCountDto(
     companyId: companyId,
@@ -72,6 +79,9 @@ StockCountDto stockCountToCreateDto({
     cntType: cntType,
     status: 'OPEN',
     whseCode: whseCode,
+    stockcntDate: stockcntDate == null ? null : DateFormat('yyyy-MM-dd').format(stockcntDate),
+    createdBy: createdBy,
+    updatedBy: updatedBy,
     details: lines.map(StockCountLineDtoMapper.fromDomain).toList(),
   );
 }

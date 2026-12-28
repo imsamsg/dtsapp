@@ -2,14 +2,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/services/barcode_scanner_service.dart';
-import '../../../../app/theme/app_theme.dart';
 import '../../../../core/widgets/app_error_view.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
 import '../../../../shared/widgets/app_toast.dart';
 import '../../../../shared/widgets/empty_results_view.dart';
-import '../../../../shared/widgets/line_entry_card.dart';
+import '../../../../shared/widgets/added_items.dart';
 import '../../../../shared/widgets/panel_columns.dart';
+import '../../../../shared/widgets/totals_panel.dart';
 import '../../../../shared/warehouse/warehouse_providers.dart';
 import '../../../authentication/domain/entities/auth_session.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
@@ -20,7 +20,6 @@ import '../../../product/presentation/providers/product_providers.dart';
 import '../../domain/entities/stock_pick_line.dart';
 import '../providers/stock_pick_providers.dart';
 import '../widgets/stock_pick_line_card.dart';
-import '../widgets/stock_pick_totals_panel.dart';
 
 class StockPickFormPage extends ConsumerStatefulWidget {
   const StockPickFormPage({super.key, this.companyId, this.branchId, this.stockPickId, this.whseCode});
@@ -155,6 +154,8 @@ class _StockPickFormPageState extends ConsumerState<StockPickFormPage> {
     }
 
     final shown = _shownIndexes();
+    final totalQty = _lines.fold<double>(0, (sum, line) => sum + line.qty);
+    final totalPrice = _lines.fold<double>(0, (sum, line) => sum + line.total);
     return _shell(
       Form(
         key: _formKey,
@@ -162,7 +163,14 @@ class _StockPickFormPageState extends ConsumerState<StockPickFormPage> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(_sidePadding, 10, _sidePadding, 0),
-              child: StockPickTotalsPanel(warehouse: _warehouseLabel(session.companyId), lines: _lines),
+              child: TotalsPanel(
+                warehouse: _warehouseLabel(session.companyId),
+                totals: [
+                  (key: const Key('total_items'), label: 'Total items', value: '${_lines.length}'),
+                  (key: const Key('total_qty'), label: 'Total qty', value: formatQuantity(totalQty)),
+                  (key: const Key('total_price'), label: 'Total price', value: formatMoney(totalPrice)),
+                ],
+              ),
             ),
             if (_errorMessage != null)
               Padding(
@@ -174,7 +182,14 @@ class _StockPickFormPageState extends ConsumerState<StockPickFormPage> {
                 controller: _scrollController,
                 padding: const EdgeInsets.fromLTRB(_sidePadding, 10, _sidePadding, 16),
                 gap: 8,
-                header: _listHeader(session.companyId, shown.length),
+                header: AddedItemsHeader(
+                  onScanPressed: () => _scanAndAddLine(session.companyId),
+                  onSearchPressed: () => _openProductPicker(session.companyId),
+                  searchController: _filterController,
+                  onSearchChanged: () => setState(() {}),
+                  shownCount: shown.length,
+                  totalCount: _lines.length,
+                ),
                 itemCount: shown.length,
                 itemBuilder: (_, position) {
                   final line = _lines[shown[position]];
@@ -211,53 +226,15 @@ class _StockPickFormPageState extends ConsumerState<StockPickFormPage> {
     return match.isEmpty ? code : '${match.first.code} · ${match.first.description}';
   }
 
-  Widget _listHeader(String companyId, int shownCount) {
-    final t = context.tokens;
-    final filtering = _filter.isNotEmpty;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AddItemButtons(
-          onScanPressed: () => _scanAndAddLine(companyId),
-          onSearchPressed: () => _openProductPicker(companyId),
-        ),
-        const SizedBox(height: 10),
-        if (_lines.isEmpty)
-          const Padding(
-            padding: EdgeInsets.only(top: 24),
-            child: EmptyResultsView(message: 'No items yet. Scan a barcode or search for a product to add one.'),
-          )
-        else ...[
-          AppSearchField(
-            fieldKey: const Key('filter_items'),
-            controller: _filterController,
-            hint: 'Find in added items',
-            onChanged: (_) => setState(() {}),
-            onClear: filtering ? () => setState(_filterController.clear) : null,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            !filtering
-                ? 'Newest first · swipe left to remove'
-                : shownCount == 0
-                ? 'No added item matches "${_filterController.text.trim()}"'
-                : '$shownCount of ${_lines.length} items',
-            style: TextStyle(color: t.muted, fontSize: 12),
-          ),
-        ],
-      ],
-    );
-  }
-
-  String get _filter => _filterController.text.trim().toLowerCase();
-
   /// Places in [_lines] to show, newest first.
   List<int> _shownIndexes() {
-    final filter = _filter;
     return [
       for (var index = _lines.length - 1; index >= 0; index--)
-        if ([_lines[index].productTitle, _lines[index].productCode, _lines[index].barcode]
-            .any((text) => text.toLowerCase().contains(filter)))
+        if (matchesItemSearch(_filterController.text, [
+          _lines[index].productTitle,
+          _lines[index].productCode,
+          _lines[index].barcode,
+        ]))
           index,
     ];
   }
