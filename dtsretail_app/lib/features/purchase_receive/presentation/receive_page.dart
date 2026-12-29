@@ -310,17 +310,21 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     final index = _lines.indexWhere((l) => l.key == line.key);
     if (index == -1) return;
     setState(() => _lines.removeAt(index));
+    void restore() {
+      if (_voiceUndo == restore) _voiceUndo = null;
+      // Added again in the meantime: the new line stands.
+      if (!mounted || _lines.any((l) => l.key == line.key)) return;
+      setState(() => _lines.insert(index.clamp(0, _lines.length), line));
+    }
+
+    _voiceUndo = restore;
     showAppToast(
       context,
       icon: Icons.delete_outline_rounded,
       title: 'Item removed',
       message: line.description,
       bottom: _toastBottom,
-      onUndo: () {
-        // Added again in the meantime: the new line stands.
-        if (!mounted || _lines.any((l) => l.key == line.key)) return;
-        setState(() => _lines.insert(index.clamp(0, _lines.length), line));
-      },
+      onUndo: restore,
     );
   }
 
@@ -501,7 +505,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     if (command.intent == VoiceIntent.undo) {
       final undo = _voiceUndo;
       _voiceUndo = null;
-      if (undo == null) return 'No draft quantity change to undo.';
+      if (undo == null) return 'Nothing to undo.';
       undo();
       return 'Undo requested. Review the item grid.';
     }
@@ -524,6 +528,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     if (command.intent == VoiceIntent.add && matches.isEmpty) {
       // Order and currency enforcement belongs to the existing picker. Do
       // not fabricate a receipt line or choose an order for the user.
+      _voiceUndo = null;
       await _openOrders(supplier, search: command.target);
       return 'Order selection finished. Review the item grid and receiving quantity.';
     }
@@ -544,6 +549,9 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
       }
       if (!_lines.any((l) => identical(l, line))) return 'Item changed. Please try again.';
       _replace(changed);
+      _voiceUndo = () {
+        if (_lines.any((l) => identical(l, changed))) _replace(line);
+      };
       return 'Invoice price fields populated.';
     }
     final effective = command.intent == VoiceIntent.add

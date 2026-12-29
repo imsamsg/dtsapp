@@ -51,7 +51,8 @@ class _VoiceHostState extends ConsumerState<VoiceHost> with WidgetsBindingObserv
   }
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    _foreground = state == AppLifecycleState.resumed;
+    _foreground = state == AppLifecycleState.resumed ||
+        (state == AppLifecycleState.inactive && ref.read(voiceSpeechProvider).preparing);
     if (!_foreground) _cancel();
   }
   @override
@@ -90,6 +91,8 @@ class _VoiceHostState extends ConsumerState<VoiceHost> with WidgetsBindingObserv
         if (!valid() || transcript == null || widget.currentPath != pathAtCapture) break;
         final command = parseVoiceCommand(transcript);
         if (command.intent == VoiceIntent.cancel) break;
+        // Earlier replies must not hold back the Undo toast of a removal.
+        ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
         final result = transcript.trim().isEmpty || command.intent == VoiceIntent.unclear
             ? 'Not clear. Please speak again.'
             : await _dispatch(command, () => valid() && widget.currentPath == pathAtCapture);

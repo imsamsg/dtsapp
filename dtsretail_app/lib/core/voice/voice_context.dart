@@ -111,7 +111,8 @@ Future<Product?> chooseVoiceProduct(BuildContext context, List<Product> products
         subtitle: (p) => 'On hand: ${p.qtyOnHand}');
 
 /// Shared draft-line operations. Each adapter invokes the existing page's
-/// mutations, and only the page can decide if it is editable.
+/// mutations, and only the page can decide if it is editable. [remove] records
+/// its own undo, so that a removal by hand counts as the latest change too.
 Future<String> handleVoiceLines<T>({
   required BuildContext context, required WidgetRef ref, required VoiceCommand command,
   required VoiceGuard valid, required String companyId, required List<T> Function() lines,
@@ -130,7 +131,20 @@ Future<String> handleVoiceLines<T>({
     if (active.isEmpty) return 'No active product found. Please speak again.';
     final product = await chooseVoiceProduct(context, active, command.target);
     if (product == null || !valid()) return 'Item not added.';
+    final previous = {for (final line in lines()) identity(line): quantity(line)};
     add(product, command.value!);
+    for (final line in lines()) {
+      final id = identity(line), added = quantity(line), old = previous[id];
+      if (old == added) continue;
+      rememberUndo?.call(() {
+        for (final latest in lines().toList()) {
+          if (identity(latest) != id || quantity(latest) != added) continue;
+          old == null ? remove(latest) : changeQty(latest, old);
+          return;
+        }
+      });
+      break;
+    }
     return '${product.productTitle}, quantity ${command.value}, added.';
   }
   if (!const {VoiceIntent.setQty, VoiceIntent.increaseQty, VoiceIntent.decreaseQty, VoiceIntent.remove}.contains(command.intent)) {

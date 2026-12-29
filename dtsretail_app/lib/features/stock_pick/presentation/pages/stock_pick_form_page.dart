@@ -251,17 +251,21 @@ class _StockPickFormPageState extends ConsumerState<StockPickFormPage> with Prod
     if (index == -1) return;
     final removed = _lines[index];
     setState(() => _lines.removeAt(index));
+    void restore() {
+      if (_undoVoice == restore) _undoVoice = null;
+      // Scanned again in the meantime: the new line stands.
+      if (!mounted || _indexOf(removed) != -1) return;
+      setState(() => _lines.insert(index.clamp(0, _lines.length), removed));
+    }
+
+    _undoVoice = restore;
     showAppToast(
       context,
       icon: Icons.delete_outline_rounded,
       title: 'Item removed',
       message: removed.productTitle,
       bottom: ProductEntry.toastBottom,
-      onUndo: () {
-        // Scanned again in the meantime: the new line stands.
-        if (!mounted || _indexOf(removed) != -1) return;
-        setState(() => _lines.insert(index.clamp(0, _lines.length), removed));
-      },
+      onUndo: restore,
     );
   }
 
@@ -297,7 +301,7 @@ class _StockPickFormPageState extends ConsumerState<StockPickFormPage> with Prod
     if (command.intent == VoiceIntent.undo) {
       final undo = _undoVoice;
       _undoVoice = null;
-      if (undo == null) return 'No draft quantity change to undo.';
+      if (undo == null) return 'Nothing to undo.';
       undo();
       return 'Undo requested. Review the item grid.';
     }

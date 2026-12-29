@@ -84,7 +84,9 @@ class _VoiceCaptureSheetState extends State<VoiceCaptureSheet> with WidgetsBindi
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) _finish(null);
+    if (state == AppLifecycleState.resumed) return;
+    if (state == AppLifecycleState.inactive && widget.speech.preparing) return;
+    _finish(null);
   }
 
   @override

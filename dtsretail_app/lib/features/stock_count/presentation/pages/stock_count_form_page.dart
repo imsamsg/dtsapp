@@ -315,19 +315,23 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> with Pr
     if (index == -1) return;
     final removed = _lines[index];
     setState(() => _lines.removeAt(index));
+    void restore() {
+      if (_undoVoice == restore) _undoVoice = null;
+      // Too late once the count is being saved. If the item was scanned
+      // again in the meantime, the new line stands.
+      if (!mounted || _isSaving || _approved || _indexOf(removed) != -1) return;
+      setState(() => _lines.insert(index.clamp(0, _lines.length), removed));
+      if (removed.compQty == null) _refreshOnHand([removed]);
+    }
+
+    _undoVoice = restore;
     showAppToast(
       context,
       icon: Icons.delete_outline_rounded,
       title: 'Item removed',
       message: removed.productTitle,
       bottom: ProductEntry.toastBottom,
-      onUndo: () {
-        // Too late once the count is being saved. If the item was scanned
-        // again in the meantime, the new line stands.
-        if (!mounted || _isSaving || _approved || _indexOf(removed) != -1) return;
-        setState(() => _lines.insert(index.clamp(0, _lines.length), removed));
-        if (removed.compQty == null) _refreshOnHand([removed]);
-      },
+      onUndo: restore,
     );
   }
 
@@ -363,7 +367,7 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> with Pr
     if (command.intent == VoiceIntent.undo) {
       final undo = _undoVoice;
       _undoVoice = null;
-      if (undo == null) return 'No draft quantity change to undo.';
+      if (undo == null) return 'Nothing to undo.';
       undo();
       return 'Undo requested. Review the item grid.';
     }

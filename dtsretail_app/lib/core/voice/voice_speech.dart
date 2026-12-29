@@ -10,6 +10,12 @@ class VoiceSpeech {
   final SpeechToText _speech = SpeechToText();
   final FlutterTts _tts = FlutterTts();
   bool _initialized = false;
+  bool _preparing = false;
+
+  /// True while the system may be showing its microphone permission prompt. The
+  /// app turns inactive behind that prompt, which is not the user leaving.
+  bool get preparing => _preparing;
+
   int _generation = 0;
   void Function(String)? _error;
   void Function()? _done;
@@ -22,8 +28,13 @@ class VoiceSpeech {
     _done = onDone;
     await _tts.stop();
     if (!_initialized) {
-      _initialized = await _speech.initialize(onError: (e) => _error?.call(e.errorMsg),
-          onStatus: (s) { if (s == 'done' || s == 'notListening') _done?.call(); });
+      _preparing = true;
+      try {
+        _initialized = await _speech.initialize(onError: (e) => _error?.call(e.errorMsg),
+            onStatus: (s) { if (s == 'done' || s == 'notListening') _done?.call(); });
+      } finally {
+        _preparing = false;
+      }
     }
     if (!_initialized || generation != _generation) return false;
     await _speech.listen(
