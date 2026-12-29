@@ -15,6 +15,7 @@ import '../features/product/domain/entities/product_filter.dart';
 import '../features/product/presentation/pages/product_edit_page.dart';
 import '../features/product/presentation/pages/product_filter_page.dart';
 import '../features/product/presentation/pages/product_list_page.dart';
+import '../features/purchase_receive/domain/scanned_invoice.dart';
 import '../features/purchase_receive/presentation/receive_page.dart';
 import '../features/purchase_receive/presentation/receive_suppliers_page.dart';
 import '../features/settings/presentation/pages/settings_page.dart';
@@ -152,7 +153,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: ':suppCode',
-                builder: (context, state) => ReceivePage(suppCode: state.pathParameters['suppCode']!),
+                builder: (context, state) => ReceivePage(
+                  suppCode: state.pathParameters['suppCode']!,
+                  scan: state.extra is ScannedInvoice ? state.extra as ScannedInvoice : null,
+                ),
               ),
             ],
           ),

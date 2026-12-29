@@ -9,7 +9,12 @@ import 'package:dtsretail_app/features/product/domain/repository/product_reposit
 import 'package:dtsretail_app/features/product/presentation/providers/product_providers.dart';
 import 'package:dtsretail_app/features/purchase_receive/data/receive_repository.dart';
 import 'package:dtsretail_app/features/purchase_receive/domain/receive_models.dart';
+import 'package:dtsretail_app/features/purchase_receive/data/book_lookup.dart';
+import 'package:dtsretail_app/features/purchase_receive/domain/scanned_invoice.dart';
+import 'package:dtsretail_app/features/purchase_receive/presentation/new_product_page.dart';
 import 'package:dtsretail_app/features/purchase_receive/presentation/receive_page.dart';
+import 'package:dtsretail_app/features/purchase_receive/presentation/scan_import_page.dart';
+import 'package:dtsretail_app/features/product/presentation/providers/product_insights_providers.dart';
 import 'package:dtsretail_app/shared/warehouse/current_warehouse.dart';
 import 'package:dtsretail_app/shared/warehouse/warehouse_providers.dart';
 import 'package:flutter/material.dart';
@@ -81,6 +86,17 @@ class _FakeRepo implements ReceiveRepository {
   @override
   Future<SupplierItemPrice?> supplierPrice(String companyId, String suppCode, String type, String code) async => price;
 
+  Map<String, dynamic>? product;
+
+  @override
+  Future<String> nextProductCode(String companyId) async => 'B2612001';
+
+  @override
+  Future<void> createProduct(Map<String, dynamic> product, String userId) async {
+    this.product = product;
+    actions.add('product ${product['productCode']}');
+  }
+
   @override
   Future<String> create(Map<String, dynamic> payload, String userId) async {
     this.payload = payload;
@@ -151,7 +167,33 @@ class _Auth extends StateNotifier<AuthState> implements AuthStateNotifier {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-Future<_Scanner> _open(WidgetTester tester, _FakeRepo repo) async {
+class _Books implements BookLookup {
+  @override
+  Future<List<String>> order(String companyId) async => ['GOOGLE', 'ISBNDB'];
+
+  @override
+  Future<BookLookupResult> lookup(String companyId, String query) async =>
+      (book: null, asked: const ['GOOGLE', 'ISBNDB'], failed: const <String>[]);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+Map<String, dynamic> _product(String code) =>
+    {'productTypeCode': 'BOOK', 'productCode': code, 'productTitle': 'Item $code', 'productBarcode': 'B$code'};
+
+Map<String, dynamic> _scanLine(String code, {double qty = 1, double? unit = 10, double? amount, List<String> products = const []}) => {
+  'description': 'Line $code', 'code': code, 'quantity': qty, 'unitPrice': unit, 'amount': amount ?? qty * (unit ?? 0),
+  'confidence': 99, 'products': [for (final p in products) _product(p)],
+};
+
+ScannedInvoice _scan(List<Map<String, dynamic>> lines, {double? subtotal}) => ScannedInvoice.fromJson({
+  'vendorName': 'ACME BOOKS PTE LTD', 'supplier': {'suppCode': 'S1', 'suppName': 'Acme Books', 'score': 1.0},
+  'supplierChoices': const [], 'invoiceNo': 'INV9', 'invoiceDate': '20/12/2026', 'subtotal': subtotal, 'tax': null,
+  'lines': lines,
+});
+
+Future<_Scanner> _open(WidgetTester tester, _FakeRepo repo, {ScannedInvoice? scan}) async {
   tester.view.physicalSize = const Size(420, 1500);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -165,8 +207,10 @@ Future<_Scanner> _open(WidgetTester tester, _FakeRepo repo) async {
         barcodeScannerServiceProvider.overrideWithValue(scanner),
         currentWarehouseProvider.overrideWith((ref) => 'W01'),
         warehousesProvider('BAS').overrideWith((ref) async => const []),
+        bookLookupProvider.overrideWithValue(_Books()),
+        gstRateProvider('BAS').overrideWith((ref) async => 9.0),
       ],
-      child: const MaterialApp(home: ReceivePage(suppCode: 'S1')),
+      child: MaterialApp(home: ReceivePage(suppCode: 'S1', scan: scan)),
     ),
   );
   await tester.pumpAndSettle();
@@ -193,6 +237,7 @@ bool _canComplete(WidgetTester tester) =>
     tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Complete receipt')).onPressed != null;
 
 void main() {
+  _scanTests();
   test('GST may differ from the calculated amount by a few cents only', () {
     expect(SupplierInvoice.autoGst(33.33, 9), 3.0);
     expect(SupplierInvoice.isGstAllowed(9.05, 100, 9), isTrue);
@@ -400,4 +445,144 @@ class _Answers implements HttpClientAdapter {
 
   @override
   void close({bool force = false}) {}
+}
+
+void _scanTests() {
+  group('scanned invoice', () {
+    test('a line is ready to import only with one exact product, a quantity and a price', () {
+      final one = _scan([
+        _scanLine('BP1', products: ['P1']),
+        _scanLine('X', products: ['P1', 'P2']),
+        _scanLine('Y'),
+        _scanLine('BP2', unit: null, amount: 0, products: ['P2']),
+      ]).lines;
+      expect([for (final l in one) scanLineState(l, added: false)],
+          [ScanLineState.matched, ScanLineState.choose, ScanLineState.notFound, ScanLineState.incomplete]);
+      expect(canImportAll([ScanLineState.matched, ScanLineState.added]), isTrue);
+      expect(canImportAll([ScanLineState.matched, ScanLineState.choose]), isFalse);
+      expect(canImportAll([ScanLineState.added]), isFalse);
+    });
+
+    test('the discount comes from the unit price and the nett line amount', () {
+      final price = InvoicePrice.read(quantity: 4, unitPrice: 25, amount: 80);
+      expect(price.discountPercent, 20);
+      expect(price.nett, 20);
+      expect(InvoicePrice.read(quantity: 2, unitPrice: null, amount: 30).unitPrice, 15);
+      expect(InvoicePrice.read(quantity: 2, unitPrice: 10, amount: 30).discountPercent, 0);
+    });
+
+    test('cost is nett divided by quantity, in the local currency', () {
+      expect(costFromInvoice(amount: 27, quantity: 3, exchRate: 1.35), 12.15);
+      expect(costFromInvoice(amount: null, quantity: null, nettEach: 8, exchRate: 1), 8);
+      expect(costFromInvoice(amount: null, quantity: 0, exchRate: 1), isNull);
+    });
+
+    test('invoice dates are read day first', () {
+      expect(parseInvoiceDate('03/04/2026'), DateTime(2026, 4, 3));
+      expect(parseInvoiceDate('2026-12-20'), DateTime(2026, 12, 20));
+      expect(parseInvoiceDate('28 Dec 2026'), DateTime(2026, 12, 28));
+      expect(parseInvoiceDate('Dec 28, 2026'), DateTime(2026, 12, 28));
+      expect(parseInvoiceDate('31/02/2026'), isNull);
+    });
+
+    testWidgets('a scan fills the invoice and Import all adds every exact match at the invoice price', (tester) async {
+      final repo = _FakeRepo([_line('PO1', 1, due: 5), _line('PO2', 1, code: 'P2', due: 1)]);
+      await _open(tester, repo, scan: _scan([
+        _scanLine('BP1', qty: 2, products: ['P1']),
+        _scanLine('BP2', amount: 9, products: ['P2']),
+      ], subtotal: 29));
+      expect(find.byKey(const Key('invoice_scanned')), findsOneWidget);
+      expect(tester.widget<TextField>(find.byKey(const Key('invoice_no'))).controller!.text, 'INV9');
+      expect(_gst(tester), '2.61');
+      await tester.tap(find.text('Next: add items'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Invoice lines'), findsOneWidget);
+      expect(find.text('Matched'), findsNWidgets(2));
+      await tester.tap(find.byKey(const Key('scan_import_all')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ScanImportPage), findsNothing);
+      expect(find.text('Items match the invoice subtotal'), findsOneWidget);
+      expect(_canComplete(tester), isTrue);
+    });
+
+    testWidgets('a line not found is chosen from the catalogue, and Import all waits for it', (tester) async {
+      final repo = _FakeRepo([_line('PO1', 1)]);
+      await _open(tester, repo, scan: _scan([
+        _scanLine('BP1', products: ['P1']),
+        {..._scanLine('BNEW'), 'description': 'BNEW'},
+      ], subtotal: 20));
+      await tester.tap(find.text('Next: add items'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(find.byKey(const Key('scan_import_all'))).onPressed, isNull);
+      expect(find.text('Not found'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('scan_line_1')));
+      await tester.pumpAndSettle();
+      expect(find.text('No product has the code BNEW. Search for it, or add it as a new product.'), findsOneWidget);
+      await _tap(tester, 'Unordered book');
+      await _tap(tester, 'Add item');
+      expect(find.text('Not on an open order, and not linked to this supplier.'), findsOneWidget);
+
+      repo.price = (price: 10.0, discInd: '%', discVal: 0.0, currCode: 'USD');
+      await tester.tap(find.byKey(const Key('scan_line_1')));
+      await tester.pumpAndSettle();
+      await _tap(tester, 'Add item');
+      expect(find.text('Added'), findsOneWidget);
+      // The other line is still an exact match, so Import all adds it.
+      await tester.tap(find.byKey(const Key('scan_import_all')));
+      await tester.pumpAndSettle();
+      expect(find.text('Items match the invoice subtotal'), findsOneWidget);
+    });
+
+    testWidgets('a new product says the lookup found nothing, works out the cost and links the supplier', (tester) async {
+      final repo = _FakeRepo([]);
+      tester.view.physicalSize = const Size(420, 1500);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final item = _scan([_scanLine('9780140328721', qty: 3, unit: 10, amount: 27)]).lines.single;
+      ScanProduct? made;
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          receiveRepositoryProvider.overrideWithValue(repo),
+          bookLookupProvider.overrideWithValue(_Books()),
+          gstRateProvider('BAS').overrideWith((ref) async => 9.0),
+        ],
+        child: MaterialApp(
+          home: Builder(builder: (context) => TextButton(
+            onPressed: () async => made = await Navigator.of(context).push<ScanProduct>(MaterialPageRoute(
+              builder: (_) => NewProductPage(item: item, context: (
+                companyId: 'BAS', userId: 'SAM', suppCode: 'S1', currCode: 'USD', localCurrency: 'SGD', exchRate: 1.35,
+              )),
+            )),
+            child: const Text('go'),
+          )),
+        ),
+      ));
+      await _tap(tester, 'go');
+      expect(find.text('Not found on Google Books or ISBNdb. Enter the details.'), findsOneWidget);
+      expect(tester.widget<TextField>(find.byKey(const Key('new_cost'))).controller!.text, '12.15');
+
+      await tester.tap(find.byKey(const Key('new_add')));
+      await tester.pumpAndSettle();
+      expect(find.text('Enter a title, the selling price and the cost.'), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('new_price')), '21.80');
+      await tester.tap(find.byKey(const Key('new_add')));
+      await tester.pumpAndSettle();
+      expect(find.text('Add this product?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Add product').last);
+      await tester.pumpAndSettle();
+
+      expect(repo.product, containsPair('productCode', 'B2612001'));
+      expect(repo.product, containsPair('productIsbn13', '9780140328721'));
+      expect(repo.product, containsPair('productCost', 12.15));
+      expect(repo.product, containsPair('productPriceWogst', 20.0));
+      expect(repo.product!.containsKey('prodImage'), isFalse);
+      expect(repo.product!['suppliers'], [
+        {'suppCode': 'S1', 'defaultYN': true, 'suppPrice': 10.0, 'discInd': '%', 'discVal': 10.0},
+      ]);
+      expect(made?.productCode, 'B2612001');
+    });
+  });
 }

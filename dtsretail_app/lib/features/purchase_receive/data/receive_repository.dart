@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_call_guard.dart';
 import '../../../core/api/dio_client.dart';
 import '../domain/receive_models.dart';
-import '../domain/scan_matching.dart';
+import '../domain/scanned_invoice.dart';
 
 typedef SupplierBacklog = ({String code, String name, int poCount, int pendingQty});
 
@@ -197,28 +197,77 @@ class ReceiveRepository {
   Future<void> updateStock(String companyId, String branchId, String id, String userId) =>
       _action('$companyId/$branchId/$id/update-stock', userId);
 
-  /// Lines read from a photo of a supplier document. Nothing is saved.
-  Future<List<ScannedLine>> scanDocument(List<int> bytes, String fileName) {
+  /// What a supplier invoice photo says, with the supplier and the products
+  /// whose barcode or code is exactly each line's. Nothing is saved.
+  Future<ScannedInvoice> scanInvoice(String companyId, List<int> bytes, String fileName) {
     return guardApiCall(() async {
-      final file = MultipartFile.fromBytes(bytes,
-          filename: fileName,
-          contentType: DioMediaType('image', fileName.toLowerCase().endsWith('.png') ? 'png' : 'jpeg'));
-      final response = await _dio.post('/purchase/receives/scan-document', data: FormData.fromMap({'file': file}));
-      return (response.data as List).cast<Map<String, dynamic>>().map(ScannedLine.fromJson).toList();
+      final response = await _dio.post(
+        '/purchase/receives/scan-invoice',
+        queryParameters: {'companyId': companyId},
+        data: FormData.fromMap({'file': _image(bytes, fileName)}),
+        // Textract takes a few seconds on a full page.
+        options: Options(receiveTimeout: const Duration(seconds: 60)),
+      );
+      return ScannedInvoice.fromJson(response.data as Map<String, dynamic>);
     });
   }
 
-  /// Creates a catalogue product under the next free code for this month.
-  Future<String> createProduct(Map<String, dynamic> product, String userId) {
+  /// The next free product code for this month.
+  Future<String> nextProductCode(String companyId) {
     return guardApiCall(() async {
-      final next = await _dio.get('/inventory/products/next-code',
-          queryParameters: {'companyId': product['companyId']});
-      final code = (next.data as Map<String, dynamic>)['code'] as String;
-      await _dio.post('/inventory/products/create',
-          data: {...product, 'productCode': code}, options: Options(headers: {'X-User-Id': userId}));
-      return code;
+      final next = await _dio.get('/inventory/products/next-code', queryParameters: {'companyId': companyId});
+      return (next.data as Map<String, dynamic>)['code'] as String;
     });
   }
+
+  /// Creates a catalogue product. [product] holds its code.
+  Future<void> createProduct(Map<String, dynamic> product, String userId) {
+    return guardApiCall(() async {
+      await _dio.post('/inventory/products/create', data: product, options: Options(headers: {'X-User-Id': userId}));
+    });
+  }
+
+  /// Stores a product photo and returns its address.
+  Future<String> uploadProductPhoto(
+    String companyId,
+    String productTypeCode,
+    String productCode,
+    List<int> bytes,
+    String fileName,
+  ) {
+    return guardApiCall(() async {
+      final response = await _dio.post(
+        '/uploads/s3/product-image',
+        data: FormData.fromMap({
+          'file': _image(bytes, fileName),
+          'companyId': companyId,
+          'productTypeCode': productTypeCode,
+          'productCode': productCode,
+        }),
+      );
+      return (response.data as Map<String, dynamic>)['fileUrl'] as String;
+    });
+  }
+
+  /// Copies a picture from the web (a book cover) to the product pictures and
+  /// returns its address.
+  Future<String> uploadProductImageFrom(String companyId, String productTypeCode, String productCode, String imageUrl) {
+    return guardApiCall(() async {
+      final response = await _dio.post('/uploads/s3/remote-product-image', data: {
+        'companyId': companyId,
+        'productTypeCode': productTypeCode,
+        'productCode': productCode,
+        'imageUrl': imageUrl,
+      });
+      return (response.data as Map<String, dynamic>)['fileUrl'] as String;
+    });
+  }
+
+  static MultipartFile _image(List<int> bytes, String fileName) => MultipartFile.fromBytes(
+    bytes,
+    filename: fileName,
+    contentType: DioMediaType('image', fileName.toLowerCase().endsWith('.png') ? 'png' : 'jpeg'),
+  );
 
   Future<void> _action(String path, String userId) {
     return guardApiCall(() async {
