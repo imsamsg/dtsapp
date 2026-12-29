@@ -18,6 +18,7 @@ import '../../../stock_count/presentation/providers/stock_count_providers.dart';
 import '../../../stock_pick/presentation/providers/stock_pick_providers.dart';
 import '../providers/dashboard_providers.dart';
 import '../../../guided_tour/guided_tour.dart';
+import '../../../search/global_search_page.dart';
 
 typedef _Branch = ({String companyId, String branchId});
 
@@ -225,6 +226,8 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 20),
             children: [
+              const GlobalSearchBar(),
+              const SizedBox(height: 10),
               quickActions,
               const SizedBox(height: 10),
               PanelColumns(

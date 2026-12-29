@@ -61,6 +61,7 @@ class _FakeStockPickRepository implements StockPickRepository {
     required String branchId,
     String? status,
     String? warehouse,
+    String? search,
     int page = 0,
     int size = 20,
   }) {

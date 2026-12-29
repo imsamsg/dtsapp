@@ -7,6 +7,7 @@ abstract interface class StockPickRepository {
     required String branchId,
     String? status,
     String? warehouse,
+    String? search,
     int page,
     int size,
   });

@@ -28,6 +28,7 @@ import '../features/startup/startup_page.dart';
 import '../features/profile/my_profile_page.dart';
 import '../features/profile/staff_page.dart';
 import '../shared/widgets/app_shell.dart';
+import '../features/search/global_search_page.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
@@ -155,6 +156,13 @@ final routerProvider = Provider<GoRouter>((ref) {
                 builder: (context, state) => ReceivePage(suppCode: state.pathParameters['suppCode']!),
               ),
             ],
+          ),
+          GoRoute(
+            path: GlobalSearchPage.path,
+            builder: (context, state) => GlobalSearchPage(
+              initialText: state.uri.queryParameters['q'],
+              scanned: state.uri.queryParameters['scan'] == '1',
+            ),
           ),
           GoRoute(path: '/notifications', builder: (context, state) => const NotificationsPage()),
           GoRoute(path: '/settings', builder: (context, state) => const SettingsPage()),
