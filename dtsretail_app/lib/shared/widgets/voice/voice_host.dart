@@ -34,7 +34,7 @@ class _VoiceHostState extends ConsumerState<VoiceHost> with WidgetsBindingObserv
     WidgetsBinding.instance.addObserver(this);
     _foreground = WidgetsBinding.instance.lifecycleState == null ||
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
-    _hold = AnimationController(vsync: this, duration: const Duration(seconds: 3))
+    _hold = AnimationController(vsync: this, duration: const Duration(seconds: 2))
       ..addStatusListener((status) {
         if (status == AnimationStatus.completed && !_busy) {
           _hold.reset();
@@ -107,15 +107,8 @@ class _VoiceHostState extends ConsumerState<VoiceHost> with WidgetsBindingObserv
         if (ref.read(voiceSettingsProvider).spoken) {
           try { await speech.speak(result); } catch (_) { /* visual feedback remains */ }
         }
-        if (!valid() || failures >= 3 || !ref.read(voiceSettingsProvider).conversation) break;
-        // Persistence ends the session. Navigation can be followed by another
-        // utterance on the new screen, after its route and context settle.
-        if (const {VoiceIntent.save, VoiceIntent.approve, VoiceIntent.complete,
-              VoiceIntent.deleteDocument, VoiceIntent.updateStock}.contains(command.intent)) break;
-        if (const {VoiceIntent.navigate, VoiceIntent.create, VoiceIntent.back,
-              VoiceIntent.search}.contains(command.intent)) {
-          await Future<void>.delayed(const Duration(milliseconds: 350));
-        }
+        // Listen again only when the command was not understood.
+        if (!unclear || failures >= 3) break;
       }
     } catch (_) {
       if (valid()) {
@@ -214,7 +207,7 @@ class _VoiceHostState extends ConsumerState<VoiceHost> with WidgetsBindingObserv
       if (show)
         Positioned(right: 14, bottom: MediaQuery.paddingOf(context).bottom + 86,
           child: Semantics(
-            label: 'BNext Voice. Hold for three seconds to activate',
+            label: 'BNext Voice. Hold for two seconds to activate',
             button: true, enabled: !_busy,
             child: GestureDetector(
               onTapDown: (_) { if (!_busy) _hold.forward(from: 0); },
@@ -222,7 +215,7 @@ class _VoiceHostState extends ConsumerState<VoiceHost> with WidgetsBindingObserv
               onTapCancel: _hold.reset,
               onTap: () {
                 if (!_busy) ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                    const SnackBar(content: Text('Hold the waveform for three seconds to speak.')));
+                    const SnackBar(content: Text('Hold the waveform for two seconds to speak.')));
               },
               child: AnimatedBuilder(animation: _hold, builder: (context, _) => SizedBox(
                 width: 64, height: 64,

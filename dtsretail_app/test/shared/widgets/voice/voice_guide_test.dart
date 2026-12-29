@@ -42,7 +42,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(_next);
     await tester.pumpAndSettle();
-    expect(find.text('Hold for 3 seconds, then speak'), findsOneWidget);
+    expect(find.text('Hold for 2 seconds, then speak'), findsOneWidget);
     await tester.tap(_next);
     await tester.pumpAndSettle();
     expect(find.textContaining('Voice is off'), findsNothing);
