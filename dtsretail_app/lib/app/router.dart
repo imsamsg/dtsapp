@@ -25,6 +25,9 @@ import '../features/stock_pick/presentation/pages/stock_pick_detail_page.dart';
 import '../features/stock_pick/presentation/pages/stock_pick_form_page.dart';
 import '../features/stock_pick/presentation/pages/stock_pick_list_page.dart';
 import '../features/startup/startup_page.dart';
+import '../features/stock_balance/domain/stock_balance.dart';
+import '../features/stock_balance/presentation/stock_balance_page.dart';
+import '../features/stock_balance/presentation/stock_item_page.dart';
 import '../features/profile/my_profile_page.dart';
 import '../features/profile/staff_page.dart';
 import '../shared/widgets/app_shell.dart';
@@ -81,6 +84,21 @@ final routerProvider = Provider<GoRouter>((ref) {
                     ),
                   ),
                 ],
+              ),
+            ],
+          ),
+          GoRoute(
+            path: StockBalancePage.path,
+            builder: (context, state) => StockBalancePage(initialSearch: state.uri.queryParameters['search']),
+            routes: [
+              GoRoute(
+                path: ':companyId/:productTypeCode/:productCode',
+                builder: (context, state) => StockItemPage(
+                  companyId: state.pathParameters['companyId']!,
+                  productTypeCode: state.pathParameters['productTypeCode']!,
+                  productCode: state.pathParameters['productCode']!,
+                  product: state.extra as ProductBalance?,
+                ),
               ),
             ],
           ),
