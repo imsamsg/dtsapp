@@ -125,7 +125,7 @@ class _VoiceCaptureSheetState extends State<VoiceCaptureSheet> with WidgetsBindi
         Text(_message, textAlign: TextAlign.center),
         const SizedBox(height: 16),
         TextField(controller: _text, enabled: !_listening, textInputAction: TextInputAction.go,
-            decoration: const InputDecoration(labelText: 'Command', hintText: 'Add five basmati rice'),
+            decoration: const InputDecoration(labelText: 'Command', hintText: 'Add five [title or code]'),
             onSubmitted: _finish),
         const SizedBox(height: 12),
         if (_listening)
@@ -135,7 +135,7 @@ class _VoiceCaptureSheetState extends State<VoiceCaptureSheet> with WidgetsBindi
         else
           FilledButton(onPressed: () => _finish(_text.text), child: const Text('Run command')),
         const SizedBox(height: 8),
-        const Text('Try: Open stock pick · Check stock for rice · Change rice quantity to ten',
+        const Text('Try: Open stock pick · Check stock for [title or code] · Change [title or code] quantity to ten',
             textAlign: TextAlign.center),
       ]),
     ));
