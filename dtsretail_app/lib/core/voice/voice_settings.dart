@@ -15,16 +15,15 @@ const voiceAccents = {
 
 /// Device-specific, account-scoped and disabled until explicitly opted in.
 class VoiceSettings {
-  const VoiceSettings({this.enabled = false, this.spoken = true, this.conversation = true, this.accent = 'en-SG'});
+  const VoiceSettings({this.enabled = false, this.spoken = true, this.accent = 'en-SG'});
   final bool enabled;
   final bool spoken;
-  final bool conversation;
 
   /// A key of [voiceAccents].
   final String accent;
-  VoiceSettings copyWith({bool? enabled, bool? spoken, bool? conversation, String? accent}) =>
+  VoiceSettings copyWith({bool? enabled, bool? spoken, String? accent}) =>
       VoiceSettings(enabled: enabled ?? this.enabled, spoken: spoken ?? this.spoken,
-          conversation: conversation ?? this.conversation, accent: accent ?? this.accent);
+          accent: accent ?? this.accent);
 }
 
 final voiceAccountProvider = Provider<String?>((ref) {
@@ -51,8 +50,7 @@ class VoiceSettingsController extends StateNotifier<VoiceSettings> {
     final accent = p.getString('${_prefix}accent');
     state = VoiceSettings(accent: voiceAccents.containsKey(accent) ? accent! : 'en-SG',
         enabled: p.getBool('${_prefix}enabled') ?? false,
-        spoken: p.getBool('${_prefix}spoken') ?? true,
-        conversation: p.getBool('${_prefix}conversation') ?? true);
+        spoken: p.getBool('${_prefix}spoken') ?? true);
   }
   Future<void> update(VoiceSettings value) async {
     if (account == null) return;
@@ -61,7 +59,6 @@ class VoiceSettingsController extends StateNotifier<VoiceSettings> {
     final p = await SharedPreferences.getInstance();
     await p.setBool('${_prefix}enabled', value.enabled);
     await p.setBool('${_prefix}spoken', value.spoken);
-    await p.setBool('${_prefix}conversation', value.conversation);
     await p.setString('${_prefix}accent', value.accent);
   }
 }

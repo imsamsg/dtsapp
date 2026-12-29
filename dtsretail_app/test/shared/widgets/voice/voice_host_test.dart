@@ -190,9 +190,14 @@ Future<void> _startVoice(WidgetTester tester, _FakeSpeech speech) async {
     ),
   );
   await tester.pumpAndSettle();
+  await _hold(tester);
+}
+
+Future<void> _hold(WidgetTester tester, {Duration held = const Duration(milliseconds: 2050)}) async {
   final hold = await tester.startGesture(tester.getCenter(find.byIcon(Icons.graphic_eq_rounded)));
   await tester.pump(const Duration(milliseconds: 200));
-  await tester.pump(const Duration(seconds: 4));
+  await tester.pump(); // the hold starts counting here
+  await tester.pump(held);
   await hold.up();
   await _settle(tester);
 }
@@ -236,13 +241,16 @@ void main() {
     final speech = _FakeSpeech();
     await _startVoice(tester, speech);
     await _say(tester, speech, 'add five cooking oil');
+    await _hold(tester);
     await _say(tester, speech, 'change basmati rice quantity to ten');
+    await _hold(tester);
     await _say(tester, speech, 'remove cooking oil');
     await tester.tap(find.text('Confirm'));
     await _settle(tester);
     expect(_lines(tester), {'Basmati Rice': 10.0});
     expect(find.text('Undo'), findsOneWidget);
 
+    await _hold(tester);
     await _say(tester, speech, 'undo');
     expect(_lines(tester), {'Cooking Oil': 5.0, 'Basmati Rice': 10.0});
     await _close(tester);
@@ -252,9 +260,38 @@ void main() {
     final speech = _FakeSpeech();
     await _startVoice(tester, speech);
     await _say(tester, speech, 'change basmati rice quantity to ten');
+    await _hold(tester);
     await _say(tester, speech, 'add five cooking oil');
+    await _hold(tester);
     await _say(tester, speech, 'undo');
     expect(_lines(tester), {'Basmati Rice': 10.0});
+    await _close(tester);
+  });
+
+  testWidgets('closes after a command, and listens again only when it was not understood', (tester) async {
+    final speech = _FakeSpeech();
+    final panel = find.text('Finish speaking');
+    await _startVoice(tester, speech);
+    speech.hear!(['blah blah'], true);
+    await tester.pump(const Duration(seconds: 5));
+    await _settle(tester);
+    expect(find.text('Not clear. Please speak again.'), findsOneWidget);
+    expect(panel, findsOneWidget);
+
+    await _say(tester, speech, 'change basmati rice quantity to ten');
+    expect(_lines(tester), {'Basmati Rice': 10.0});
+    await tester.pump(const Duration(seconds: 3));
+    expect(panel, findsNothing);
+    await _close(tester);
+  });
+
+  testWidgets('letting go before two seconds does not start voice', (tester) async {
+    await _startVoice(tester, _FakeSpeech());
+    await tester.tap(find.byIcon(Icons.close));
+    await _settle(tester);
+    expect(find.text('Finish speaking'), findsNothing);
+    await _hold(tester, held: const Duration(milliseconds: 1900));
+    expect(find.text('Finish speaking'), findsNothing);
     await _close(tester);
   });
 }

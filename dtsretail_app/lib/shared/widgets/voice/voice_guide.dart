@@ -145,7 +145,7 @@ class _HoldStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const _Step(
     picture: _VoiceButton(ring: .7),
-    title: 'Hold for 3 seconds, then speak',
+    title: 'Hold for 2 seconds, then speak',
     children: [
       _Numbered(1, 'Hold the round button at the bottom right until the ring is full.'),
       _Numbered(2, 'The first time, allow the microphone when your phone asks.'),

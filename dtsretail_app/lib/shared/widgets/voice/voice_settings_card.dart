@@ -13,7 +13,7 @@ class VoiceSettingsCard extends ConsumerWidget {
       SwitchListTile(
         secondary: const Icon(Icons.graphic_eq_rounded),
         title: const Text('BNext Voice'),
-        subtitle: const Text('Hold the floating waveform for 3 seconds.'),
+        subtitle: const Text('Hold the floating waveform for 2 seconds.'),
         value: settings.enabled,
         onChanged: (v) => controller.update(settings.copyWith(enabled: v)),
       ),
@@ -40,8 +40,6 @@ class VoiceSettingsCard extends ConsumerWidget {
         ),
         SwitchListTile(title: const Text('Spoken responses'), value: settings.spoken,
             onChanged: (v) => controller.update(settings.copyWith(spoken: v))),
-        SwitchListTile(title: const Text('Conversation mode'), subtitle: const Text('Listen again after a spoken response.'),
-            value: settings.conversation, onChanged: (v) => controller.update(settings.copyWith(conversation: v))),
         const SwitchListTile(
           title: Text('Wake-up on command'),
           subtitle: Text('Unavailable until a supported on-device wake-word model is configured.'),
