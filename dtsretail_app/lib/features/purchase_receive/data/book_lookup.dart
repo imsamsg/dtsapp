@@ -18,10 +18,12 @@ class BookInfo {
     this.listPrice,
     this.currency = '',
     this.description = '',
+    this.language = '',
   });
 
-  BookInfo.fromServer(Map<String, dynamic> json)
-    : source = (json['source'] as String?) ?? '',
+  /// [source] is the one that was asked.
+  BookInfo.fromServer(Map<String, dynamic> json, {String? source})
+    : source = source ?? (json['source'] as String?) ?? '',
       title = (json['title'] as String?) ?? '',
       authors = [for (final a in (json['authors'] as List?) ?? const []) '$a'],
       publisher = (json['publisher'] as String?) ?? '',
@@ -32,7 +34,8 @@ class BookInfo {
       imageUrl = (json['imageUrl'] as String?) ?? '',
       listPrice = (json['publisherPrice'] as num?)?.toDouble(),
       currency = (json['currency'] as String?) ?? '',
-      description = (json['description'] as String?) ?? '';
+      description = (json['description'] as String?) ?? '',
+      language = (json['language'] as String?) ?? '';
 
   /// GOOGLE, ISBNDB or OPENLIB.
   final String source;
@@ -47,6 +50,9 @@ class BookInfo {
   final double? listPrice;
   final String currency;
   final String description;
+
+  /// A code such as en, or a name.
+  final String language;
 
   String get sourceName => bookSourceNames[source] ?? source;
 }
@@ -104,38 +110,32 @@ class BookLookup {
     return (book: null, asked: asked, failed: failed);
   }
 
-  Future<BookInfo?> search(String companyId, String source, String query) async {
+  Future<BookInfo?> search(String companyId, String source, String query) async =>
+      (await searchAll(companyId, source, query, max: 1)).firstOrNull;
+
+  /// Every match [source] has for [query], best first.
+  Future<List<BookInfo>> searchAll(String companyId, String source, String query, {int max = 10}) async {
     final isbn = isbnOf(query);
     if (source == 'GOOGLE') {
-      final response = await _google.get(googleUrl, queryParameters: {'q': isbn == null ? query : 'isbn:$isbn', 'maxResults': 1});
+      final response = await _google.get(
+        googleUrl,
+        queryParameters: {'q': isbn == null ? query : 'isbn:$isbn', 'maxResults': max},
+      );
       final items = ((response.data as Map<String, dynamic>)['items'] as List?) ?? const [];
-      return items.isEmpty ? null : googleBook(items.first as Map<String, dynamic>);
+      return [for (final item in items) googleBook(item as Map<String, dynamic>)];
     }
     final path = switch (source) {
       'ISBNDB' => '/book-lookup/isbndb',
       'OPENLIB' => '/book-lookup/openlibrary',
       _ => null,
     };
-    if (path == null) return null;
+    if (path == null) return const [];
     return guardApiCall(() async {
-      final response = await _api.get(path, queryParameters: {'companyId': companyId, 'q': isbn ?? query, 'max': 1});
-      final books = (response.data as List?) ?? const [];
-      if (books.isEmpty) return null;
-      final book = BookInfo.fromServer(books.first as Map<String, dynamic>);
-      return BookInfo(
-        source: source,
-        title: book.title,
-        authors: book.authors,
-        publisher: book.publisher,
-        publishedDate: book.publishedDate,
-        isbn13: book.isbn13,
-        isbn10: book.isbn10,
-        pageCount: book.pageCount,
-        imageUrl: book.imageUrl,
-        listPrice: book.listPrice,
-        currency: book.currency,
-        description: book.description,
-      );
+      final response = await _api.get(path, queryParameters: {'companyId': companyId, 'q': isbn ?? query, 'max': max});
+      return [
+        for (final book in (response.data as List?) ?? const [])
+          BookInfo.fromServer(book as Map<String, dynamic>, source: source),
+      ];
     });
   }
 
@@ -162,6 +162,7 @@ class BookLookup {
       listPrice: (list['amount'] as num?)?.toDouble(),
       currency: (list['currencyCode'] as String?) ?? '',
       description: (info['description'] as String?) ?? '',
+      language: (info['language'] as String?) ?? '',
     );
   }
 }

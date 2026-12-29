@@ -7,6 +7,7 @@ import '../../domain/entities/product.dart';
 import '../providers/product_insights_providers.dart';
 import 'cost_text.dart';
 import 'icon_field.dart';
+import 'book_lookup_button.dart';
 import 'product_badge.dart';
 import 'product_image.dart';
 import 'product_image_viewer.dart';
@@ -107,6 +108,7 @@ class _Cover extends StatelessWidget {
               ),
             ),
           ),
+          if (canLookUpBook(product)) Positioned(left: 2, bottom: 2, child: BookLookupButton(product: product)),
           Positioned(
             right: 2,
             bottom: 2,
