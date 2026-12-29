@@ -39,6 +39,7 @@ ProductDto _$ProductDtoFromJson(Map<String, dynamic> json) => ProductDto(
   productDimWidth: (json['productDimWidth'] as num?)?.toDouble(),
   productDimHeight: (json['productDimHeight'] as num?)?.toDouble(),
   productPriceNettYN: json['productPriceNettYN'] as bool?,
+  prodPromoYN: json['prodPromoYN'] as bool?,
   gstYN: json['gstYN'] as bool?,
 );
 
@@ -76,6 +77,7 @@ Map<String, dynamic> _$ProductDtoToJson(ProductDto instance) =>
       'productDimWidth': instance.productDimWidth,
       'productDimHeight': instance.productDimHeight,
       'productPriceNettYN': instance.productPriceNettYN,
+      'prodPromoYN': instance.prodPromoYN,
       'gstYN': instance.gstYN,
     };
 

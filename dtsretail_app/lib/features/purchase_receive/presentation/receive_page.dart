@@ -16,6 +16,7 @@ import '../../pos_shift/presentation/shift_format.dart';
 import '../../product/domain/entities/product.dart';
 import '../../product/domain/product_search_key.dart';
 import '../../product/presentation/providers/product_providers.dart';
+import '../../product/presentation/widgets/product_thumb.dart';
 import '../data/receive_repository.dart';
 import '../domain/receive_models.dart';
 import 'document_photo.dart';
@@ -61,6 +62,11 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     _scroll.dispose();
     super.dispose();
   }
+
+  String? get _companyId => switch (ref.read(authStateProvider)) {
+    AuthAuthenticated(:final session) => session.companyId,
+    _ => null,
+  };
 
   String get _supplierName {
     final auth = ref.read(authStateProvider);
@@ -512,10 +518,11 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                 child: GestureDetector(
                   onTap: () => setState(() => _editingInvoice = true),
                   child: TotalsPanel(
+                    matched: _lines.isNotEmpty && difference == 0 && !_lines.any((l) => l.isOver),
                     totals: [
-                      (key: const Key('total_items'), label: 'Items', value: '${_lines.length}'),
-                      (key: const Key('total_goods'), label: 'Items total, ${invoice.currCode}', value: formatAmount(itemsTotal(_lines))),
-                      (key: const Key('total_invoice'), label: 'Invoice, ${invoice.currCode}', value: formatAmount(invoice.subTotal)),
+                      (key: const Key('total_items'), label: 'Items', value: '${_lines.length}', icon: Icons.format_list_bulleted_rounded),
+                      (key: const Key('total_goods'), label: 'Items total', value: '${invoice.currCode} ${formatAmount(itemsTotal(_lines))}', icon: Icons.inventory_2_outlined),
+                      (key: const Key('total_invoice'), label: 'Invoice subtotal', value: '${invoice.currCode} ${formatAmount(invoice.subTotal)}', icon: Icons.receipt_long_outlined),
                     ],
                   ),
                 ),
@@ -627,26 +634,35 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
         (_priceColumn, Text(formatAmount(line.unitNett), style: strong)),
         (_amountColumn, Text(formatAmount(line.amount), style: strong)),
       ],
+      leading: _companyId == null
+          ? null
+          : ProductThumb(
+              companyId: _companyId!,
+              productTypeCode: line.prodTypeCode,
+              productCode: line.prodCode,
+              heroPrefix: 'receive-line',
+            ),
       detail: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           InkWell(
             onTap: () => _editPrice(line),
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
+              padding: const EdgeInsets.symmetric(vertical: 2),
               child: Row(
-                mainAxisSize: MainAxisSize.min,
                 children: [
                   Flexible(
-                    child: Text(
-                      '${formatAmount(line.unitNett)} each · $currCode ${formatAmount(line.amount)}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: strong,
-                    ),
+                    child: IconValue(icon: Icons.sell_outlined, label: 'Price', text: '${formatAmount(line.unitNett)} each'),
                   ),
-                  const SizedBox(width: 6),
-                  Icon(Icons.edit_outlined, size: 16, color: t.primary, semanticLabel: 'Change price'),
+                  const SizedBox(width: 4),
+                  Icon(Icons.edit_outlined, size: 15, color: t.primary, semanticLabel: 'Change price'),
+                  const Spacer(),
+                  IconValue(
+                    icon: Icons.payments_outlined,
+                    label: 'Amount',
+                    text: '$currCode ${formatAmount(line.amount)}',
+                    strong: true,
+                  ),
                 ],
               ),
             ),
@@ -678,13 +694,19 @@ class _MatchStatus extends StatelessWidget {
       _ => (AppTone.danger, Icons.error_outline_rounded, '$amount more than the invoice'),
     };
     final (bg, fg) = toneColors(context, tone);
-    return Container(
+    return AnimatedContainer(
       key: const Key('match_status'),
+      duration: const Duration(milliseconds: 400),
+      curve: Curves.easeOut,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadii.control)),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: fg),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 300),
+            transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
+            child: Icon(icon, key: ValueKey(icon), size: 18, color: fg),
+          ),
           const SizedBox(width: 8),
           Expanded(child: Text(text, style: TextStyle(color: fg, fontSize: 13, fontWeight: FontWeight.w700))),
         ],

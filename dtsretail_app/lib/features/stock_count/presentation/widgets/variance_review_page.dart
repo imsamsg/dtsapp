@@ -46,10 +46,10 @@ class VarianceReviewPage extends StatelessWidget {
             children: [
               TotalsPanel(
                 totals: [
-                  (key: null, label: 'To check', value: '${differ.length}'),
-                  (key: null, label: 'Short', value: formatSignedQty(units(short))),
-                  (key: null, label: 'Excess', value: formatSignedQty(units(excess))),
-                  (key: null, label: 'Net units', value: formatSignedQty(units(differ))),
+                  (key: null, label: 'To check', value: '${differ.length}', icon: Icons.report_problem_outlined),
+                  (key: null, label: 'Short', value: formatSignedQty(units(short)), icon: Icons.trending_down_rounded),
+                  (key: null, label: 'Excess', value: formatSignedQty(units(excess)), icon: Icons.trending_up_rounded),
+                  (key: null, label: 'Net units', value: formatSignedQty(units(differ)), icon: Icons.compare_arrows_rounded),
                 ],
               ),
               const SizedBox(height: 8),

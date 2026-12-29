@@ -355,7 +355,6 @@ class _EditFormState extends ConsumerState<_EditForm> {
 
   Widget _page(double? gstRate) {
     Widget card(ProductSection section) => AppCard(
-      tone: section == ProductSection.pricing && _nett ? AppTone.nett : null,
       child: _stack([TabHeading(icon: section.icon, title: section.title), ..._content(section, gstRate)]),
     );
     return AppPageScaffold(

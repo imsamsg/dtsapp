@@ -36,7 +36,38 @@ void main() {
       final card = tester.widget<Material>(
         find.descendant(of: find.byType(AppCard), matching: find.byType(Material)).first,
       );
-      expect(card.color, nett ? AppTokens.light.nettBg : AppTokens.light.surface);
+      // Only the price is marked; the card keeps its colour.
+      expect(card.color, AppTokens.light.surface);
+      expect(find.byKey(const Key('nett_price')), nett ? findsOneWidget : findsNothing);
+    });
+  }
+
+  for (final promo in [true, false]) {
+    testWidgets('promotion icon: $promo', (tester) async {
+      final product = Product(
+        companyId: 'BAS',
+        productTypeCode: 'BOOK',
+        productCode: 'P1',
+        productBarcode: '1',
+        productTitle: 'Title',
+        productBrand: '',
+        isEnabled: true,
+        isDiscontinued: false,
+        priceWithGst: 2,
+        priceWithoutGst: 2,
+        cost: 1,
+        uom: 'PCS',
+        qtyOnHand: 4,
+        isOnPromo: promo,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ProductCard(product: product, onTap: () {}),
+          ),
+        ),
+      );
+      expect(find.byKey(const Key('promo_icon')), promo ? findsOneWidget : findsNothing);
     });
   }
 }

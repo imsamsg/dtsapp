@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="notification">#4F46E5</color>
+    <!-- Same as the app's loading screen. -->
+    <color name="launch_background">#F4F5FA</color>
 </resources>

@@ -122,10 +122,10 @@ class _Summary extends StatelessWidget {
       children: [
         TotalsPanel(
           totals: [
-            (key: null, label: 'Items', value: '${count.lines.length}'),
-            (key: null, label: 'Counted', value: formatQty(counted)),
-            (key: null, label: 'To check', value: '$toCheck'),
-            (key: null, label: 'Net units', value: formatSignedQty(net)),
+            (key: null, label: 'Items', value: '${count.lines.length}', icon: Icons.format_list_bulleted_rounded),
+            (key: null, label: 'Counted', value: formatQty(counted), icon: Icons.fact_check_outlined),
+            (key: null, label: 'To check', value: '$toCheck', icon: Icons.report_problem_outlined),
+            (key: null, label: 'Net units', value: formatSignedQty(net), icon: Icons.compare_arrows_rounded),
           ],
         ),
         if (toCheck > 0) ...[
