@@ -81,7 +81,7 @@ class ScannerBottomBar extends StatelessWidget {
         foregroundColor: Colors.white,
         minimumSize: const Size(0, 44),
         padding: const EdgeInsets.symmetric(horizontal: 10),
-        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+        textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
       ),
       icon: Icon(icon, size: 20),
       label: Text(label),
@@ -95,14 +95,14 @@ class ScannerBottomBar extends StatelessWidget {
         spacing: 8,
         runSpacing: 8,
         children: [
-          button(Icons.keyboard_outlined, 'Type barcode', onType),
+          button(Icons.keyboard_outlined, 'Type code', onType),
           if (onZoom case final onZoom?)
             button(
               zoomedIn ? Icons.zoom_out_rounded : Icons.zoom_in_rounded,
               zoomedIn ? 'Zoom out' : 'Zoom in',
               onZoom,
             ),
-          if (onSwitchCamera case final onSwitch?) button(Icons.cameraswitch_outlined, 'Switch camera', onSwitch),
+          if (onSwitchCamera case final onSwitch?) button(Icons.cameraswitch_outlined, 'Flip camera', onSwitch),
         ],
       ),
     );

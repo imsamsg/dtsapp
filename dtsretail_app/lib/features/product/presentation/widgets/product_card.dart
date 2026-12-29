@@ -24,7 +24,7 @@ class ProductCard extends StatelessWidget {
 
   /// Every card in a grid has this height, which leaves room for two lines of
   /// title at the text size chosen on the device.
-  static double heightFor(BuildContext context) => _coverHeight + 54 + MediaQuery.textScalerOf(context).scale(100);
+  static double heightFor(BuildContext context) => _coverHeight + 50 + MediaQuery.textScalerOf(context).scale(96);
 
   @override
   Widget build(BuildContext context) {
@@ -115,8 +115,8 @@ class ProductCard extends StatelessWidget {
           heroTag: heroTag ?? product.heroTag,
           borderRadius: 0,
           fallbackIconSize: 30,
-          // Titles sit in the upper half of most book covers.
-          alignment: const Alignment(0, -.6),
+          // Most book covers have the title at the top.
+          alignment: Alignment.topCenter,
         ),
         Positioned(
           left: 7,
@@ -126,11 +126,12 @@ class ProductCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               if (product.productTypeCode.isNotEmpty)
-                Flexible(child: _CoverPill(product.productTypeCode, color: AppColors.primary))
+                Flexible(child: _CoverPill(product.productTypeCode, color: AppColors.primary, shrink: false))
               else
                 const SizedBox.shrink(),
               const SizedBox(width: 6),
-              Flexible(flex: 3, child: _stockPill()),
+              // Shrinks at large text sizes instead of running off the card.
+              ConstrainedBox(constraints: const BoxConstraints(maxWidth: 112), child: _stockPill()),
             ],
           ),
         ),
@@ -174,10 +175,13 @@ String _money(double value) => 'S\$ ${value.toStringAsFixed(2)}';
 
 /// White in both themes, as it sits on a picture.
 class _CoverPill extends StatelessWidget {
-  const _CoverPill(this.label, {required this.color});
+  const _CoverPill(this.label, {required this.color, this.shrink = true});
 
   final String label;
   final Color color;
+
+  /// Makes a long label smaller; otherwise its end is cut.
+  final bool shrink;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -187,14 +191,14 @@ class _CoverPill extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppRadii.small),
       boxShadow: const [BoxShadow(color: Color(0x26000000), blurRadius: 4, offset: Offset(0, 1))],
     ),
-    child: FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Text(
-        label,
-        maxLines: 1,
-        style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: .3),
-      ),
-    ),
+    child: shrink ? FittedBox(fit: BoxFit.scaleDown, child: _text()) : _text(),
+  );
+
+  Widget _text() => Text(
+    label,
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: .3),
   );
 }
 
