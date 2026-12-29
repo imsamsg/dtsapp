@@ -34,6 +34,41 @@ class BarcodeScannerService {
   }
 }
 
+/// The formats on products, shelf labels and receipts. Leaving out the rest
+/// makes each frame quicker to read.
+const _formats = [
+  BarcodeFormat.ean13,
+  BarcodeFormat.ean8,
+  BarcodeFormat.upcA,
+  BarcodeFormat.upcE,
+  BarcodeFormat.code128,
+  BarcodeFormat.code39,
+  BarcodeFormat.code93,
+  BarcodeFormat.codabar,
+  BarcodeFormat.itf,
+  BarcodeFormat.qrCode,
+];
+
+/// The code to use when the camera sees several, as on a book with a price
+/// label: a product barcode first, then the largest.
+@visibleForTesting
+String? bestBarcode(List<Barcode> barcodes) {
+  const product = {BarcodeFormat.ean13, BarcodeFormat.ean8, BarcodeFormat.upcA, BarcodeFormat.upcE};
+  (bool, double) rank(Barcode code) => (product.contains(code.format), code.size.width * code.size.height);
+  Barcode? best;
+  for (final code in barcodes) {
+    if (code.rawValue?.isEmpty ?? true) continue;
+    if (best == null) {
+      best = code;
+      continue;
+    }
+    final (isProduct, area) = rank(code);
+    final (bestIsProduct, bestArea) = rank(best);
+    if (isProduct == bestIsProduct ? area > bestArea : isProduct) best = code;
+  }
+  return best?.rawValue;
+}
+
 class _BarcodeScannerPage extends ConsumerStatefulWidget {
   const _BarcodeScannerPage({this.title = 'Scan barcode', this.onCode});
 
@@ -47,8 +82,17 @@ class _BarcodeScannerPage extends ConsumerStatefulWidget {
 }
 
 class _BarcodeScannerPageState extends ConsumerState<_BarcodeScannerPage> with WidgetsBindingObserver {
-  var _controller = MobileScannerController();
+  var _controller = _newController();
   bool _handled = false;
+
+  /// Turns the box green for a moment after a scan.
+  bool _found = false;
+  Timer? _foundTimer;
+
+  /// Android reads 640 x 480 pictures by default, too coarse for a small or
+  /// distant barcode. An iPhone chooses its own size.
+  static MobileScannerController _newController() =>
+      MobileScannerController(cameraResolution: const Size(1080, 1920), formats: _formats);
 
   @override
   void initState() {
@@ -59,6 +103,7 @@ class _BarcodeScannerPageState extends ConsumerState<_BarcodeScannerPage> with W
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _foundTimer?.cancel();
     unawaited(_controller.dispose());
     super.dispose();
   }
@@ -73,6 +118,7 @@ class _BarcodeScannerPageState extends ConsumerState<_BarcodeScannerPage> with W
       if (_controller.value.error?.errorCode == MobileScannerErrorCode.permissionDenied) {
         unawaited(_restartIfAllowed());
       } else {
+        setState(() => _zoomedIn = false);
         unawaited(_controller.start());
       }
     }
@@ -84,7 +130,7 @@ class _BarcodeScannerPageState extends ConsumerState<_BarcodeScannerPage> with W
   Future<void> _restartIfAllowed() async {
     if (!await ref.read(cameraAccessProvider).isGranted() || !mounted) return;
     final refused = _controller;
-    setState(() => _controller = MobileScannerController());
+    setState(() => _controller = _newController());
     WidgetsBinding.instance.addPostFrameCallback((_) => refused.dispose());
   }
 
@@ -105,17 +151,45 @@ class _BarcodeScannerPageState extends ConsumerState<_BarcodeScannerPage> with W
   void _onDetect(BarcodeCapture capture) {
     // The camera can report again before the page has closed.
     if (_handled) return;
-    final barcode = capture.barcodes.firstOrNull?.rawValue;
+    final barcode = bestBarcode(capture.barcodes);
     if (barcode == null) return;
     if (widget.onCode == null) {
       _handled = true;
-      Navigator.of(context).pop(barcode);
+      _showFound(then: () => Navigator.of(context).pop(barcode));
       return;
     }
     final now = DateTime.now();
     final seen = _lastSeen[barcode];
     _lastSeen[barcode] = now;
     if (seen == null || now.difference(seen) > _outOfView) _add(barcode);
+  }
+
+  /// Kept here, as an iPhone reports its zoom only after the first change.
+  bool _zoomedIn = false;
+
+  void _toggleZoom() {
+    setState(() => _zoomedIn = !_zoomedIn);
+    unawaited(_controller.setZoomScale(_zoomedIn ? .4 : 0));
+  }
+
+  /// The camera restarts without zoom, here and when the app is opened again.
+  void _switchCamera() {
+    setState(() => _zoomedIn = false);
+    unawaited(_controller.switchCamera());
+  }
+
+  void _showFound({VoidCallback? then}) {
+    unawaited(HapticFeedback.mediumImpact());
+    unawaited(SystemSound.play(SystemSoundType.click));
+    setState(() => _found = true);
+    _foundTimer?.cancel();
+    _foundTimer = Timer(Duration(milliseconds: then == null ? 600 : 250), () {
+      if (then == null) {
+        setState(() => _found = false);
+      } else {
+        then();
+      }
+    });
   }
 
   void _add(String barcode) {
@@ -135,8 +209,7 @@ class _BarcodeScannerPageState extends ConsumerState<_BarcodeScannerPage> with W
         }
       });
       if (outcome.problem == null) {
-        unawaited(HapticFeedback.mediumImpact());
-        unawaited(SystemSound.play(SystemSoundType.click));
+        _showFound();
       } else {
         unawaited(HapticFeedback.vibrate());
       }
@@ -145,7 +218,8 @@ class _BarcodeScannerPageState extends ConsumerState<_BarcodeScannerPage> with W
 
   Future<void> _type() async {
     final code = await showDialog<String>(context: context, builder: (_) => const TypeBarcodeDialog());
-    if (code == null || !mounted) return;
+    // A barcode read behind the dialog already closes the page.
+    if (code == null || !mounted || _handled) return;
     if (widget.onCode == null) {
       Navigator.of(context).pop(code);
     } else {
@@ -201,7 +275,7 @@ class _BarcodeScannerPageState extends ConsumerState<_BarcodeScannerPage> with W
           child: MobileScanner(
             key: ValueKey(_controller),
             controller: _controller,
-            overlayBuilder: (_, _) => const ScanFrameOverlay(),
+            overlayBuilder: (_, _) => ScanFrameOverlay(found: _found),
             errorBuilder: (_, error, _) => ScannerProblem(
               accessDenied: error.errorCode == MobileScannerErrorCode.permissionDenied,
               onOpenSettings: ref.read(cameraAccessProvider).openSettings,
@@ -222,8 +296,10 @@ class _BarcodeScannerPageState extends ConsumerState<_BarcodeScannerPage> with W
               ),
               ScannerBottomBar(
                 onType: _type,
+                zoomedIn: _zoomedIn,
+                onZoom: state.isRunning ? _toggleZoom : null,
                 // Null when the phone does not say how many cameras it has.
-                onSwitchCamera: state.isRunning && (state.availableCameras ?? 2) > 1 ? _controller.switchCamera : null,
+                onSwitchCamera: state.isRunning && (state.availableCameras ?? 2) > 1 ? _switchCamera : null,
               ),
             ],
           ),

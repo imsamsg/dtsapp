@@ -1,8 +1,10 @@
 import 'package:dtsretail_app/app/theme/app_theme.dart';
 import 'package:dtsretail_app/features/product/domain/entities/product.dart';
+import 'package:dtsretail_app/features/product/presentation/providers/product_insights_providers.dart';
 import 'package:dtsretail_app/features/product/presentation/widgets/product_card.dart';
 import 'package:dtsretail_app/shared/widgets/app_components.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -27,7 +29,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: ProductCard(product: product, onTap: () {}),
+            body: ProviderScope(overrides: [canViewCostProvider.overrideWith((ref) async => false)], child: ProductCard(product: product, onTap: () {})),
           ),
         ),
       );
@@ -63,7 +65,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: ProductCard(product: product, onTap: () {}),
+            body: ProviderScope(overrides: [canViewCostProvider.overrideWith((ref) async => false)], child: ProductCard(product: product, onTap: () {})),
           ),
         ),
       );
