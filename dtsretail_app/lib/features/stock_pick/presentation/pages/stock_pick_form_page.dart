@@ -2,6 +2,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/widgets/app_error_view.dart';
+import '../../../../core/voice/voice_command.dart';
+import '../../../../core/voice/voice_context.dart';
 import '../../../../core/widgets/scanned_items_panel.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
@@ -49,6 +51,7 @@ class _StockPickFormPageState extends ConsumerState<StockPickFormPage> with Prod
   /// The item added last, tinted in the list. Null until one is added.
   StockPickLine? _latest;
   bool _isSaving = false;
+  VoidCallback? _undoVoice;
   String? _errorMessage;
 
   bool _loadingExisting = false;
@@ -282,22 +285,26 @@ class _StockPickFormPageState extends ConsumerState<StockPickFormPage> with Prod
     if (index == -1) return;
     final removed = _lines[index];
     setState(() => _lines.removeAt(index));
+    void restore() {
+      if (_undoVoice == restore) _undoVoice = null;
+      // Scanned again in the meantime: the new line stands.
+      if (!mounted || _indexOf(removed) != -1) return;
+      setState(() => _lines.insert(index.clamp(0, _lines.length), removed));
+    }
+
+    _undoVoice = restore;
     showAppToast(
       context,
       icon: Icons.delete_outline_rounded,
       title: 'Item removed',
       message: removed.productTitle,
       bottom: ProductEntry.toastBottom,
-      onUndo: () {
-        // Scanned again in the meantime: the new line stands.
-        if (!mounted || _indexOf(removed) != -1) return;
-        setState(() => _lines.insert(index.clamp(0, _lines.length), removed));
-      },
+      onUndo: restore,
     );
   }
 
   Widget _shell(Widget body, {String? subtitle, Widget? status, Widget? bottomBar}) {
-    return AppPageScaffold(
+    return VoiceContextScope(handler: _handleVoice, child: AppPageScaffold(
       currentPath: '/stock-picks',
       title: 'Stock pick',
       subtitle: subtitle ?? _pickId ?? 'New',
@@ -306,6 +313,52 @@ class _StockPickFormPageState extends ConsumerState<StockPickFormPage> with Prod
       showBottomNav: false,
       bottomBar: bottomBar,
       body: body,
+    ));
+  }
+
+
+  Future<String> _handleVoice(VoiceCommand command, VoiceGuard valid) async {
+    final auth = ref.read(authStateProvider);
+    if (auth is! AuthAuthenticated) return 'Please sign in.';
+    final session = auth.session;
+    bool ready() {
+      if (!mounted || !valid() || _isSaving || _loadingExisting || _blockedNotOpen ||
+          _loadErrorMessage != null || _warehouseCode == null) return false;
+      final current = ref.read(authStateProvider);
+      return current is AuthAuthenticated &&
+          current.session.loginId == session.loginId &&
+          current.session.companyId == session.companyId &&
+          current.session.branchId == session.branchId &&
+          (!widget.isEditing || (widget.companyId == session.companyId && widget.branchId == session.branchId));
+    }
+    if (!ready()) return 'This document is not editable.';
+    if (command.intent == VoiceIntent.undo) {
+      final undo = _undoVoice;
+      _undoVoice = null;
+      if (undo == null) return 'Nothing to undo.';
+      undo();
+      return 'Undo requested. Review the item grid.';
+    }
+    if (command.intent == VoiceIntent.save) {
+      if (_lines.isEmpty) return 'Add items before saving.';
+      final expected = List.of(_lines);
+      if (!await confirmVoiceAction(context, 'Save this document?',
+          'Save ${expected.length} items using the existing save function.') || !ready()) return 'Save cancelled.';
+      if (expected.length != _lines.length || !expected.asMap().entries.every((entry) => identical(entry.value, _lines[entry.key]))) {
+        return 'Items changed. Please review and confirm again.';
+      }
+      await _submit(session);
+      return 'Save request finished. Check the document status.';
+    }
+
+    return handleVoiceLines<StockPickLine>(
+      context: context, ref: ref, command: command, valid: ready, companyId: session.companyId,
+      lines: () => _lines, title: (line) => line.productTitle,
+      code: (line) => line.productCode, barcode: (line) => line.barcode,
+      identity: (line) => '${line.productTypeCode}/${line.productCode}',
+      quantity: (line) => line.qty, changeQty: _changeQty, remove: _removeLine,
+      add: (product, quantity) => _addOrMergeLine(product, quantity: quantity),
+      rememberUndo: (undo) => _undoVoice = undo,
     );
   }
 
@@ -334,11 +387,11 @@ class _StockPickFormPageState extends ConsumerState<StockPickFormPage> with Prod
 
   /// Adds one of [product]. The line moves to the top of the list, also when
   /// the product was already there.
-  StockPickLine _addOrMergeLine(Product product) {
+  StockPickLine _addOrMergeLine(Product product, {double quantity = 1}) {
     final existingIndex = _lines.indexWhere((line) => line.isProduct(product.productTypeCode, product.productCode));
     final existing = existingIndex == -1 ? null : _lines[existingIndex];
     final line =
-        existing?.withQty(existing.qty + 1) ??
+        existing?.withQty(existing.qty + quantity) ??
         StockPickLine(
           productCode: product.productCode,
           productTypeCode: product.productTypeCode,
@@ -348,7 +401,7 @@ class _StockPickFormPageState extends ConsumerState<StockPickFormPage> with Prod
           barcode: product.productBarcode,
           imageUrl: product.imageUrl,
           cost: product.cost,
-          qty: 1,
+          qty: quantity,
         );
     setState(() {
       _errorMessage = null;

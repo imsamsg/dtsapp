@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/api/api_exception.dart';
+import '../../../../core/voice/voice_command.dart';
+import '../../../../core/voice/voice_context.dart';
+import '../../../authentication/presentation/providers/auth_providers.dart';
 import '../../../../core/widgets/app_error_view.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
@@ -27,7 +30,23 @@ class StockPickDetailPage extends ConsumerWidget {
     final pick = detailAsync.asData?.value;
     final isOpen = pick?.isOpen ?? false;
 
-    return AppPageScaffold(
+    return VoiceContextScope(
+      handler: (command, valid) async {
+        final auth = ref.read(authStateProvider);
+        bool allowed() {
+          if (!context.mounted || !valid() || auth is! AuthAuthenticated) return false;
+          final current = ref.read(authStateProvider);
+          return current is AuthAuthenticated &&
+              current.session.loginId == auth.session.loginId &&
+              current.session.companyId == companyId && current.session.branchId == branchId;
+        }
+        if (command.intent != VoiceIntent.deleteDocument || !isOpen || !allowed()) {
+          return 'That action is not available for this stock pick.';
+        }
+        await _confirmDelete(context, ref, voiceGuard: allowed);
+        return 'Delete request finished. Check the document status.';
+      },
+      child: AppPageScaffold(
       currentPath: '/stock-picks',
       title: stockPickId,
       subtitle: pick == null ? 'Stock pick' : '${pick.whseCode} · Updated ${formatStamp(pick.dateUpdated)}',
@@ -88,10 +107,10 @@ class StockPickDetailPage extends ConsumerWidget {
           onRetry: () => ref.invalidate(stockPickDetailProvider(args)),
         ),
       ),
-    );
+    ));
   }
 
-  Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
+  Future<void> _confirmDelete(BuildContext context, WidgetRef ref, {VoiceGuard? voiceGuard}) async {
     final confirmed = await showAppDialog<bool>(
       context,
       icon: Icons.delete_outline,
@@ -111,9 +130,13 @@ class StockPickDetailPage extends ConsumerWidget {
         ),
       ],
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !context.mounted || (voiceGuard != null && !voiceGuard())) return;
 
     try {
+      if (voiceGuard != null) {
+        final current = await ref.read(getStockPickDetailUsecaseProvider)(companyId: companyId, branchId: branchId, stockPickId: stockPickId);
+        if (!current.isOpen || !voiceGuard()) return;
+      }
       await ref.read(deleteStockPickUsecaseProvider)(companyId: companyId, branchId: branchId, stockPickId: stockPickId);
       ref.invalidate(stockPickSearchProvider);
       if (context.mounted) Navigator.of(context).pop();

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/widgets/app_error_view.dart';
+import '../../../../core/voice/voice_command.dart';
+import '../../../../core/voice/voice_context.dart';
 import '../../../../core/widgets/scanned_items_panel.dart';
 import '../../../../shared/widgets/added_items.dart';
 import '../../../../shared/widgets/app_components.dart';
@@ -50,6 +52,7 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> with Pr
   /// The item added last, tinted in the list. Null until one is added.
   StockCountLine? _latest;
   bool _isSaving = false;
+  VoidCallback? _undoVoice;
   String? _errorMessage;
 
   /// Set once the count exists on the server, so a retry after a failed
@@ -312,24 +315,28 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> with Pr
     if (index == -1) return;
     final removed = _lines[index];
     setState(() => _lines.removeAt(index));
+    void restore() {
+      if (_undoVoice == restore) _undoVoice = null;
+      // Too late once the count is being saved. If the item was scanned
+      // again in the meantime, the new line stands.
+      if (!mounted || _isSaving || _approved || _indexOf(removed) != -1) return;
+      setState(() => _lines.insert(index.clamp(0, _lines.length), removed));
+      if (removed.compQty == null) _refreshOnHand([removed]);
+    }
+
+    _undoVoice = restore;
     showAppToast(
       context,
       icon: Icons.delete_outline_rounded,
       title: 'Item removed',
       message: removed.productTitle,
       bottom: ProductEntry.toastBottom,
-      onUndo: () {
-        // Too late once the count is being saved. If the item was scanned
-        // again in the meantime, the new line stands.
-        if (!mounted || _isSaving || _approved || _indexOf(removed) != -1) return;
-        setState(() => _lines.insert(index.clamp(0, _lines.length), removed));
-        if (removed.compQty == null) _refreshOnHand([removed]);
-      },
+      onUndo: restore,
     );
   }
 
   Widget _shell(Widget body, {String? subtitle, Widget? status, Widget? bottomBar}) {
-    return AppPageScaffold(
+    return VoiceContextScope(handler: _handleVoice, child: AppPageScaffold(
       currentPath: '/stock-counts',
       title: 'Stock count',
       subtitle: subtitle ?? widget.stockcntId ?? 'New',
@@ -338,6 +345,62 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> with Pr
       showBottomNav: false,
       bottomBar: bottomBar,
       body: body,
+    ));
+  }
+
+
+  Future<String> _handleVoice(VoiceCommand command, VoiceGuard valid) async {
+    final auth = ref.read(authStateProvider);
+    if (auth is! AuthAuthenticated) return 'Please sign in.';
+    final session = auth.session;
+    bool ready() {
+      if (!mounted || !valid() || _isSaving || _loadingExisting || _blockedNotOpen ||
+          _loadErrorMessage != null || _warehouseCode == null || _approved) return false;
+      final current = ref.read(authStateProvider);
+      return current is AuthAuthenticated &&
+          current.session.loginId == session.loginId &&
+          current.session.companyId == session.companyId &&
+          current.session.branchId == session.branchId &&
+          (!widget.isEditing || (widget.companyId == session.companyId && widget.branchId == session.branchId));
+    }
+    if (!ready()) return 'This document is not editable.';
+    if (command.intent == VoiceIntent.undo) {
+      final undo = _undoVoice;
+      _undoVoice = null;
+      if (undo == null) return 'Nothing to undo.';
+      undo();
+      return 'Undo requested. Review the item grid.';
+    }
+    if (command.intent == VoiceIntent.save) {
+      if (_lines.isEmpty) return 'Add items before saving.';
+      final expected = List.of(_lines);
+      if (!await confirmVoiceAction(context, 'Save this document?',
+          'Save ${expected.length} items using the existing save function.') || !ready()) return 'Save cancelled.';
+      if (expected.length != _lines.length || !expected.asMap().entries.every((entry) => identical(entry.value, _lines[entry.key]))) {
+        return 'Items changed. Please review and confirm again.';
+      }
+      await _submit(session);
+      return 'Save request finished. Check the document status.';
+    }
+
+    if (command.intent == VoiceIntent.approve) {
+      if (_lines.isEmpty) return 'Add items before reviewing.';
+      if (!await confirmVoiceAction(context, 'Review stock count?',
+          'Open the existing variance review. Confirm there before approval and stock update.') || !ready()) {
+        return 'Approval cancelled.';
+      }
+      await _reviewVariance(session, voiceGuard: valid);
+      return 'Variance review completed. Check the document status.';
+    }
+
+    return handleVoiceLines<StockCountLine>(
+      context: context, ref: ref, command: command, valid: ready, companyId: session.companyId,
+      lines: () => _lines, title: (line) => line.productTitle,
+      code: (line) => line.productCode, barcode: (line) => line.barcode,
+      identity: (line) => '${line.productTypeCode}/${line.productCode}',
+      quantity: (line) => line.countQty, changeQty: _changeQty, remove: _removeLine,
+      add: (product, quantity) => _addOrMergeProduct(product, quantity: quantity),
+      rememberUndo: (undo) => _undoVoice = undo,
     );
   }
 
@@ -366,19 +429,19 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> with Pr
 
   /// Counts one more of [product], from a scan or the product search. The line
   /// moves to the top of the list, also when the product was already there.
-  StockCountLine _addOrMergeProduct(Product product) {
+  StockCountLine _addOrMergeProduct(Product product, {double quantity = 1}) {
     final existingIndex = _lines.indexWhere(
       (line) => line.isProduct(product.productTypeCode, product.productCode),
     );
     final existing = existingIndex == -1 ? null : _lines[existingIndex];
-    final line = existing?.copyWith(countQty: existing.countQty + 1) ??
+    final line = existing?.copyWith(countQty: existing.countQty + quantity) ??
         StockCountLine(
           productCode: product.productCode,
           productTypeCode: product.productTypeCode,
           productTitle: product.productTitle,
           priceWithGst: product.priceWithGst,
           cost: product.cost,
-          countQty: 1,
+          countQty: quantity,
           barcode: product.productBarcode,
         );
     setState(() {
@@ -427,7 +490,7 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> with Pr
     return ok;
   }
 
-  Future<void> _reviewVariance(AuthSession session) async {
+  Future<void> _reviewVariance(AuthSession session, {VoiceGuard? voiceGuard}) async {
     setState(() {
       _isSaving = true;
       _errorMessage = null;
@@ -439,7 +502,7 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> with Pr
       _isSaving = false;
       if (!ok) _errorMessage = 'Could not read current stock. Check your connection and try again.';
     });
-    if (!ok) return;
+    if (!ok || (voiceGuard != null && !voiceGuard())) return;
 
     final confirmed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -450,7 +513,7 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> with Pr
         ),
       ),
     );
-    if (confirmed != true || !mounted) return;
+    if (confirmed != true || !mounted || (voiceGuard != null && !voiceGuard())) return;
 
     setState(() => _isSaving = true);
     try {

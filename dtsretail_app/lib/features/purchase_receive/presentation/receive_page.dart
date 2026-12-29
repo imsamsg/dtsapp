@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../core/services/barcode_scanner_service.dart';
+import '../../../core/voice/voice_command.dart';
+import '../../../core/voice/voice_context.dart';
+import '../../../core/voice/voice_match.dart';
 import '../../../core/widgets/app_error_view.dart';
 import '../../../shared/warehouse/current_warehouse.dart';
 import '../../../shared/widgets/added_items.dart';
@@ -49,6 +52,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
   final _scroll = ScrollController();
   String? _message;
   bool _busy = false;
+  VoidCallback? _voiceUndo;
 
   /// Set once the receipt exists, so a retry resumes it instead of receiving twice.
   String? _receiveId;
@@ -312,17 +316,21 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     final index = _lines.indexWhere((l) => l.key == line.key);
     if (index == -1) return;
     setState(() => _lines.removeAt(index));
+    void restore() {
+      if (_voiceUndo == restore) _voiceUndo = null;
+      // Added again in the meantime: the new line stands.
+      if (!mounted || _lines.any((l) => l.key == line.key)) return;
+      setState(() => _lines.insert(index.clamp(0, _lines.length), line));
+    }
+
+    _voiceUndo = restore;
     showAppToast(
       context,
       icon: Icons.delete_outline_rounded,
       title: 'Item removed',
       message: line.description,
       bottom: _toastBottom,
-      onUndo: () {
-        // Added again in the meantime: the new line stands.
-        if (!mounted || _lines.any((l) => l.key == line.key)) return;
-        setState(() => _lines.insert(index.clamp(0, _lines.length), line));
-      },
+      onUndo: restore,
     );
   }
 
@@ -444,7 +452,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     final loaded = terms.asData?.value;
     final invoice = _editingInvoice ? null : _invoice;
 
-    return PopScope(
+    return VoiceContextScope(handler: _handleVoice, child: PopScope(
       canPop: _invoice == null,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _onBack();
@@ -480,6 +488,89 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
               : IgnorePointer(ignoring: _busy || _receiveId != null, child: _items(supplier, invoice)),
         ),
       ),
+    ));
+  }
+
+  Future<String> _handleVoice(VoiceCommand command, VoiceGuard valid) async {
+    final auth = ref.read(authStateProvider);
+    if (auth is! AuthAuthenticated || _invoice == null || _editingInvoice) {
+      return 'Complete the supplier invoice details first.';
+    }
+    final session = auth.session;
+    final supplier = (companyId: session.companyId, branchId: session.branchId, suppCode: widget.suppCode);
+    final terms = ref.read(supplierTermsProvider(supplier)).asData?.value;
+    bool ready() {
+      if (!mounted || !valid() || _busy || _editingInvoice || _invoice == null || _receiveId != null) return false;
+      final current = ref.read(authStateProvider);
+      return current is AuthAuthenticated &&
+          current.session.companyId == session.companyId &&
+          current.session.branchId == session.branchId &&
+          current.session.loginId == session.loginId;
+    }
+    if (!ready() || terms == null) return 'This receipt is not editable.';
+    if (command.intent == VoiceIntent.undo) {
+      final undo = _voiceUndo;
+      _voiceUndo = null;
+      if (undo == null) return 'Nothing to undo.';
+      undo();
+      return 'Undo requested. Review the item grid.';
+    }
+    if (const {VoiceIntent.save, VoiceIntent.approve, VoiceIntent.complete}.contains(command.intent)) {
+      if (_lines.isEmpty || matchDifference(_invoice!, _lines) != 0 || _lines.any((l) => l.isOver)) {
+        return 'The receipt must match the invoice and outstanding quantities before completion.';
+      }
+      // This module has one completion flow: save, approve and post. Do not
+      // translate "save" or "approve" into that broader action.
+      if (command.intent != VoiceIntent.complete) return 'Say complete receipt to review and confirm receiving stock.';
+      if (!await confirmVoiceAction(context, 'Complete this receipt?',
+          'This will save, approve and post stock after the existing receipt confirmation.') || !ready()) {
+        return 'Receipt completion cancelled.';
+      }
+      await _complete(session, terms);
+      return 'Completion request finished. Check the receipt status.';
+    }
+    final matches = rankVoiceMatches(_lines, command.target, title: (l) => l.description,
+        code: (l) => l.prodCode, barcode: (l) => l.barcode);
+    if (command.intent == VoiceIntent.add && matches.isEmpty) {
+      // Order and currency enforcement belongs to the existing picker. Do
+      // not fabricate a receipt line or choose an order for the user.
+      _voiceUndo = null;
+      await _openOrders(supplier, search: command.target);
+      return 'Order selection finished. Review the item grid and receiving quantity.';
+    }
+    if (const {VoiceIntent.setPrice, VoiceIntent.setDiscount, VoiceIntent.clearDiscount}.contains(command.intent)) {
+      final line = await chooseVoiceMatch(context, matches, command.target,
+          title: (l) => l.description, code: (l) => l.prodCode, barcode: (l) => l.barcode,
+          subtitle: (l) => l.order?.docNo ?? 'No order');
+      if (line == null || !ready()) return 'No item selected.';
+      final changed = switch (command.intent) {
+        VoiceIntent.setPrice => line.copyWith(unitPrice: command.value),
+        VoiceIntent.clearDiscount => line.copyWith(discVal: 0),
+        _ => line.copyWith(discInd: command.percent ? '%' : r'$', discVal: command.value),
+      };
+      if (!changed.unitNett.isFinite || changed.unitNett < 0) return 'Discount cannot exceed price.';
+      if (!await confirmVoiceAction(context, 'Change invoice price?',
+          '${line.description}: ${_invoice!.currCode} ${changed.unitNett} net each') || !ready()) {
+        return 'Price change cancelled.';
+      }
+      if (!_lines.any((l) => identical(l, line))) return 'Item changed. Please try again.';
+      _replace(changed);
+      _voiceUndo = () {
+        if (_lines.any((l) => identical(l, changed))) _replace(line);
+      };
+      return 'Invoice price fields populated.';
+    }
+    final effective = command.intent == VoiceIntent.add
+        ? VoiceCommand(VoiceIntent.increaseQty, target: command.target, value: command.value)
+        : command;
+    return handleVoiceLines<ReceiveLine>(
+      context: context, ref: ref, command: effective, valid: ready, companyId: session.companyId,
+      lines: () => _lines, title: (l) => l.description, code: (l) => l.prodCode,
+      barcode: (l) => l.barcode, identity: (l) => l.key, quantity: (l) => l.qty,
+      changeQty: (l, qty) => _replace(l.copyWith(qty: qty)), remove: _remove,
+      validateQty: (l, qty) => l.order != null && qty > l.order!.outstandingQty
+          ? 'Quantity exceeds outstanding order quantity.' : null,
+      rememberUndo: (undo) => _voiceUndo = undo,
     );
   }
 

@@ -39,9 +39,12 @@ const tourSteps = [
 /// Wraps the overview: offers the tour on the first visit, and again whenever
 /// Settings asks for it.
 class GuidedTourHost extends ConsumerStatefulWidget {
-  const GuidedTourHost({super.key, required this.child});
+  const GuidedTourHost({super.key, required this.child, this.afterFirstVisit});
 
   final Widget child;
+
+  /// Runs once per visit, when the first-visit tour is closed or was done before.
+  final VoidCallback? afterFirstVisit;
 
   @override
   ConsumerState<GuidedTourHost> createState() => _GuidedTourHostState();
@@ -50,6 +53,7 @@ class GuidedTourHost extends ConsumerStatefulWidget {
 class _GuidedTourHostState extends ConsumerState<GuidedTourHost> {
   OverlayEntry? _entry;
   bool _checked = false;
+  bool _firstVisit = false;
 
   @override
   void initState() {
@@ -62,7 +66,10 @@ class _GuidedTourHostState extends ConsumerState<GuidedTourHost> {
     _checked = true;
     try {
       final storage = await ref.read(guidedTourStorageProvider.future);
-      if (!storage.isDone && mounted) _show(welcome: true);
+      if (!mounted) return;
+      if (!storage.isDone) _show(welcome: true);
+      _firstVisit = _entry != null;
+      if (!_firstVisit) widget.afterFirstVisit?.call();
     } catch (error) {
       // No saved settings on this device yet: never block the overview.
       debugPrint('Guided tour not offered: $error');
@@ -90,6 +97,9 @@ class _GuidedTourHostState extends ConsumerState<GuidedTourHost> {
     } catch (error) {
       debugPrint('Guided tour not saved: $error');
     }
+    if (!_firstVisit || !mounted) return;
+    _firstVisit = false;
+    widget.afterFirstVisit?.call();
   }
 
   @override

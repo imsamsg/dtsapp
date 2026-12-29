@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/api/api_exception.dart';
+import '../../../../core/voice/voice_command.dart';
+import '../../../../core/voice/voice_context.dart';
 import '../../../../core/widgets/app_error_view.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
@@ -23,7 +25,7 @@ class StockCountDetailPage extends ConsumerWidget {
   final String branchId;
   final String stockcntId;
 
-  Future<void> _updateStock(BuildContext context, WidgetRef ref) async {
+  Future<void> _updateStock(BuildContext context, WidgetRef ref, {VoiceGuard? voiceGuard}) async {
     final auth = ref.read(authStateProvider);
     if (auth is! AuthAuthenticated) return;
     final confirmed = await showAppDialog<bool>(
@@ -37,9 +39,13 @@ class StockCountDetailPage extends ConsumerWidget {
         Builder(builder: (c) => OutlinedButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('Cancel'))),
       ],
     );
-    if (confirmed != true || !context.mounted) return;
+    if (confirmed != true || !context.mounted || (voiceGuard != null && !voiceGuard())) return;
     final messenger = ScaffoldMessenger.of(context);
     try {
+      if (voiceGuard != null) {
+        final current = await ref.read(getStockCountDetailUsecaseProvider)(companyId: companyId, branchId: branchId, stockcntId: stockcntId);
+        if (current.status != 'APPROVED' || !voiceGuard()) return;
+      }
       await ref.read(stockCountRepositoryProvider).postStock(
         companyId: companyId,
         branchId: branchId,
@@ -61,7 +67,23 @@ class StockCountDetailPage extends ConsumerWidget {
     final count = detailAsync.asData?.value;
     final editPath = '/stock-counts/new?companyId=$companyId&branchId=$branchId&stockcntId=$stockcntId';
 
-    return AppPageScaffold(
+    return VoiceContextScope(
+      handler: (command, valid) async {
+        final auth = ref.read(authStateProvider);
+        bool allowed() {
+          if (!context.mounted || !valid() || auth is! AuthAuthenticated) return false;
+          final current = ref.read(authStateProvider);
+          return current is AuthAuthenticated &&
+              current.session.loginId == auth.session.loginId &&
+              current.session.companyId == companyId && current.session.branchId == branchId;
+        }
+        if (command.intent != VoiceIntent.updateStock || count?.status != 'APPROVED' || !allowed()) {
+          return 'That action is not available for this stock count.';
+        }
+        await _updateStock(context, ref, voiceGuard: allowed);
+        return 'Stock update request finished. Check the document status.';
+      },
+      child: AppPageScaffold(
       currentPath: '/stock-counts',
       title: stockcntId,
       subtitle: count == null ? 'Stock count' : '${count.whseCode} · Updated ${formatStamp(count.dateUpdated)}',
@@ -94,7 +116,7 @@ class StockCountDetailPage extends ConsumerWidget {
           onRetry: () => ref.invalidate(stockCountDetailProvider(args)),
         ),
       ),
-    );
+    ));
   }
 }
 

@@ -17,7 +17,7 @@ import 'package:dtsretail_app/shared/widgets/app_bottom_navigation.dart';
 import 'package:dtsretail_app/shared/widgets/app_drawer.dart';
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({'guided_tour_done_v1': true}));
+  setUp(() => SharedPreferences.setMockInitialValues({'guided_tour_done_v1': true, 'bnext.voice.jdoe.guide_v1': true}));
 
   testWidgets('unauthenticated users are redirected to the login screen', (tester) async {
     final container = ProviderContainer();
