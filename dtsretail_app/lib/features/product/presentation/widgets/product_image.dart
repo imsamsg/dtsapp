@@ -9,6 +9,7 @@ class ProductImage extends StatelessWidget {
     this.borderRadius = 12,
     this.fallbackIconSize = 28,
     this.fit = BoxFit.cover,
+    this.alignment = Alignment.center,
   });
 
   final String? imageUrl;
@@ -16,6 +17,9 @@ class ProductImage extends StatelessWidget {
   final double borderRadius;
   final double fallbackIconSize;
   final BoxFit fit;
+
+  /// The part that stays in view when [fit] crops.
+  final Alignment alignment;
 
   @override
   Widget build(BuildContext context) {
@@ -32,6 +36,7 @@ class ProductImage extends StatelessWidget {
     return Image.network(
       url,
       fit: fit,
+      alignment: alignment,
       width: double.infinity,
       height: double.infinity,
       frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {

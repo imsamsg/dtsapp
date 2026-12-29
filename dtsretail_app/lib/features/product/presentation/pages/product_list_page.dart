@@ -440,15 +440,24 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
         slivers: [
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 20),
-            sliver: SliverGrid.builder(
-              gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 190,
-                mainAxisExtent: ProductCard.heightFor(context),
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-              ),
-              itemCount: count,
-              itemBuilder: builder,
+            sliver: SliverLayoutBuilder(
+              builder: (context, constraints) {
+                // Same columns as the grid works out, so each card knows its width.
+                const maxWidth = 190.0, gap = 8.0;
+                final room = constraints.crossAxisExtent;
+                final columns = (room / (maxWidth + gap)).ceil().clamp(1, 99);
+                final width = (room - gap * (columns - 1)) / columns;
+                return SliverGrid.builder(
+                  gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: maxWidth,
+                    mainAxisExtent: ProductCard.heightFor(context, width: width),
+                    mainAxisSpacing: gap,
+                    crossAxisSpacing: gap,
+                  ),
+                  itemCount: count,
+                  itemBuilder: builder,
+                );
+              },
             ),
           ),
           SliverToBoxAdapter(child: footer),

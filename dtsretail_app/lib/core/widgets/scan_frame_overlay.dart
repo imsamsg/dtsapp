@@ -4,7 +4,10 @@ import 'package:flutter/material.dart';
 /// Aiming box with a beam that sweeps from top to bottom, drawn over the camera preview. It is a guide
 /// only: a barcode anywhere in the preview is still read.
 class ScanFrameOverlay extends StatefulWidget {
-  const ScanFrameOverlay({super.key});
+  const ScanFrameOverlay({super.key, this.found = false});
+
+  /// A barcode was just read: the box turns green and the beam stops showing.
+  final bool found;
 
   @override
   State<ScanFrameOverlay> createState() => _ScanFrameOverlayState();
@@ -43,16 +46,16 @@ class _ScanFrameOverlayState extends State<ScanFrameOverlay> with SingleTickerPr
         return Stack(
           children: [
             Positioned.fill(
-              child: RepaintBoundary(child: CustomPaint(painter: _ScanFramePainter(box, _beam))),
+              child: RepaintBoundary(child: CustomPaint(painter: _ScanFramePainter(box, _beam, found: widget.found))),
             ),
             Positioned(
               top: box.bottom + 16,
               left: 24,
               right: 24,
-              child: const Text(
-                'Line up the barcode inside the box',
+              child: Text(
+                widget.found ? 'Barcode read' : 'Line up the barcode inside the box',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600),
+                style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600),
               ),
             ),
           ],
@@ -63,14 +66,16 @@ class _ScanFrameOverlayState extends State<ScanFrameOverlay> with SingleTickerPr
 }
 
 class _ScanFramePainter extends CustomPainter {
-  _ScanFramePainter(this.box, this.beam) : super(repaint: beam);
+  _ScanFramePainter(this.box, this.beam, {required this.found}) : super(repaint: beam);
 
   static const _radius = 20.0;
   static const _corner = 34.0;
   static const _beamColor = Color(0xFFFF3B4E);
+  static const _foundColor = Color(0xFF34D17F);
 
   final Rect box;
   final Animation<double> beam;
+  final bool found;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -89,7 +94,11 @@ class _ScanFramePainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.5,
     );
-    _paintBeam(canvas, frame);
+    if (found) {
+      canvas.drawRRect(frame, Paint()..color = _foundColor.withValues(alpha: .25));
+    } else {
+      _paintBeam(canvas, frame);
+    }
     _paintCorners(canvas);
   }
 
@@ -124,7 +133,7 @@ class _ScanFramePainter extends CustomPainter {
 
   void _paintCorners(Canvas canvas) {
     final paint = Paint()
-      ..color = Colors.white
+      ..color = found ? _foundColor : Colors.white
       ..style = PaintingStyle.stroke
       ..strokeWidth = 5
       ..strokeCap = StrokeCap.round;
@@ -165,5 +174,5 @@ class _ScanFramePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_ScanFramePainter old) => old.box != box || old.beam != beam;
+  bool shouldRepaint(_ScanFramePainter old) => old.box != box || old.beam != beam || old.found != found;
 }
