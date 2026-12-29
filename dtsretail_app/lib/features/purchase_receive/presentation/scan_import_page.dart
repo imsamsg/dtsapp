@@ -174,9 +174,9 @@ class _ScanImportPageState extends State<ScanImportPage> {
     if (qty == null && item.amount == null) return '';
     final amount = item.amount ?? (qty != null && nett != null ? qty * nett : null);
     return [
-      if (qty != null) '${formatQuantity(qty)} ×',
+      if (qty != null) 'Qty ${formatQuantity(qty)}',
       if (amount != null) formatAmount(amount),
-    ].join(' ');
+    ].join(' · ');
   }
 
   @override

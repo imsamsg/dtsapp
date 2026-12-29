@@ -318,7 +318,7 @@ class _NewProductPageState extends ConsumerState<NewProductPage> {
       children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(AppRadii.control),
-          child: Container(width: 72, height: 96, color: t.fill, alignment: Alignment.center, child: preview),
+          child: Container(width: 72, height: 96, color: t.tint, alignment: Alignment.center, child: preview),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -409,7 +409,7 @@ class _NewProductPageState extends ConsumerState<NewProductPage> {
                     keyboardType: decimalKeyboard,
                     inputFormatters: [decimalInput],
                     decoration: InputDecoration(
-                      labelText: 'Selling price incl. GST',
+                      labelText: 'Price incl. GST',
                       prefixText: '${_ctx.localCurrency} ',
                       helperText: _book?.listPrice != null && _book!.listPrice! > 0
                           ? 'List price ${_book!.currency} ${formatAmount(_book!.listPrice!)}'
