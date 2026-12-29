@@ -28,14 +28,22 @@ import 'line_price_sheet.dart';
 import 'open_orders_page.dart';
 import 'order_choice_sheet.dart';
 import 'order_line_tile.dart';
-import 'scan_review_page.dart';
+import '../domain/scanned_invoice.dart';
+import 'new_product_page.dart';
+import 'scan_import_page.dart';
+import 'scan_item_sheet.dart';
+import 'scan_product_picker_page.dart';
 
 /// Receives one supplier invoice: its amounts first, then its items until
 /// they add up to the subtotal.
 class ReceivePage extends ConsumerStatefulWidget {
-  const ReceivePage({super.key, required this.suppCode});
+  const ReceivePage({super.key, required this.suppCode, this.scan});
 
   final String suppCode;
+
+  /// A supplier invoice scanned before the supplier was chosen. Its amounts
+  /// start the invoice step, and its lines open once that step is done.
+  final ScannedInvoice? scan;
 
   @override
   ConsumerState<ReceivePage> createState() => _ReceivePageState();
@@ -44,6 +52,11 @@ class ReceivePage extends ConsumerStatefulWidget {
 class _ReceivePageState extends ConsumerState<ReceivePage> {
   SupplierInvoice? _invoice;
   bool _editingInvoice = true;
+
+  /// The last invoice read from a photo, and how far its lines got.
+  late ScannedInvoice? _scanned = widget.scan;
+  ScanImportProgress _progress = ScanImportProgress();
+  String? _vendorWarning;
 
   /// Newest first.
   final List<ReceiveLine> _lines = [];
@@ -254,38 +267,135 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
       return;
     }
     if (photo == null || !mounted) return;
-    // shortcut: the server keeps Spring's 1 MB upload limit; raise it there if sharper photos are needed.
-    if (photo.bytes.length > 1024 * 1024) {
+    if (photo.bytes.length > 10 * 1024 * 1024) {
       return _say('That photo is too large. Take it again closer to the page.');
     }
-    final read = await _load('Could not read the document', () async {
-      final repo = ref.read(receiveRepositoryProvider);
-      final scanned = await repo.scanDocument(photo!.bytes, photo.name);
-      if (scanned.isEmpty) return (scanned: scanned, lines: const <PoLine>[]);
-      final lines = await repo.outstandingLines(supplier.companyId, supplier.branchId, supplier.suppCode);
-      return (scanned: scanned, lines: [for (final l in lines) if (l.isIn(_invoice!.currCode)) l]);
-    });
-    if (read == null || !mounted) return;
-    if (read.scanned.isEmpty) {
+    final scanned = await _load(
+      'Could not read the document',
+      () => ref.read(receiveRepositoryProvider).scanInvoice(supplier.companyId, photo!.bytes, photo.name),
+    );
+    if (scanned == null || !mounted) return;
+    if (scanned.lines.isEmpty) {
       return _say('No item lines were found. Retake the photo flat and in good light.');
     }
-    final quantities = await Navigator.of(context).push<Map<String, double>>(
-      MaterialPageRoute(builder: (_) => ScanReviewPage(scanned: read.scanned, orderLines: read.lines)),
-    );
-    if (quantities == null || !mounted) return;
+    final matched = scanned.supplier?.suppCode;
     setState(() {
-      _latestKey = null;
-      for (final order in read.lines) {
-        final qty = quantities[order.key]?.clamp(0, order.outstandingQty).toDouble();
-        if (qty == null || qty == 0) continue;
-        final index = _lines.indexWhere((l) => l.key == order.key);
-        if (index == -1) {
-          _lines.insert(0, ReceiveLine.fromOrder(order, qty));
-        } else {
-          _lines[index] = _lines[index].copyWith(qty: qty);
-        }
-      }
+      _scanned = scanned;
+      _progress = ScanImportProgress();
+      _vendorWarning = matched != null && matched != widget.suppCode
+          ? 'This invoice looks like it is from ${scanned.supplier!.name}, not $_supplierName. Check before adding.'
+          : null;
     });
+    await _openScan(supplier);
+  }
+
+  Future<void> _openScan(SupplierKey supplier) async {
+    final scanned = _scanned;
+    if (scanned == null || _invoice == null) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => ScanImportPage(
+          invoice: scanned,
+          currCode: _invoice!.currCode,
+          supplierName: _supplierName,
+          vendorWarning: _vendorWarning,
+          progress: _progress,
+          onAdd: (item, product, checked) => _addScanned(supplier, item, product, checked),
+          onPick: (context, item, price) => _pickScanned(context, supplier, item, price),
+        ),
+      ),
+    );
+  }
+
+  /// Adds a checked scanned line at the invoice price: to its open order line
+  /// (the user picks when there are several), or else without an order when
+  /// the product is linked to this supplier.
+  Future<String?> _addScanned(SupplierKey supplier, ScannedItem item, ScanProduct product, CheckedItem checked) async {
+    final invoice = _invoice!;
+    final repo = ref.read(receiveRepositoryProvider);
+    try {
+      final found = await repo.findLines(supplier.companyId, supplier.branchId, supplier.suppCode, product.productCode);
+      if (!mounted) return null;
+      final lines = [
+        for (final l in found)
+          if (l.prodTypeCode == product.productTypeCode && l.prodCode == product.productCode) l,
+      ];
+      final added = {for (final l in _lines) l.key};
+      final free = [
+        for (final l in lines)
+          if (orderLineBlock(l, currCode: invoice.currCode, isAdded: added.contains(l.key)) == null) l,
+      ];
+      PoLine? order;
+      if (free.length == 1) {
+        order = free.single;
+      } else if (free.length > 1) {
+        order = await showModalBottomSheet<PoLine>(
+          context: context,
+          isScrollControlled: true,
+          builder: (_) => OrderChoiceSheet(lines: lines, currCode: invoice.currCode, addedKeys: added),
+        );
+        if (order == null) return 'Choose the order line to add it to.';
+      } else if (lines.isNotEmpty && lines.every((l) => added.contains(l.key))) {
+        return 'Already added to this receipt.';
+      } else if (lines.isNotEmpty) {
+        return orderLineBlock(lines.firstWhere((l) => !added.contains(l.key)), currCode: invoice.currCode, isAdded: false);
+      } else {
+        final price = await repo.supplierPrice(supplier.companyId, supplier.suppCode, product.productTypeCode, product.productCode);
+        if (price == null) return 'Not on an open order, and not linked to this supplier.';
+      }
+      if (!mounted) return null;
+      final line = ReceiveLine(
+        order: order,
+        prodTypeCode: product.productTypeCode,
+        prodCode: product.productCode,
+        description: order?.description ?? product.title,
+        barcode: order?.barcode ?? product.barcode,
+        qty: checked.qty,
+        unitPrice: checked.unitPrice,
+        discInd: '%',
+        discVal: checked.discountPercent,
+      );
+      if (order == null && _lines.any((l) => l.key == line.key)) return 'Already added to this receipt.';
+      _put(line);
+      return null;
+    } catch (error) {
+      return 'Not added: $error';
+    }
+  }
+
+  Future<ScanProduct?> _pickScanned(BuildContext context, SupplierKey supplier, ScannedItem item, InvoicePrice price) {
+    return Navigator.of(context).push<ScanProduct>(
+      MaterialPageRoute(
+        builder: (_) => ScanProductPickerPage(
+          companyId: supplier.companyId,
+          item: item,
+          onNewProduct: (context) => _newProduct(context, supplier, item, price),
+        ),
+      ),
+    );
+  }
+
+  Future<ScanProduct?> _newProduct(BuildContext context, SupplierKey supplier, ScannedItem item, InvoicePrice price) {
+    final auth = ref.read(authStateProvider);
+    if (auth is! AuthAuthenticated) return Future.value();
+    final invoice = _invoice!;
+    final terms = ref.read(supplierTermsProvider(supplier)).valueOrNull;
+    return Navigator.of(context).push<ScanProduct>(
+      MaterialPageRoute(
+        builder: (_) => NewProductPage(
+          item: item,
+          price: price,
+          context: (
+            companyId: supplier.companyId,
+            userId: auth.session.loginId,
+            suppCode: supplier.suppCode,
+            currCode: invoice.currCode,
+            localCurrency: terms?.localCurrency ?? invoice.currCode,
+            exchRate: invoice.exchRate,
+          ),
+        ),
+      ),
+    );
   }
 
   /// Puts [line] on top, in place of the same line if it is already there.
@@ -480,10 +590,23 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                   initialWarehouse: ref.read(currentWarehouseProvider),
                   initial: _invoice,
                   hasItems: _lines.isNotEmpty,
-                  onDone: (invoice) => setState(() {
-                    _invoice = invoice;
-                    _editingInvoice = false;
-                  }),
+                  scanned: switch (widget.scan) {
+                    final scan? => (number: scan.invoiceNo, date: scan.invoiceDate, subTotal: scan.subtotal, gst: scan.tax),
+                    null => null,
+                  },
+                  onDone: (invoice) {
+                    final first = _invoice == null;
+                    setState(() {
+                      _invoice = invoice;
+                      _editingInvoice = false;
+                    });
+                    // Straight on to the lines of an invoice scanned first.
+                    if (first && widget.scan != null) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) _openScan(supplier);
+                      });
+                    }
+                  },
                 )
               : IgnorePointer(ignoring: _busy || _receiveId != null, child: _items(supplier, invoice)),
         ),
@@ -674,12 +797,20 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
         ),
         const SizedBox(width: 8),
         Expanded(
-          child: TintedButton(
-            label: 'Read from photo',
-            icon: Icons.document_scanner_outlined,
-            height: 44,
-            onPressed: () => _scanDocument(supplier),
-          ),
+          child: _scanned == null
+              ? TintedButton(
+                  label: 'Read from photo',
+                  icon: Icons.document_scanner_outlined,
+                  height: 44,
+                  onPressed: () => _scanDocument(supplier),
+                )
+              : TintedButton(
+                  key: const Key('open_scan'),
+                  label: 'Invoice lines',
+                  icon: Icons.fact_check_outlined,
+                  height: 44,
+                  onPressed: () => _openScan(supplier),
+                ),
         ),
       ],
     ),

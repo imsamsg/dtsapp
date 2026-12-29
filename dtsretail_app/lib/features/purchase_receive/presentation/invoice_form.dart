@@ -19,7 +19,11 @@ class InvoiceForm extends ConsumerStatefulWidget {
     required this.initial,
     required this.hasItems,
     required this.onDone,
+    this.scanned,
   });
+
+  /// What a scanned invoice says, to start the fields with. The user checks it.
+  final ScannedAmounts? scanned;
 
   final SupplierKey supplier;
   final SupplierTerms terms;
@@ -36,12 +40,27 @@ class InvoiceForm extends ConsumerStatefulWidget {
   ConsumerState<InvoiceForm> createState() => _InvoiceFormState();
 }
 
+/// The amounts read from a scanned invoice; any can be missing.
+typedef ScannedAmounts = ({String number, DateTime? date, double? subTotal, double? gst});
+
 class _InvoiceFormState extends ConsumerState<InvoiceForm> {
-  late final _number = TextEditingController(text: widget.initial?.number);
-  late final _subTotal = TextEditingController(text: widget.initial?.subTotal.toStringAsFixed(2));
-  late final _gst = TextEditingController(text: widget.initial?.gst.toStringAsFixed(2) ?? '0.00');
+  late final _number = TextEditingController(text: widget.initial?.number ?? widget.scanned?.number);
+  late final _subTotal = TextEditingController(
+    text: (widget.initial?.subTotal ?? widget.scanned?.subTotal)?.toStringAsFixed(2),
+  );
+  late final _gst = TextEditingController(
+    text: (widget.initial?.gst ?? widget.scanned?.gst ?? (widget.scanned?.subTotal == null ? 0 : null))?.toStringAsFixed(2),
+  );
   late final _rate = TextEditingController(text: widget.initial?.exchRate.toStringAsFixed(4));
-  late DateTime _date = widget.initial?.date ?? DateTime.now();
+  late DateTime _date = widget.initial?.date ?? _scannedDate ?? DateTime.now();
+
+  /// Not in the future, and not older than the date picker allows.
+  DateTime? get _scannedDate {
+    final date = widget.scanned?.date;
+    final now = DateTime.now();
+    if (date == null || date.isAfter(now) || date.year < now.year - 2) return null;
+    return date;
+  }
   late String? _warehouse = widget.initial?.warehouse ?? widget.initialWarehouse;
   late String? _currency = widget.initial?.currCode ?? widget.terms.currencies.firstOrNull;
   late double? _gstRate = widget.initial == null ? widget.terms.gstRate : widget.initial!.gstRate;
@@ -62,6 +81,10 @@ class _InvoiceFormState extends ConsumerState<InvoiceForm> {
   void initState() {
     super.initState();
     if (widget.initial == null) _loadRate();
+    // A subtotal read without GST: work the GST out, as when it is typed.
+    if (widget.initial == null && widget.scanned?.subTotal != null && widget.scanned?.gst == null) {
+      _gst.text = _autoGst.toStringAsFixed(2);
+    }
   }
 
   @override
@@ -183,6 +206,15 @@ class _InvoiceFormState extends ConsumerState<InvoiceForm> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         const SectionHeading('Supplier invoice'),
+                        if (widget.scanned != null && widget.initial == null) ...[
+                          const SizedBox(height: 10),
+                          const BannerCard(
+                            key: Key('invoice_scanned'),
+                            tone: AppTone.info,
+                            icon: Icons.document_scanner_outlined,
+                            title: 'Filled in from the scanned invoice. Check each amount, then go on to the items.',
+                          ),
+                        ],
                         const SizedBox(height: 14),
                         TextField(
                           key: const Key('invoice_no'),
