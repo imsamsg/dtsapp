@@ -442,7 +442,7 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 20),
             sliver: SliverGrid.builder(
               gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 230,
+                maxCrossAxisExtent: 190,
                 mainAxisExtent: ProductCard.heightFor(context),
                 mainAxisSpacing: 8,
                 crossAxisSpacing: 8,

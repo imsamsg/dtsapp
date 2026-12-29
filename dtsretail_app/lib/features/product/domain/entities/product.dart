@@ -34,6 +34,7 @@ class Product {
     this.width = 0,
     this.height = 0,
     this.isNettPrice = false,
+    this.isOnPromo = false,
     this.isTaxable = true,
   });
 
@@ -77,6 +78,9 @@ class Product {
 
   /// Sold at its price as it is: no discount applies.
   final bool isNettPrice;
+
+  /// On a promotion (product.prodPromoYN).
+  final bool isOnPromo;
 
   /// False when the product is sold without GST.
   final bool isTaxable;

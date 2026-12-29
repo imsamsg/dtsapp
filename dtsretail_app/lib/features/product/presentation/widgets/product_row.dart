@@ -21,7 +21,6 @@ class ProductRow extends StatelessWidget {
     required this.onTap,
     this.selected = false,
     this.heroTag,
-    this.showBarcode = false,
   });
 
   final Product product;
@@ -34,9 +33,6 @@ class ProductRow extends StatelessWidget {
   /// The product's own when null. Give another one where the product page or
   /// its cover can be on screen with this row.
   final String? heroTag;
-
-  /// The barcode in place of the publisher, to tell editions apart.
-  final bool showBarcode;
 
   /// Column names above a table of rows.
   static const heading = Row(
@@ -51,8 +47,6 @@ class ProductRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final muted = TextStyle(color: t.muted, fontSize: 12);
-    final extra = showBarcode ? product.productBarcode : product.productBrand;
     final cover = SizedBox(
       width: _coverWidth,
       height: _coverHeight,
@@ -66,13 +60,16 @@ class ProductRow extends StatelessWidget {
     final price = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (product.isOnPromo) ...[const PromoIcon(), const SizedBox(width: 6)],
         if (product.isNettPrice) ...[const NettPill(), const SizedBox(width: 6)],
-        Text(
-          '\$${product.priceWithGst.toStringAsFixed(2)}',
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-        ),
+        PriceTag(product: product),
       ],
     );
+    final codes = [
+      if (!place.wide) CodeLabel(icon: CodeLabel.skuIcon, name: 'SKU', value: product.productCode),
+      if (product.productBarcode.isNotEmpty)
+        CodeLabel(icon: CodeLabel.barcodeIcon, name: 'Barcode', value: product.productBarcode),
+    ];
     final name = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -82,15 +79,7 @@ class ProductRow extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontSize: 14, height: 1.25, fontWeight: FontWeight.w700),
         ),
-        if (!place.wide || extra.isNotEmpty) ...[
-          const SizedBox(height: 2),
-          Text(
-            [if (!place.wide) product.productCode, if (extra.isNotEmpty) extra].join(' · '),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: muted,
-          ),
-        ],
+        if (codes.isNotEmpty) ...[const SizedBox(height: 3), Wrap(spacing: 10, runSpacing: 2, children: codes)],
         if (product.status != ProductStatus.active) ...[
           const SizedBox(height: 3),
           ProductBadge(product: product, kind: ProductBadgeKind.status),
@@ -103,11 +92,7 @@ class ProductRow extends StatelessWidget {
         first: place.first,
         last: place.last,
         onTap: onTap,
-        color: selected
-            ? t.tint
-            : product.isNettPrice
-            ? toneColors(context, AppTone.nett).$1
-            : null,
+        color: selected ? t.tint : null,
         child: Row(
           children: [
             cover,
@@ -128,12 +113,20 @@ class ProductRow extends StatelessWidget {
                 end: true,
                 child: FittedBox(fit: BoxFit.scaleDown, child: price),
               ),
-              RowCell(width: _stockWidth, end: true, child: StockPill(product: product)),
+              RowCell(
+                width: _stockWidth,
+                end: true,
+                child: StockPill(product: product),
+              ),
             ] else ...[
               const SizedBox(width: 10),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
-                children: [price, const SizedBox(height: 5), StockPill(product: product)],
+                children: [
+                  price,
+                  const SizedBox(height: 5),
+                  StockPill(product: product),
+                ],
               ),
             ],
           ],

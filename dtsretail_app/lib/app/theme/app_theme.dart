@@ -24,9 +24,12 @@ class AppColors {
   static const accent = Color(0xFF0D9488);
   static const surfaceTint = backgroundLight;
 
-  /// Yellow green NETT marker, the same in both themes as it also sits on pictures.
-  static const nettFill = Color(0xFFC8E632);
-  static const onNettFill = Color(0xFF2A3500);
+  /// Deep green NETT marker, the same in both themes as it also sits on pictures.
+  static const nettFill = Color(0xFF3F7A0E);
+  static const onNettFill = Color(0xFFFFFFFF);
+
+  /// Promotion tag, the same in both themes as it also sits on pictures.
+  static const promoFill = Color(0xFFD9480F);
 
   /// Behind the signed-in user in the menu and in settings.
   static const brandGradient = LinearGradient(
@@ -119,8 +122,8 @@ class AppTokens extends ThemeExtension<AppTokens> {
     warningFg: Color(0xFF8A4B0A),
     dangerBg: Color(0xFFFDECEC),
     dangerFg: Color(0xFFB3263A),
-    nettBg: Color(0xFFF2F9CF),
-    nettFg: Color(0xFF4D6200),
+    nettBg: Color(0xFFEAF6D6),
+    nettFg: Color(0xFF2F6B0A),
     skeleton: Color(0xFFE2E5EE),
   );
 
@@ -139,8 +142,8 @@ class AppTokens extends ThemeExtension<AppTokens> {
     warningFg: Color(0xFFF4C46A),
     dangerBg: Color(0xFF3F1F29),
     dangerFg: Color(0xFFFFA3AE),
-    nettBg: Color(0xFF2B3518),
-    nettFg: Color(0xFFD5EC6E),
+    nettBg: Color(0xFF24361A),
+    nettFg: Color(0xFFB7E68A),
     skeleton: Color(0xFF30394F),
   );
 

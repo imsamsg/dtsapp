@@ -1,7 +1,6 @@
 // lib/features/stock_pick/presentation/pages/stock_pick_form_page.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import '../../../../core/widgets/app_error_view.dart';
 import '../../../../core/voice/voice_command.dart';
 import '../../../../core/voice/voice_context.dart';
@@ -61,12 +60,20 @@ class _StockPickFormPageState extends ConsumerState<StockPickFormPage> with Prod
   String? _existingWhseCode;
   String? _loadErrorMessage;
 
-  String? get _warehouseCode => widget.isEditing ? _existingWhseCode : widget.whseCode;
+  /// Set once a new pick is saved, after which the page edits that pick.
+  String? _savedId;
+  String? _savedCompanyId;
+  String? _savedBranchId;
+
+  String? get _pickId => widget.stockPickId ?? _savedId;
+  bool get _isEditing => _pickId != null;
+
+  String? get _warehouseCode => _isEditing ? _existingWhseCode : widget.whseCode;
 
   @override
   void initState() {
     super.initState();
-    if (widget.isEditing) {
+    if (_isEditing) {
       _loadingExisting = true;
       Future.microtask(_loadExisting);
     }
@@ -78,17 +85,20 @@ class _StockPickFormPageState extends ConsumerState<StockPickFormPage> with Prod
     super.dispose();
   }
 
-  Future<void> _loadExisting() async {
-    setState(() {
-      _loadingExisting = true;
-      _loadErrorMessage = null;
-    });
+  /// [quiet] keeps the items on screen, for the reload after a save.
+  Future<void> _loadExisting({bool quiet = false}) async {
+    if (!quiet) {
+      setState(() {
+        _loadingExisting = true;
+        _loadErrorMessage = null;
+      });
+    }
     try {
       final usecase = ref.read(getStockPickDetailUsecaseProvider);
       final existing = await usecase(
-        companyId: widget.companyId!,
-        branchId: widget.branchId!,
-        stockPickId: widget.stockPickId!,
+        companyId: (widget.companyId ?? _savedCompanyId)!,
+        branchId: (widget.branchId ?? _savedBranchId)!,
+        stockPickId: _pickId!,
       );
       if (!mounted) return;
 
@@ -101,10 +111,16 @@ class _StockPickFormPageState extends ConsumerState<StockPickFormPage> with Prod
         return;
       }
 
+      // The server does not send pictures; keep the ones already shown.
+      final images = {for (final line in _lines) '${line.productTypeCode}_${line.productCode}': line.imageUrl};
       setState(() {
         _lines
           ..clear()
-          ..addAll(existing.lines);
+          ..addAll(
+            existing.lines.map(
+              (line) => line.withImage(line.imageUrl ?? images['${line.productTypeCode}_${line.productCode}']),
+            ),
+          );
         _existingStatus = existing.status;
         _existingWhseCode = existing.whseCode;
         _loadingExisting = false;
@@ -112,7 +128,11 @@ class _StockPickFormPageState extends ConsumerState<StockPickFormPage> with Prod
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _loadErrorMessage = 'Could not load stock pick: $error';
+        if (quiet) {
+          _errorMessage = 'Saved, but could not reload the pick: $error';
+        } else {
+          _loadErrorMessage = 'Could not load stock pick: $error';
+        }
         _loadingExisting = false;
       });
     }
@@ -124,15 +144,15 @@ class _StockPickFormPageState extends ConsumerState<StockPickFormPage> with Prod
     if (authState is! AuthAuthenticated) return const SizedBox.shrink();
     final session = authState.session;
 
-    if (widget.isEditing && _loadingExisting) {
+    if (_isEditing && _loadingExisting) {
       return _shell(const Center(child: CircularProgressIndicator()));
     }
 
-    if (widget.isEditing && _loadErrorMessage != null) {
+    if (_isEditing && _loadErrorMessage != null) {
       return _shell(AppErrorView(message: _loadErrorMessage!, onRetry: _loadExisting));
     }
 
-    if (widget.isEditing && _blockedNotOpen) {
+    if (_isEditing && _blockedNotOpen) {
       return _shell(
         EmptyResultsView(
           icon: Icons.lock_outline_rounded,
@@ -143,14 +163,12 @@ class _StockPickFormPageState extends ConsumerState<StockPickFormPage> with Prod
       );
     }
 
-    if (!widget.isEditing && widget.whseCode == null) {
+    if (!_isEditing && widget.whseCode == null) {
       return _shell(
         EmptyResultsView(
           icon: Icons.warehouse_outlined,
           message: 'No warehouse was selected. Please start again from Stock Picks.',
-          actions: [
-            OutlinedButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Go Back')),
-          ],
+          actions: [OutlinedButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Go Back'))],
         ),
       );
     }
@@ -159,7 +177,7 @@ class _StockPickFormPageState extends ConsumerState<StockPickFormPage> with Prod
     final totalQty = _lines.fold<double>(0, (sum, line) => sum + line.qty);
     final totalPrice = _lines.fold<double>(0, (sum, line) => sum + line.total);
     return _shell(
-      subtitle: '${widget.stockPickId ?? 'New'} · ${_warehouseLabel(session.companyId)}',
+      subtitle: '${_pickId ?? 'New'} · ${_warehouseLabel(session.companyId)}',
       status: const StatusPill(label: 'Open', tone: AppTone.info),
       Column(
         children: [
@@ -167,9 +185,24 @@ class _StockPickFormPageState extends ConsumerState<StockPickFormPage> with Prod
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
             child: TotalsPanel(
               totals: [
-                (key: const Key('total_items'), label: 'Items', value: '${_lines.length}'),
-                (key: const Key('total_qty'), label: 'Quantity', value: formatQuantity(totalQty)),
-                (key: const Key('total_price'), label: 'Value', value: formatMoney(totalPrice)),
+                (
+                  key: const Key('total_items'),
+                  label: 'Items',
+                  value: '${_lines.length}',
+                  icon: Icons.format_list_bulleted_rounded,
+                ),
+                (
+                  key: const Key('total_qty'),
+                  label: 'Quantity',
+                  value: formatQuantity(totalQty),
+                  icon: Icons.inventory_2_outlined,
+                ),
+                (
+                  key: const Key('total_price'),
+                  label: 'Value',
+                  value: formatMoney(totalPrice),
+                  icon: Icons.payments_outlined,
+                ),
               ],
             ),
           ),
@@ -198,6 +231,7 @@ class _StockPickFormPageState extends ConsumerState<StockPickFormPage> with Prod
                 return StockPickLineCard(
                   key: ValueKey('${line.productTypeCode}_${line.productCode}'),
                   line: line,
+                  companyId: session.companyId,
                   place: place,
                   isLatest: _isSame(line, _latest),
                   onQtyChanged: (qty) => _changeQty(line, qty),
@@ -273,7 +307,7 @@ class _StockPickFormPageState extends ConsumerState<StockPickFormPage> with Prod
     return VoiceContextScope(handler: _handleVoice, child: AppPageScaffold(
       currentPath: '/stock-picks',
       title: 'Stock pick',
-      subtitle: subtitle ?? widget.stockPickId ?? 'New',
+      subtitle: subtitle ?? _pickId ?? 'New',
       status: status,
       showBack: true,
       showBottomNav: false,
@@ -354,11 +388,10 @@ class _StockPickFormPageState extends ConsumerState<StockPickFormPage> with Prod
   /// Adds one of [product]. The line moves to the top of the list, also when
   /// the product was already there.
   StockPickLine _addOrMergeLine(Product product, {double quantity = 1}) {
-    final existingIndex = _lines.indexWhere(
-      (line) => line.isProduct(product.productTypeCode, product.productCode),
-    );
+    final existingIndex = _lines.indexWhere((line) => line.isProduct(product.productTypeCode, product.productCode));
     final existing = existingIndex == -1 ? null : _lines[existingIndex];
-    final line = existing?.withQty(existing.qty + quantity) ??
+    final line =
+        existing?.withQty(existing.qty + quantity) ??
         StockPickLine(
           productCode: product.productCode,
           productTypeCode: product.productTypeCode,
@@ -366,6 +399,7 @@ class _StockPickFormPageState extends ConsumerState<StockPickFormPage> with Prod
           priceWithGst: product.priceWithGst,
           priceWithoutGst: product.priceWithoutGst,
           barcode: product.productBarcode,
+          imageUrl: product.imageUrl,
           cost: product.cost,
           qty: quantity,
         );
@@ -381,17 +415,26 @@ class _StockPickFormPageState extends ConsumerState<StockPickFormPage> with Prod
     return line;
   }
 
-  /// Leaves for the list, where a new pick is on top.
-  void _showInList(StockPick saved) {
+  /// Stays on the pick, which now has its number, and reloads its items so
+  /// a later save updates them. The list shows it on top when the user goes back.
+  Future<void> _afterSave(StockPick saved, AuthSession session) async {
     ref.read(stockPickTabProvider.notifier).state = 0;
     final warehouse = ref.read(currentWarehouseProvider.notifier);
     if (warehouse.state != null) warehouse.state = saved.whseCode;
     showAppToast(
       context,
       title: 'Pick ${saved.stockPickId} saved',
-      message: '${saved.totalItems} ${saved.totalItems == 1 ? 'item' : 'items'} · Qty ${formatQuantity(saved.totalQty)}',
+      message:
+          '${saved.totalItems} ${saved.totalItems == 1 ? 'item' : 'items'} · Qty ${formatQuantity(saved.totalQty)}',
     );
-    context.go('/stock-picks');
+    setState(() {
+      _savedId ??= saved.stockPickId;
+      _savedCompanyId ??= session.companyId;
+      _savedBranchId ??= session.branchId;
+      _existingWhseCode = saved.whseCode.isEmpty ? _warehouseCode : saved.whseCode;
+      _latest = null;
+    });
+    await _loadExisting(quiet: true);
   }
 
   Future<void> _submit(AuthSession session) async {
@@ -404,13 +447,9 @@ class _StockPickFormPageState extends ConsumerState<StockPickFormPage> with Prod
 
     try {
       final StockPick saved;
-      if (widget.isEditing) {
+      if (_isEditing) {
         final usecase = ref.read(getStockPickDetailUsecaseProvider);
-        final current = await usecase(
-          companyId: session.companyId,
-          branchId: session.branchId,
-          stockPickId: widget.stockPickId!,
-        );
+        final current = await usecase(companyId: session.companyId, branchId: session.branchId, stockPickId: _pickId!);
         if (!current.isOpen) {
           if (!mounted) return;
           setState(() {
@@ -423,21 +462,21 @@ class _StockPickFormPageState extends ConsumerState<StockPickFormPage> with Prod
         saved = await ref.read(updateStockPickUsecaseProvider)(
           companyId: session.companyId,
           branchId: session.branchId,
-          stockPickId: widget.stockPickId!,
+          stockPickId: _pickId!,
           whseCode: _warehouseCode!,
-          lines: _lines,
+          lines: List.of(_lines),
         );
       } else {
         saved = await ref.read(createStockPickUsecaseProvider)(
           companyId: session.companyId,
           branchId: session.branchId,
           whseCode: _warehouseCode!,
-          lines: _lines,
+          lines: List.of(_lines),
         );
       }
       container.invalidate(stockPickSearchProvider);
       container.invalidate(stockPickDetailProvider);
-      if (mounted) _showInList(saved);
+      if (mounted) await _afterSave(saved, session);
     } catch (error) {
       if (mounted) setState(() => _errorMessage = 'Failed to save: $error');
     } finally {

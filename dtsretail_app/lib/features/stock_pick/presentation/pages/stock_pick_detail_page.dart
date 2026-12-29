@@ -80,9 +80,9 @@ class StockPickDetailPage extends ConsumerWidget {
             children: [
               TotalsPanel(
                 totals: [
-                  (key: null, label: 'Items', value: '${stockPick.lines.length}'),
-                  (key: null, label: 'Quantity', value: formatQuantity(stockPick.totalQty)),
-                  (key: null, label: 'Value', value: formatMoney(stockPick.totalNettPrice)),
+                  (key: null, label: 'Items', value: '${stockPick.lines.length}', icon: Icons.format_list_bulleted_rounded),
+                  (key: null, label: 'Quantity', value: formatQuantity(stockPick.totalQty), icon: Icons.inventory_2_outlined),
+                  (key: null, label: 'Value', value: formatMoney(stockPick.totalNettPrice), icon: Icons.payments_outlined),
                 ],
               ),
               if (!stockPick.isOpen) ...[

@@ -342,11 +342,13 @@ void main() {
     await _tap(tester, 'Scan');
     await _tap(tester, 'Add without an order');
     expect(find.text('USD 0.50 more than the invoice'), findsOneWidget);
-    await _tap(tester, '8.00 each · USD 8.00');
+    await _tap(tester, '8.00 each');
     await tester.enterText(find.byKey(const Key('unit_price')), '7.5');
     await tester.pump();
     await _tap(tester, 'Use this price');
     expect(_canComplete(tester), isTrue);
+    // The totals strip turns green once the items match the invoice.
+    expect(find.byKey(const Key('totals_matched')), findsOneWidget);
   });
 
   testWidgets('back goes to the invoice and keeps the items', (tester) async {

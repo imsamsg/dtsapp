@@ -67,11 +67,21 @@ class AuthStateNotifier extends StateNotifier<AuthState> {
     );
   }
 
+  /// Never leaves the app waiting: when the saved sign-in cannot be read in
+  /// time, the sign-in page opens.
   Future<void> restoreSession() async {
     final storage = _ref.read(secureTokenStorageProvider);
-    final session = await storage.readSession();
+    AuthSession? session;
+    try {
+      session = await storage.readSession().timeout(restoreTimeout);
+    } catch (_) {
+      session = null;
+    }
+    if (state is! AuthLoading) return;
     state = session == null ? const AuthUnauthenticated() : AuthAuthenticated(session);
   }
+
+  static const restoreTimeout = Duration(seconds: 8);
 
   Future<void> login({required String username, required String password, String? companyId}) async {
     state = const AuthLoading();

@@ -296,9 +296,9 @@ class _PosShiftListPageState extends ConsumerState<PosShiftListPage> {
         children: [
           TotalsPanel(
             totals: [
-              (key: null, label: 'Shifts', value: '${state.allItems.length}'),
-              (key: null, label: 'Open now', value: '$openNow'),
-              (key: null, label: 'Total sales', value: formatMoney(totalSales)),
+              (key: null, label: 'Shifts', value: '${state.allItems.length}', icon: Icons.schedule_rounded),
+              (key: null, label: 'Open now', value: '$openNow', icon: Icons.lock_open_rounded),
+              (key: null, label: 'Total sales', value: formatMoney(totalSales), icon: Icons.point_of_sale_rounded),
             ],
           ),
           for (final MapEntry(key: day, value: shifts) in _byDay(state.visibleItems).entries) ...[

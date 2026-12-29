@@ -24,23 +24,30 @@ import '../features/stock_count/presentation/pages/stock_count_list_page.dart';
 import '../features/stock_pick/presentation/pages/stock_pick_detail_page.dart';
 import '../features/stock_pick/presentation/pages/stock_pick_form_page.dart';
 import '../features/stock_pick/presentation/pages/stock_pick_list_page.dart';
+import '../features/startup/startup_page.dart';
 import '../shared/widgets/app_shell.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
-    initialLocation: '/dashboard',
+    initialLocation: StartupPage.path,
     refreshListenable: _AuthStateListenable(ref),
     redirect: (context, state) {
       final authState = ref.read(authStateProvider);
       final isAuthenticated = authState is AuthAuthenticated;
       final isLoggingIn = state.matchedLocation == '/login';
 
+      // The loading screen stays until the sign-in is known, and at least a moment so it does not flash.
+      if (state.matchedLocation == StartupPage.path) {
+        if (authState is AuthLoading || !ref.read(startupShownProvider)) return null;
+        return isAuthenticated ? '/dashboard' : '/login';
+      }
       if (authState is AuthLoading) return null;
       if (!isAuthenticated && !isLoggingIn) return '/login';
       if (isAuthenticated && isLoggingIn) return '/dashboard';
       return null;
     },
     routes: [
+      GoRoute(path: StartupPage.path, builder: (context, state) => const StartupPage()),
       GoRoute(path: '/login', builder: (context, state) => const LoginPage()),
       ShellRoute(
         builder: (context, state, child) => AppShell(currentPath: state.uri.path, child: child),
@@ -158,6 +165,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 class _AuthStateListenable extends ChangeNotifier {
   _AuthStateListenable(this._ref) {
     _ref.listen(authStateProvider, (previous, next) => notifyListeners());
+    _ref.listen(startupShownProvider, (previous, next) => notifyListeners());
   }
   final Ref _ref;
 }

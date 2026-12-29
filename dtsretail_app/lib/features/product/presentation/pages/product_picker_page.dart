@@ -186,7 +186,6 @@ class _ProductPickerPageState extends ConsumerState<ProductPickerPage> {
           product: product,
           place: place,
           heroTag: '${product.heroTag}-picker',
-          showBarcode: true,
           onTap: () => _selectProduct(product),
         );
       },

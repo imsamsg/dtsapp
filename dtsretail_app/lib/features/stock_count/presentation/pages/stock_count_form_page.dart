@@ -197,10 +197,10 @@ class _StockCountFormPageState extends ConsumerState<StockCountFormPage> with Pr
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
             child: TotalsPanel(
               totals: [
-                (key: const Key('total_items'), label: 'Items', value: '${_lines.length}'),
-                (key: const Key('total_counted'), label: 'Counted', value: formatQty(counted)),
-                (key: const Key('total_to_check'), label: 'To check', value: '$toCheck'),
-                (key: const Key('total_variance'), label: 'Net units', value: formatSignedQty(net)),
+                (key: const Key('total_items'), label: 'Items', value: '${_lines.length}', icon: Icons.format_list_bulleted_rounded),
+                (key: const Key('total_counted'), label: 'Counted', value: formatQty(counted), icon: Icons.fact_check_outlined),
+                (key: const Key('total_to_check'), label: 'To check', value: '$toCheck', icon: Icons.report_problem_outlined),
+                (key: const Key('total_variance'), label: 'Net units', value: formatSignedQty(net), icon: Icons.compare_arrows_rounded),
               ],
             ),
           ),

@@ -22,7 +22,7 @@ const _product = Product(
 void main() {
   testWidgets('shows title, code, barcode, and qty on hand', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: ProductRow(place: (first: true, last: true, wide: false), showBarcode: true, product: _product, onTap: () {}))),
+      MaterialApp(home: Scaffold(body: ProductRow(place: (first: true, last: true, wide: false), product: _product, onTap: () {}))),
     );
 
     expect(find.text('Sample Product'), findsOneWidget);
@@ -34,7 +34,7 @@ void main() {
   testWidgets('calls onTap when tapped', (tester) async {
     var tapped = false;
     await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: ProductRow(place: (first: true, last: true, wide: false), showBarcode: true, product: _product, onTap: () => tapped = true))),
+      MaterialApp(home: Scaffold(body: ProductRow(place: (first: true, last: true, wide: false), product: _product, onTap: () => tapped = true))),
     );
 
     await tester.tap(find.byType(ProductRow));
@@ -59,7 +59,7 @@ void main() {
     );
 
     await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: ProductRow(place: (first: true, last: true, wide: false), showBarcode: true, product: noBarcode, onTap: () {}))),
+      MaterialApp(home: Scaffold(body: ProductRow(place: (first: true, last: true, wide: false), product: noBarcode, onTap: () {}))),
     );
 
     expect(find.text('No Barcode Product'), findsOneWidget);

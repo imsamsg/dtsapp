@@ -39,7 +39,10 @@ class ProductSummary extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          [product.productTypeCode, if (product.productBrand.isNotEmpty) product.productBrand].join(' · '),
+                          [
+                            product.productTypeCode,
+                            if (product.productBrand.isNotEmpty) product.productBrand,
+                          ].join(' · '),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(color: t.muted, fontSize: 12, fontWeight: FontWeight.w600),
@@ -192,7 +195,6 @@ class _Prices extends StatelessWidget {
     Widget line() =>
         Container(width: 1, height: 36, margin: const EdgeInsets.symmetric(horizontal: 10), color: t.border);
     return AppCard(
-      tone: product.isNettPrice ? AppTone.nett : null,
       padding: const EdgeInsets.fromLTRB(12, 2, 8, 10),
       child: Column(
         children: [
@@ -210,7 +212,10 @@ class _Prices extends StatelessWidget {
                 child: IconField(
                   icon: Icons.sell_outlined,
                   label: 'Incl. GST',
-                  child: Text('\$${product.priceWithGst.toStringAsFixed(2)}', style: value.copyWith(color: t.primary)),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: PriceTag(product: product, color: t.primary),
+                  ),
                 ),
               ),
               line(),
@@ -266,6 +271,7 @@ class _StockPills extends ConsumerWidget {
       spacing: 6,
       runSpacing: 6,
       children: [
+        if (product.isOnPromo) const PromoIcon(size: 22),
         if (product.status != ProductStatus.active) ProductBadge(product: product, kind: ProductBadgeKind.status),
         if (level != null) StatusPill(label: stockLevelLabel(level), tone: stockLevelTone(level)),
         StatusPill(label: '${code ?? 'ALL'} · $quantity'),
