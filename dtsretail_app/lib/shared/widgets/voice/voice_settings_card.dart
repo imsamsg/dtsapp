@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/voice/voice_settings.dart';
+import 'voice_guide.dart';
 
 class VoiceSettingsCard extends ConsumerWidget {
   const VoiceSettingsCard({super.key});
@@ -15,6 +16,14 @@ class VoiceSettingsCard extends ConsumerWidget {
         subtitle: const Text('Hold the floating waveform for 3 seconds.'),
         value: settings.enabled,
         onChanged: (v) => controller.update(settings.copyWith(enabled: v)),
+      ),
+      const Divider(height: 1),
+      ListTile(
+        key: const Key('voice_guide_again'),
+        leading: const Icon(Icons.help_outline_rounded),
+        title: const Text('How to use voice'),
+        trailing: const Icon(Icons.chevron_right_rounded),
+        onTap: () => showVoiceGuide(context),
       ),
       if (settings.enabled) ...[
         const Divider(height: 1),

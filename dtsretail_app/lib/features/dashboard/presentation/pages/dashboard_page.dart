@@ -7,6 +7,7 @@ import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/app_page_scaffold.dart';
 import '../../../../shared/widgets/grouped_list.dart';
 import '../../../../shared/widgets/panel_columns.dart';
+import '../../../../shared/widgets/voice/voice_guide.dart';
 import '../../../../shared/widgets/warehouse_picker_sheet.dart';
 import '../../../authentication/domain/entities/auth_session.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
@@ -206,6 +207,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     ];
 
     return GuidedTourHost(
+      afterFirstVisit: () => offerVoiceGuide(context, ref),
       child: AppPageScaffold(
         currentPath: '/dashboard',
         title: '$_salutation, ${session.firstName}',

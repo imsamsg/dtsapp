@@ -100,7 +100,7 @@ List<Override> _overrides(ProviderContainer container, {BarcodeScannerService? s
 ];
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({'guided_tour_done_v1': true}));
+  setUp(() => SharedPreferences.setMockInitialValues({'guided_tour_done_v1': true, 'bnext.voice.SAM.guide_v1': true}));
 
   testWidgets('shows the greeting, live KPIs, session info and quick actions', (tester) async {
     await _phoneSurface(tester);
