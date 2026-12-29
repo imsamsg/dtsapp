@@ -4,13 +4,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../app/theme/app_theme.dart';
 import '../../../core/voice/voice_settings.dart';
 
-/// Phrases the guide teaches, with what each one is for.
+/// Phrases the guide teaches, with what each one is for. Brackets mark what
+/// people replace with an item's own title or code.
 const voiceGuidePhrases = [
   ('Open a page', 'Open stock pick'),
   ('Start a document', 'Create new stock count'),
-  ('Check stock', 'Check stock for basmati rice'),
-  ('Add an item', 'Add five basmati rice'),
-  ('Change a quantity', 'Change basmati rice quantity to ten'),
+  ('Check stock', 'Check stock for [title or code]'),
+  ('Add an item', 'Add five [title or code]'),
+  ('Change a quantity', 'Change [title or code] quantity to ten'),
   ('Take back a change', 'Undo'),
 ];
 
