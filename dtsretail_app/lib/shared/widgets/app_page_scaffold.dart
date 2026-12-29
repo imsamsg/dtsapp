@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/theme/app_theme.dart';
 import '../../features/authentication/presentation/providers/auth_providers.dart';
 import '../../features/guided_tour/tour_targets.dart';
+import '../../features/profile/user_avatar.dart';
 import '../../features/server_status/server_status_banner.dart';
 import '../warehouse/current_warehouse.dart';
 import '../warehouse/warehouse_providers.dart';
@@ -96,6 +97,7 @@ class AppPageScaffold extends ConsumerWidget {
               child: SafeArea(
                 bottom: false,
                 child: _HeaderBar(
+                  showAvatar: !currentPath.startsWith(HeaderAvatar.path),
                   title: title,
                   subtitle: subtitle,
                   status: status,
@@ -152,6 +154,7 @@ class BottomActions extends StatelessWidget {
 
 class _HeaderBar extends StatelessWidget {
   const _HeaderBar({
+    required this.showAvatar,
     required this.title,
     required this.subtitle,
     required this.status,
@@ -164,6 +167,7 @@ class _HeaderBar extends StatelessWidget {
   final Widget? status;
   final bool showBack;
   final List<AppHeaderAction> trailing;
+  final bool showAvatar;
 
   @override
   Widget build(BuildContext context) {
@@ -225,6 +229,7 @@ class _HeaderBar extends StatelessWidget {
             ),
             if (status case final status?) Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: status),
             for (final action in trailing) _ActionButton(action: action),
+            if (showAvatar) const HeaderAvatar(),
           ],
         ),
       ),
