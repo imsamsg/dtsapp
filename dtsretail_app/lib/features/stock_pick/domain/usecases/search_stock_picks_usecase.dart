@@ -11,9 +11,10 @@ class SearchStockPicksUsecase {
     required String branchId,
     String? status,
     String? warehouse,
+    String? search,
     int page = 0,
     int size = 20,
   }) {
-    return _repository.search(companyId: companyId, branchId: branchId, status: status, warehouse: warehouse, page: page, size: size);
+    return _repository.search(companyId: companyId, branchId: branchId, status: status, warehouse: warehouse, search: search, page: page, size: size);
   }
 }

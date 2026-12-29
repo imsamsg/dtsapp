@@ -18,6 +18,7 @@ class StockCountRemoteDatasource {
     required String branchId,
     String? status,
     String? warehouse,
+    String? search,
     int page = 0,
     int size = 20,
   }) {
@@ -27,6 +28,8 @@ class StockCountRemoteDatasource {
         'branchId': branchId,
         if (status != null) 'status': status,
         if (warehouse != null) 'warehouse': warehouse,
+        // Part of the document number.
+        if (search != null && search.isNotEmpty) ...{'searchBy': 1, 'search': search},
         'sortBy': 'stockcntDate',
         'sortDirection': 'desc',
         'page': page,

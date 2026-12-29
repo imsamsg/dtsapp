@@ -16,6 +16,7 @@ class StockPickRemoteDatasource {
     required String branchId,
     String? status,
     String? warehouse,
+    String? search,
     int page = 0,
     int size = 20,
   }) {
@@ -25,6 +26,8 @@ class StockPickRemoteDatasource {
         'branchId': branchId,
         if (status != null) 'status': status,
         if (warehouse != null) 'warehouse': warehouse,
+        // Part of the document number.
+        if (search != null && search.isNotEmpty) ...{'searchBy': 1, 'search': search},
         'sortBy': 'stockPickDate',
         'sortDirection': 'desc',
         'page': page,

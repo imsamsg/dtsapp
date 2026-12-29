@@ -7,6 +7,7 @@ abstract interface class StockCountRepository {
     required String branchId,
     String? status,
     String? warehouse,
+    String? search,
     int page,
     int size,
   });
