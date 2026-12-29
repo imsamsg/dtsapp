@@ -46,7 +46,13 @@ class SettingsPage extends ConsumerWidget {
           PanelColumns(
             gap: 16,
             left: [
-              if (session != null) ProfileCard(session: session),
+              if (session != null)
+                InkWell(
+                  key: const Key('settings_profile'),
+                  borderRadius: BorderRadius.circular(AppRadii.card),
+                  onTap: () => context.push('/profile'),
+                  child: ProfileCard(session: session),
+                ),
               if (session != null) const _Section(title: 'Voice assistant', children: [VoiceSettingsCard()]),
               _Section(
                 title: 'Display',

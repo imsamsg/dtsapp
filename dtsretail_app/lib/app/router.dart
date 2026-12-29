@@ -25,6 +25,8 @@ import '../features/stock_pick/presentation/pages/stock_pick_detail_page.dart';
 import '../features/stock_pick/presentation/pages/stock_pick_form_page.dart';
 import '../features/stock_pick/presentation/pages/stock_pick_list_page.dart';
 import '../features/startup/startup_page.dart';
+import '../features/profile/my_profile_page.dart';
+import '../features/profile/staff_page.dart';
 import '../shared/widgets/app_shell.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -156,6 +158,11 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(path: '/notifications', builder: (context, state) => const NotificationsPage()),
           GoRoute(path: '/settings', builder: (context, state) => const SettingsPage()),
+          GoRoute(
+            path: MyProfilePage.path,
+            builder: (context, state) => const MyProfilePage(),
+            routes: [GoRoute(path: 'staff', builder: (context, state) => const StaffPage())],
+          ),
         ],
       ),
     ],
