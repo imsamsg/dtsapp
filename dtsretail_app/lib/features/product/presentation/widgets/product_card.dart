@@ -20,14 +20,30 @@ class ProductCard extends StatelessWidget {
   /// The product's own when null. See `ProductRow.heroTag`.
   final String? heroTag;
 
-  static const _coverHeight = 118.0;
+  /// Height of the picture for a card [width] wide: 70% of a book cover,
+  /// which is half again as tall as it is wide.
+  static double coverHeightFor(double width) => width * 1.5 * .7;
 
   /// Every card in a grid has this height, which leaves room for two lines of
   /// title at the text size chosen on the device.
-  static double heightFor(BuildContext context) => _coverHeight + 50 + MediaQuery.textScalerOf(context).scale(96);
+  static double heightFor(BuildContext context, {required double width}) =>
+      coverHeightFor(width) + 50 + MediaQuery.textScalerOf(context).scale(96);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final width = constraints.maxWidth;
+      var cover = coverHeightFor(width);
+      // In a box shorter than the grid gives, the text keeps its room.
+      if (constraints.maxHeight.isFinite) {
+        final text = heightFor(context, width: width) - cover;
+        cover = cover.clamp(0.0, (constraints.maxHeight - text).clamp(72.0, double.infinity));
+      }
+      return _card(context, cover);
+    },
+  );
+
+  Widget _card(BuildContext context, double cover) {
     final t = context.tokens;
     return CustomPaint(
       foregroundPainter: _OutlinePainter(selected: selected),
@@ -37,7 +53,7 @@ class ProductCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(height: _coverHeight, child: _cover(t)),
+            SizedBox(height: cover, child: _cover(t)),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(9, 8, 9, 9),
@@ -373,7 +389,7 @@ class ProductCardSkeleton extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SkeletonBox(height: ProductCard._coverHeight, radius: 0),
+        AspectRatio(aspectRatio: 1 / (1.5 * .7), child: SkeletonBox(height: double.infinity, radius: 0)),
         Padding(
           padding: EdgeInsets.all(10),
           child: Column(

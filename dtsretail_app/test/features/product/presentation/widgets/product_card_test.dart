@@ -130,7 +130,7 @@ void main() {
                 body: Builder(
                   builder: (context) => SizedBox(
                     width: 175,
-                    height: ProductCard.heightFor(context),
+                    height: ProductCard.heightFor(context, width: 175),
                     child: ProductCard(product: long, onTap: () {}),
                   ),
                 ),
