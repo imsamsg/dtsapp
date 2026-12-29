@@ -13,6 +13,13 @@ Examples:
 - Approve this stock count (existing variance review); update stock (approved count detail); delete this stock pick (open pick detail)
 - Complete receipt (existing invoice match/confirmation; save alone cannot approve/post a receipt)
 
+Pauses, accents and mishearing:
+- Phones often drop the words before a short pause and start again. The app joins the pieces. After the phone reports a pause it listens again: 1.5 seconds more when an item name or number may still be going on, 4 seconds when the sentence is not a command yet, and not at all for complete commands such as "open stock pick" or "undo". One sentence can take up to 30 seconds. Some Android phones beep each time listening restarts.
+- Accent (voice panel, or Settings → Voice assistant) sets the English the phone listens for. The default is Singapore. If the phone does not support the chosen accent, its own language is used for that session.
+- When the phone's best guess is not a command, its other guesses are tried.
+- Common mishearings of command words are corrected: "stock pic" → stock pick, "stock account" → stock count, "at five rice" → add five rice, "by tree" → by three. Item names are never corrected; a misheard name still needs the picker or another try.
+- A page name alone, such as "stock pick", opens that page.
+
 Not understood yet, or easily misheard:
 - "Change quantity of rice to ten" (say "change rice quantity to ten").
 - Adding, removing or changing an item whose name contains "and", such as "add 2 salt and pepper".

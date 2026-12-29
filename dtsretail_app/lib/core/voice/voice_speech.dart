@@ -20,13 +20,20 @@ class VoiceSpeech {
   void Function(String)? _error;
   void Function()? _done;
 
-  Future<bool> start({required void Function(String, bool) onText,
+  /// Listens until the phone hears a pause. [onText] gets the phone's guesses,
+  /// best first. [accent] is a language tag such as `en-SG`, or empty.
+  Future<bool> start({String accent = '', required void Function(List<String>, bool) onText,
       required void Function(double) onLevel, required void Function(String) onError,
       required void Function() onDone}) async {
     final generation = ++_generation;
+    // Ending the recording before this one must not look like the end of it.
+    _error = null;
+    _done = null;
+    if (_initialized && _speech.isListening) await _speech.cancel();
+    await _tts.stop();
+    if (generation != _generation) return false;
     _error = onError;
     _done = onDone;
-    await _tts.stop();
     if (!_initialized) {
       _preparing = true;
       try {
@@ -38,11 +45,13 @@ class VoiceSpeech {
     }
     if (!_initialized || generation != _generation) return false;
     await _speech.listen(
-      onResult: (r) { if (generation == _generation) onText(r.recognizedWords, r.finalResult); },
+      onResult: (r) { if (generation == _generation) onText([for (final w in r.alternates) w.recognizedWords], r.finalResult); },
       onSoundLevelChange: (v) { if (generation == _generation) onLevel(v); },
-      listenFor: const Duration(seconds: 12),
-      pauseFor: const Duration(seconds: 3),
-      listenOptions: SpeechListenOptions(partialResults: true, cancelOnError: true, listenMode: ListenMode.confirmation),
+      listenOptions: SpeechListenOptions(
+        partialResults: true, cancelOnError: true, listenMode: ListenMode.dictation,
+        listenFor: const Duration(seconds: 20), pauseFor: const Duration(seconds: 3),
+        localeId: accent.isEmpty ? null : accent,
+      ),
     );
     return generation == _generation;
   }

@@ -2,7 +2,8 @@
 /// the active document. No fuzzy score is used as authorization to mutate.
 String _key(String value) => value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
 
-int _distance(String a, String b) {
+/// How many letters differ between two texts.
+int voiceDistance(String a, String b) {
   var row = List<int>.generate(b.length + 1, (i) => i);
   for (var i = 0; i < a.length; i++) {
     final next = <int>[i + 1];
@@ -30,7 +31,7 @@ int voiceMatchScore(String query, String title, String code, String barcode) {
   final matched = words.where(titleWords.contains).length;
   if (matched > 0) return 400 + (200 * matched ~/ words.length);
   if (q.length >= 4 && q.length <= 64 && t.length <= 120) {
-    final distance = _distance(q, t);
+    final distance = voiceDistance(q, t);
     if (distance <= 2) return 200 - distance * 20;
   }
   return 0;

@@ -24,7 +24,7 @@ import 'package:dtsretail_app/shared/widgets/app_shell.dart';
 class _FakeSpeech extends VoiceSpeech {
   _FakeSpeech({this.during});
   final AppLifecycleState? during;
-  void Function(String, bool)? hear;
+  void Function(List<String>, bool)? hear;
   bool _asking = false;
 
   @override
@@ -32,7 +32,8 @@ class _FakeSpeech extends VoiceSpeech {
 
   @override
   Future<bool> start({
-    required void Function(String, bool) onText,
+    String accent = '',
+    required void Function(List<String>, bool) onText,
     required void Function(double) onLevel,
     required void Function(String) onError,
     required void Function() onDone,
@@ -197,7 +198,9 @@ Future<void> _startVoice(WidgetTester tester, _FakeSpeech speech) async {
 }
 
 Future<void> _say(WidgetTester tester, _FakeSpeech speech, String text) async {
-  speech.hear!(text, true);
+  speech.hear!([text], true);
+  await _settle(tester);
+  // Item names wait a moment for more words.
   await _settle(tester);
 }
 

@@ -1,0 +1,85 @@
+import 'voice_command.dart';
+import 'voice_match.dart';
+
+/// Joins what the phone hears into one sentence.
+///
+/// Phones revise their guess while someone speaks, but after a short pause many
+/// of them start again with only the new words. A revision replaces the current
+/// words; a restart is added after them, so nothing said earlier is lost.
+class VoiceTranscript {
+  VoiceTranscript({DateTime Function() now = DateTime.now}) : _now = now;
+
+  /// Long enough to be a pause in speech rather than a slow revision.
+  static const pause = Duration(milliseconds: 700);
+
+  final DateTime Function() _now;
+
+  /// Words from recordings that have ended.
+  String _finished = '';
+
+  /// Words from before the pauses in the current recording.
+  String _earlier = '';
+  String _current = '';
+  DateTime? _changedAt;
+
+  String get text => _join(_join(_finished, _earlier), _current);
+
+  /// Takes the phone's guesses, best first. A final result may use a later
+  /// guess, but only when the best one is not a command and that one is.
+  void hear(List<String> guesses, {required bool isFinal}) {
+    final options = [for (final guess in guesses) guess.trim()]..removeWhere((guess) => guess.isEmpty);
+    if (options.isNotEmpty) {
+      final best = options.first;
+      if (_current.isNotEmpty && _startsAgain(_current, best)) {
+        _earlier = _join(_earlier, _current);
+      }
+      // Some phones repeat the whole sentence in the last result.
+      if (_earlier.isNotEmpty && _letters(best).startsWith(_letters(_earlier))) _earlier = '';
+      final before = _join(_finished, _earlier);
+      _current = !isFinal
+          ? best
+          : options.firstWhere(
+              (option) => parseVoiceCommand(_join(before, option)).intent != VoiceIntent.unclear,
+              orElse: () => best,
+            );
+      _changedAt = _now();
+    }
+    if (!isFinal) return;
+    _finished = text;
+    _earlier = '';
+    _current = '';
+    _changedAt = null;
+  }
+
+  bool _startsAgain(String before, String after) {
+    final a = _words(before), b = _words(after);
+    for (var i = 0; i < a.length && i < b.length; i++) {
+      if (a[i] == b[i]) return false;
+    }
+    final x = _letters(before), y = _letters(after);
+    if (x.isEmpty || y.isEmpty) return false;
+    // "stockpick" and "stock pick", or "at five" and "add five".
+    if (voiceDistance(x, y) * 3 <= (x.length > y.length ? x.length : y.length)) return false;
+    final paused = _changedAt != null && _now().difference(_changedAt!) >= pause;
+    return paused || b.length < a.length;
+  }
+
+  static List<String> _words(String text) => normalizeVoice(text).split(' ');
+  static String _letters(String text) => text.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+  static String _join(String a, String b) => a.isEmpty ? b : (b.isEmpty ? a : '$a $b');
+}
+
+/// How long to keep listening once the phone thinks someone has stopped.
+/// Zero when nothing said next could change the command.
+Duration voiceWaitAfter(String text) {
+  final command = parseVoiceCommand(text);
+  return switch (command.intent) {
+    VoiceIntent.unclear => const Duration(seconds: 4),
+    VoiceIntent.create when command.target.isEmpty => const Duration(milliseconds: 1500),
+    VoiceIntent.navigate || VoiceIntent.create || VoiceIntent.back || VoiceIntent.save || VoiceIntent.approve ||
+    VoiceIntent.complete || VoiceIntent.deleteDocument || VoiceIntent.updateStock || VoiceIntent.undo ||
+    VoiceIntent.cancel || VoiceIntent.help => Duration.zero,
+    // An item name or a number may still be going on.
+    _ => const Duration(milliseconds: 1500),
+  };
+}
