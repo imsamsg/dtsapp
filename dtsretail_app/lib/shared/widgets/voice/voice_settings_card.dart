@@ -27,6 +27,17 @@ class VoiceSettingsCard extends ConsumerWidget {
       ),
       if (settings.enabled) ...[
         const Divider(height: 1),
+        ListTile(
+          title: const Text('Accent'),
+          subtitle: const Text('The kind of English voice listens for.'),
+          trailing: DropdownButton<String>(
+            key: const Key('voice_accent'),
+            value: settings.accent, underline: const SizedBox.shrink(),
+            items: [for (final MapEntry(:key, :value) in voiceAccents.entries)
+              DropdownMenuItem(value: key, child: Text(value))],
+            onChanged: (v) => controller.update(settings.copyWith(accent: v)),
+          ),
+        ),
         SwitchListTile(title: const Text('Spoken responses'), value: settings.spoken,
             onChanged: (v) => controller.update(settings.copyWith(spoken: v))),
         SwitchListTile(title: const Text('Conversation mode'), subtitle: const Text('Listen again after a spoken response.'),

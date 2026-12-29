@@ -92,8 +92,45 @@ double? parseVoiceNumber(String raw, {bool money = false}) {
   return (total + chunk).toDouble();
 }
 
+/// Phones often hear "stock pic" for "stock pick", more so with an accent. Only
+/// a whole document name after a command word is corrected, never an item name.
+final _documentHeard = RegExp(
+    r'^((?:open|go to|show|create|new|start|save|approve|delete)(?: (?:a|the|this|new))* )?'
+    r'(?:stock|stocks|stop|stuck|stalk|stork|star|start|stark|talk|dock) ?'
+    r'(?:(pick|picks|pic|pics|picking|pig|pigs|peak|peek|pit|big|bic|pink|pique|pictures?|tick)|'
+    r'(count|counts|counting|counter|account|accounts|cound|cont|cow|town|mount))$');
+
+String _correctDocument(String s) => s.replaceFirstMapped(
+    _documentHeard, (m) => '${m[1] ?? ''}stock ${m[2] != null ? 'pick' : 'count'}');
+
+const _heardNumbers = {
+  'to': 'two', 'too': 'two', 'for': 'four', 'fore': 'four', 'tree': 'three',
+  'won': 'one', 'ate': 'eight', 'sick': 'six', 'sicks': 'six', 'fife': 'five', 'nein': 'nine',
+};
+
+/// Also the start of item names ("add free gift"), so only corrected at the end.
+const _heardLastNumbers = {..._heardNumbers, 'free': 'three', 'tan': 'ten'};
+
+/// Second reading of a sentence that made no sense as heard. Numbers are only
+/// corrected where the command needs one.
+String _correctCommand(String s) {
+  return s
+      .replaceFirst(RegExp(r'^(?:and do|on do|undue|undo it)$'), 'undo')
+      .replaceFirst(RegExp(r'^(?:oppen|opening|hoping|open up) '), 'open ')
+      .replaceFirst(RegExp(r'^safe(?= |$)'), 'save')
+      .replaceFirst(RegExp(r'^(?:at|had|ad|ed|app|and|adding|added) '), 'add ')
+      .replaceAll(RegExp(r'\b(?:quality|quantities|quantify|quan)\b'), 'quantity')
+      .replaceFirstMapped(RegExp(r'^add (\w+)(?= .)'), (m) => 'add ${_heardNumbers[m[1]] ?? m[1]}')
+      .replaceFirstMapped(RegExp(r'\b((?:quantity|qty)(?: to)?|by|to) (\w+)$'), (m) => '${m[1]} ${_heardLastNumbers[m[2]] ?? m[2]}');
+}
+
 VoiceCommand parseVoiceCommand(String spoken) {
-  final s = normalizeVoice(spoken).replaceFirst(RegExp(r'^(?:hey bnext[, ]+|please )'), '');
+  final s = _correctDocument(normalizeVoice(spoken).replaceFirst(RegExp(r'^(?:hey bnext[, ]+|please )'), ''));
+  final command = _parse(s);
+  return command.intent == VoiceIntent.unclear ? _parse(_correctDocument(_correctCommand(s))) : command;
+}
+
+VoiceCommand _parse(String s) {
   const unclear = VoiceCommand(VoiceIntent.unclear);
   if (s.isEmpty) return unclear;
   if (const ['cancel', 'stop', 'never mind'].contains(s)) return const VoiceCommand(VoiceIntent.cancel);
@@ -115,6 +152,8 @@ VoiceCommand parseVoiceCommand(String spoken) {
   if (nav != null && voiceRoutes.containsKey(nav[1])) {
     return VoiceCommand(VoiceIntent.navigate, target: voiceRoutes[nav[1]]!);
   }
+  // The first word is often lost, so a page's name alone opens it.
+  if (voiceRoutes.containsKey(s)) return VoiceCommand(VoiceIntent.navigate, target: voiceRoutes[s]!);
   final create = RegExp(r'^(?:create|new|start)(?: a)?(?: new)? (stock pick|stock count)$').firstMatch(s);
   if (create != null) return VoiceCommand(VoiceIntent.create, target: voiceRoutes[create[1]]!);
   if (s == 'create new' || s == 'create' || s == 'new') return const VoiceCommand(VoiceIntent.create);

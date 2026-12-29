@@ -84,7 +84,11 @@ class _VoiceHostState extends ConsumerState<VoiceHost> with WidgetsBindingObserv
         final pathAtCapture = widget.currentPath;
         final transcript = await showModalBottomSheet<String>(
           context: context, isScrollControlled: true, useRootNavigator: true,
-          builder: (_) => VoiceCaptureSheet(speech: speech),
+          builder: (_) => VoiceCaptureSheet(
+            speech: speech, accent: ref.read(voiceSettingsProvider).accent,
+            onAccentChanged: (accent) => ref.read(voiceSettingsProvider.notifier)
+                .update(ref.read(voiceSettingsProvider).copyWith(accent: accent)),
+          ),
         );
         // Finish native cancellation before preparing the next capture.
         await speech.cancel();
