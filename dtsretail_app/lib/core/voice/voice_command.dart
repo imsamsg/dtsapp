@@ -17,6 +17,7 @@ class VoiceCommand {
 const voiceRoutes = <String, String>{
   'bnext': '/dashboard', 'home': '/dashboard', 'dashboard': '/dashboard', 'overview': '/dashboard',
   'products': '/products', 'product search': '/products', 'product': '/products',
+  'stock balance': '/stock-balance', 'stock balances': '/stock-balance',
   'stock pick': '/stock-picks', 'stock picks': '/stock-picks',
   'stock count': '/stock-counts', 'stock counts': '/stock-counts',
   'purchase receiving': '/receive', 'purchase receive': '/receive',

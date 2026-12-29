@@ -68,6 +68,7 @@ class _Menu extends ConsumerWidget {
   static const _pages = [
     (Icons.grid_view_rounded, 'Overview', '/dashboard'),
     (Icons.inventory_2_outlined, 'Products', '/products'),
+    (Icons.warehouse_outlined, 'Stock balance', '/stock-balance'),
     (Icons.fact_check_outlined, 'Stock counts', '/stock-counts'),
     (Icons.move_to_inbox_outlined, 'Purchase receive', '/receive'),
     (Icons.local_shipping_outlined, 'Stock picks', '/stock-picks'),
