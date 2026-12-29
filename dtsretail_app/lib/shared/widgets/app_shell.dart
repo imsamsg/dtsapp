@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'app_drawer.dart';
+import 'voice/voice_host.dart';
 
 /// Keeps the side menu beside every screen on tablets. Phones get the screen
 /// alone and open the menu as a drawer.
@@ -14,8 +15,7 @@ class AppShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!hasRoom(MediaQuery.sizeOf(context))) return child;
-    return Row(
+    final content = !hasRoom(MediaQuery.sizeOf(context)) ? child : Row(
       children: [
         AppSideMenu(currentPath: currentPath),
         Expanded(
@@ -27,6 +27,7 @@ class AppShell extends StatelessWidget {
         ),
       ],
     );
+    return VoiceHost(currentPath: currentPath, child: content);
   }
 }
 

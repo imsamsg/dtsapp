@@ -1,6 +1,9 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/voice/voice_command.dart';
+import '../../../../core/voice/voice_context.dart';
+import '../../../../core/voice/voice_match.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import '../../../../app/theme/app_theme.dart';
@@ -347,10 +350,45 @@ class _EditFormState extends ConsumerState<_EditForm> {
     // The rate can arrive after the price was changed.
     ref.listen(gstRateProvider(_product.companyId), (_, _) => _fillPriceWithoutGst());
     final gstRate = _product.isTaxable ? ref.watch(gstRateProvider(_product.companyId)).valueOrNull : 0.0;
-    return switch (widget.section) {
-      null => _page(gstRate),
-      final section => _panel(section, gstRate),
-    };
+    return VoiceContextScope(
+      handler: _handleVoice,
+      child: switch (widget.section) {
+        null => _page(gstRate),
+        final section => _panel(section, gstRate),
+      },
+    );
+  }
+
+  Future<String> _handleVoice(VoiceCommand command, VoiceGuard valid) async {
+    bool ready() {
+      if (!mounted || !valid() || _saving) return false;
+      final auth = ref.read(authStateProvider);
+      return auth is AuthAuthenticated && auth.session.companyId == _product.companyId;
+    }
+    if (!ready()) return 'Product is not editable.';
+    if (command.intent == VoiceIntent.save) {
+      if (!await confirmVoiceAction(context, 'Save product changes?', _product.productTitle) || !ready()) {
+        return 'Save cancelled.';
+      }
+      await _save();
+      return 'Save request finished. Check the product status.';
+    }
+    if (command.intent != VoiceIntent.setPrice || !_shows(ProductSection.pricing)) {
+      return 'That field is not available on this screen.';
+    }
+    if (command.target.isNotEmpty &&
+        voiceMatchScore(command.target, _product.productTitle, _product.productCode, _product.productBarcode) < 900) {
+      return 'The named product is not the active product. Please speak again.';
+    }
+    final value = command.value!;
+    if ((value * 100 - (value * 100).round()).abs() > .000001 || _gstRate == null) {
+      return 'A price with two decimal places and a known GST rate is required.';
+    }
+    final text = value.toStringAsFixed(2);
+    if (!await confirmVoiceAction(context, 'Change selling price?', '${_product.productTitle} · $text including GST') ||
+        !ready()) return 'Price change cancelled.';
+    setState(() => _fields['productPriceWgst']!.$2.text = text);
+    return 'Selling price populated. Save to apply the change.';
   }
 
   Widget _page(double? gstRate) {

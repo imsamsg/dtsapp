@@ -14,6 +14,7 @@ import '../../../../shared/widgets/grouped_list.dart';
 import '../../../../shared/widgets/panel_columns.dart';
 import '../../../../shared/widgets/warehouse_picker_sheet.dart';
 import '../widgets/profile_card.dart';
+import '../../../../shared/widgets/voice/voice_settings_card.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
 import '../../../authentication/presentation/providers/biometric_sign_in_provider.dart';
 import '../../../authentication/presentation/widgets/biometric_sign_in_card.dart';
@@ -46,6 +47,7 @@ class SettingsPage extends ConsumerWidget {
             gap: 16,
             left: [
               if (session != null) ProfileCard(session: session),
+              if (session != null) const _Section(title: 'Voice assistant', children: [VoiceSettingsCard()]),
               _Section(
                 title: 'Display',
                 children: [
