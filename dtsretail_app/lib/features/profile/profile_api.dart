@@ -218,8 +218,12 @@ String? _loginId(Ref ref) {
   return auth is AuthAuthenticated ? auth.session.loginId : null;
 }
 
+/// Roles and permissions belong to a company, so this reloads after a switch.
 final myProfileProvider = FutureProvider.autoDispose<MyProfile?>((ref) {
-  if (_loginId(ref) == null) return null;
+  final company = ref.watch(
+    authStateProvider.select((auth) => auth is AuthAuthenticated ? auth.session.companyId : null),
+  );
+  if (_loginId(ref) == null || company == null) return null;
   return ref.watch(profileApiProvider).profile();
 });
 
