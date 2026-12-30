@@ -113,4 +113,35 @@ void main() {
     await pumpSettings(tester, canSwitch: true);
     expect(find.text('Switch company'), findsOneWidget);
   });
+
+  testWidgets('the log out button in the top bar asks first', (tester) async {
+    SharedPreferences.setMockInitialValues({'guided_tour_done_v1': true, 'bnext.voice.SAM.guide_v1': true});
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 1600);
+    addTearDown(tester.view.reset);
+    final auth = _Auth();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authStateProvider.overrideWith((ref) => auth),
+          warehousesProvider.overrideWith((ref, companyId) async => const []),
+          canSwitchCompanyProvider.overrideWithValue(true),
+        ],
+        child: const MaterialApp(home: SettingsPage()),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byKey(const Key('header_logout')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(auth.loggedOut, isFalse);
+
+    await tester.tap(find.byKey(const Key('header_logout')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('header_logout_confirm')));
+    await tester.pumpAndSettle();
+    expect(auth.loggedOut, isTrue);
+  });
 }

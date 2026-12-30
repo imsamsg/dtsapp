@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:speech_to_text/speech_to_text.dart';
@@ -51,23 +52,11 @@ class VoiceSpeech {
       }
     }
     if (!_initialized || generation != _generation) return false;
-    // Native locale IDs differ by platform (en_SG vs en-SG). Use the
-    // recognizer's advertised identifier when possible.
-    var locale = accent;
-    if (accent.isNotEmpty) {
-      try {
-        final available = await _speech.locales();
-        final normalized = accent.toLowerCase().replaceAll('_', '-');
-        for (final option in available) {
-          if (option.localeId.toLowerCase().replaceAll('_', '-') == normalized) {
-            locale = option.localeId;
-            break;
-          }
-        }
-      } catch (_) {
-        // Some native recognizers cannot enumerate installed locales.
-      }
-    }
+    // Android takes the accent as it is. Only iPhone names locales its own
+    // way (en_SG), so only there is the list asked for.
+    final locale = defaultTargetPlatform == TargetPlatform.iOS
+        ? await voiceLocaleFor(accent, () async => [for (final l in await _speech.locales()) l.localeId])
+        : accent;
     if (generation != _generation) return false;
     await _speech.listen(
       onResult: (r) {
@@ -103,6 +92,24 @@ class VoiceSpeech {
     await _tts.setSpeechRate(.46);
     await _tts.speak(text);
   }
+}
+
+/// The recognizer's own name for [accent], or [accent] when the list is not
+/// there in time. On some Android phones the list never answers, which once
+/// left voice waiting before it started to listen.
+Future<String> voiceLocaleFor(String accent, Future<List<String>> Function() localeIds,
+    {Duration timeout = const Duration(milliseconds: 1200)}) async {
+  if (accent.isEmpty) return accent;
+  try {
+    final available = await localeIds().timeout(timeout);
+    final normalized = accent.toLowerCase().replaceAll('_', '-');
+    for (final id in available) {
+      if (id.toLowerCase().replaceAll('_', '-') == normalized) return id;
+    }
+  } catch (_) {
+    // Not listed in time, or the recognizer cannot list locales.
+  }
+  return accent;
 }
 
 final voiceSpeechProvider = Provider<VoiceSpeech>((ref) {

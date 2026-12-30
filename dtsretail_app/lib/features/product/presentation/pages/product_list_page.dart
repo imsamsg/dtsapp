@@ -18,6 +18,7 @@ import '../../domain/entities/product_filter.dart';
 import '../providers/product_list_notifier.dart';
 import '../widgets/product_card.dart';
 import '../widgets/product_filter_option_sheet.dart';
+import 'product_filter_page.dart';
 import '../widgets/product_detail_view.dart';
 import '../widgets/product_row.dart';
 
@@ -169,7 +170,7 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
 
   Future<void> _openFilters() async {
     final company = _companyId();
-    final filter = await context.push<ProductFilter>('/products/filter', extra: _filter ?? const ProductFilter());
+    final filter = await showProductFilterPanel(context, initial: _filter ?? const ProductFilter());
     if (filter != null && mounted && company == _companyId()) _applyFilter(filter);
   }
 

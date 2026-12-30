@@ -165,9 +165,15 @@ class ServerStatusIndicator extends ConsumerWidget {
             decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
           const SizedBox(width: 6),
-          Text(
-            state.label,
-            style: TextStyle(color: context.tokens.muted, fontSize: 12, fontWeight: FontWeight.w600),
+          // Only the dot is left when the header is tight.
+          Flexible(
+            child: Text(
+              state.label,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.fade,
+              style: TextStyle(color: context.tokens.muted, fontSize: 12, fontWeight: FontWeight.w600),
+            ),
           ),
         ],
       ),
