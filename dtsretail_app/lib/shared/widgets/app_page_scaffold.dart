@@ -5,7 +5,6 @@ import '../../app/theme/app_theme.dart';
 import '../../features/authentication/presentation/providers/auth_providers.dart';
 import '../../features/guided_tour/tour_targets.dart';
 import '../../features/profile/user_avatar.dart';
-import '../../features/server_status/server_status_banner.dart';
 import '../warehouse/current_warehouse.dart';
 import '../warehouse/warehouse_providers.dart';
 import 'app_bottom_navigation.dart';
@@ -13,6 +12,7 @@ import 'app_components.dart';
 import 'app_drawer.dart';
 import 'app_shell.dart';
 import 'company_switcher_sheet.dart';
+import 'log_out.dart';
 import 'warehouse_picker_sheet.dart';
 
 /// Icon button in the header (Menu, Alerts, Edit, ...). The label is its
@@ -230,7 +230,7 @@ class _HeaderBar extends StatelessWidget {
             if (status case final status?) Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: status),
             for (final action in trailing) _ActionButton(action: action),
             if (showAvatar) const HeaderLogoutButton(),
-            if (showAvatar) const HeaderAvatar(),
+            if (showAvatar) const TourTarget(id: TourTargetId.serverStatus, child: HeaderAvatar()),
           ],
         ),
       ),
@@ -238,27 +238,18 @@ class _HeaderBar extends StatelessWidget {
   }
 }
 
-/// Company, warehouse and server status, each on the one line.
+/// Company and warehouse on the one line. The server status is the dot on
+/// the avatar and, with the app version, at the foot of the menu.
 class _Workspace extends StatelessWidget {
   const _Workspace();
 
   @override
-  Widget build(BuildContext context) => const Row(
-    children: [
-      // The warehouse keeps most of the room; the status can shrink to its dot.
-      Flexible(
-        flex: 3,
-        child: TourTarget(
-          id: TourTargetId.workspace,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [_CompanyChip(), Flexible(child: _WarehouseStrip())],
-          ),
-        ),
-      ),
-      SizedBox(width: 8),
-      Flexible(child: TourTarget(id: TourTargetId.serverStatus, child: ServerStatusIndicator())),
-    ],
+  Widget build(BuildContext context) => const TourTarget(
+    id: TourTargetId.workspace,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [_CompanyChip(), Flexible(child: _WarehouseStrip())],
+    ),
   );
 }
 
@@ -276,24 +267,7 @@ class HeaderLogoutButton extends ConsumerWidget {
       tooltip: 'Log out',
       constraints: const BoxConstraints.tightFor(width: 44, height: 48),
       icon: Icon(Icons.logout_rounded, size: 22, color: context.tokens.text),
-      onPressed: () async {
-        final sure = await showDialog<bool>(
-          context: context,
-          builder: (dialog) => AlertDialog(
-            title: const Text('Log out?'),
-            content: const Text('You will need to sign in again to use the app.'),
-            actions: [
-              TextButton(onPressed: () => Navigator.of(dialog).pop(false), child: const Text('Cancel')),
-              FilledButton(
-                key: const Key('header_logout_confirm'),
-                onPressed: () => Navigator.of(dialog).pop(true),
-                child: const Text('Log out'),
-              ),
-            ],
-          ),
-        );
-        if (sure == true) await ref.read(authStateProvider.notifier).logout();
-      },
+      onPressed: () => confirmLogOut(context, ref),
     );
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../app/theme/app_theme.dart';
+import 'voice/dictation_button.dart';
 
 enum AppTone { neutral, info, success, warning, danger, nett }
 
@@ -265,20 +266,41 @@ class AppSearchField extends StatelessWidget {
       decoration: InputDecoration(
         hintText: hint,
         prefixIcon: Icon(Icons.search_rounded, color: t.muted),
-        suffixIcon: onClear != null
-            ? IconButton(
-                tooltip: 'Clear search',
-                icon: Icon(Icons.close_rounded, color: t.primary),
-                onPressed: onClear,
-              )
-            : onScan != null
-            ? IconButton(
-                tooltip: 'Scan barcode',
-                icon: Icon(Icons.qr_code_scanner_rounded, color: t.primary),
-                onPressed: onScan,
-              )
-            : null,
+        suffixIcon: _suffix(t),
       ),
+    );
+  }
+
+  /// Clear or scan, then the microphone when there is a box to fill.
+  Widget? _suffix(AppTokens t) {
+    final action = onClear != null
+        ? IconButton(
+            tooltip: 'Clear search',
+            icon: Icon(Icons.close_rounded, color: t.primary),
+            onPressed: onClear,
+          )
+        : onScan != null
+        ? IconButton(
+            tooltip: 'Scan barcode',
+            icon: Icon(Icons.qr_code_scanner_rounded, color: t.primary),
+            onPressed: onScan,
+          )
+        : null;
+    final box = controller;
+    if (box == null) return action;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ?action,
+        DictationButton(
+          controller: box,
+          onHeard: (words) {
+            onChanged?.call(words);
+            onSubmitted?.call(words);
+          },
+        ),
+        const SizedBox(width: 4),
+      ],
     );
   }
 }

@@ -26,7 +26,7 @@ const tourSteps = [
   TourStep(
     TourTargetId.serverStatus,
     'Server status',
-    'Green means you are connected. If the server is down, a red banner tells you and the app keeps retrying.',
+    'A green dot on your picture means you are connected; red means the server is down and the app keeps retrying. The menu shows it too.',
   ),
   TourStep(
     TourTargetId.alerts,
