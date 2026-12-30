@@ -23,6 +23,9 @@ class _FakeFilterDatasource extends ProductFilterRemoteDatasource {
   Future<ProductSearchResult> search({
     required String companyId,
     required ProductFilter filter,
+    String keyword = '',
+    String? productType,
+    bool? inStock,
     int page = 0,
     int size = 20,
     String sortBy = 'productCode',
@@ -39,6 +42,9 @@ class _FakeFilterDatasource extends ProductFilterRemoteDatasource {
     required ProductFilterField field,
     String text = '',
   }) async {
+    if (field == ProductFilterField.productType) {
+      return const [ProductFilterOption(code: 'BOOK', description: 'Book')];
+    }
     return const [ProductFilterOption(code: 'REF', description: 'Reference')];
   }
 }
@@ -98,6 +104,37 @@ Future<void> _open(WidgetTester tester, _FakeFilterDatasource datasource) async 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  testWidgets('Type is search-only and survives clearing advanced filters', (tester) async {
+    final source = _FakeFilterDatasource();
+    await _open(tester, source);
+    expect(find.widgetWithText(InputDecorator, 'Type'), findsNothing);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('search-type')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Book').first);
+    await tester.pumpAndSettle();
+    expect(find.text('1 found'), findsOneWidget);
+    expect(find.byType(InputChip), findsNothing);
+    await tester.tap(find.byKey(const Key('search-stock')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('In Stock').last);
+    await tester.pumpAndSettle();
+    expect(find.byType(InputChip), findsNothing);
+    await tester.tap(find.byTooltip('Filters'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Title'), 'atlas');
+    await tester.tap(find.text('Search'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 filtered'), findsOneWidget);
+    await tester.tap(find.byTooltip('Remove filter'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 found'), findsOneWidget);
+    expect(find.text('Book'), findsWidgets);
+    expect(find.text('In Stock'), findsWidgets);
+    expect(find.byType(InputChip), findsNothing);
+  });
+
   testWidgets('filters by typed and picked fields, then removes them one at a time', (tester) async {
     final datasource = _FakeFilterDatasource();
     await _open(tester, datasource);
@@ -117,7 +154,7 @@ void main() {
       const ProductFilter(matchMode: ProductMatchMode.exact, code: 'B1', options: reference),
     );
     expect(find.text('World atlas'), findsOneWidget);
-    expect(find.text('1 product'), findsOneWidget);
+    expect(find.text('1 filtered'), findsOneWidget);
     expect(find.text('Category: Reference'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Remove filter').first);

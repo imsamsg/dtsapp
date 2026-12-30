@@ -17,6 +17,7 @@ import '../../domain/entities/product.dart';
 import '../../domain/entities/product_filter.dart';
 import '../providers/product_list_notifier.dart';
 import '../widgets/product_card.dart';
+import '../widgets/product_filter_option_sheet.dart';
 import '../widgets/product_detail_view.dart';
 import '../widgets/product_row.dart';
 
@@ -41,6 +42,8 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
   final _scrollController = ScrollController();
   String _submittedQuery = '';
   ProductFilter? _filter;
+  ProductFilterOption? _type;
+  bool? _inStock;
   String _sortBy = 'productCode';
   String _sortDirection = 'asc';
   Timer? _debounce;
@@ -79,7 +82,7 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
     super.dispose();
   }
 
-  bool get _hasSearch => _submittedQuery.isNotEmpty || _filter != null;
+  bool get _hasSearch => _submittedQuery.isNotEmpty || _type != null || _inStock != null || _filter != null;
 
   void _onScroll() {
     if (!_hasSearch) return;
@@ -101,6 +104,8 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
       companyId: companyId,
       searchString: _submittedQuery,
       filter: _filter,
+      productType: _type?.code,
+      inStock: _inStock,
       sortBy: _sortBy,
       sortDirection: _sortDirection,
     );
@@ -113,8 +118,16 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
 
     // Filter choices such as suppliers belong to one company.
     ref.listen(authStateProvider, (previous, next) {
-      if (_filter != null && next is AuthAuthenticated && previous is AuthAuthenticated) {
-        if (next.session.companyId != previous.session.companyId) _applyFilter(null);
+      if (previous is AuthAuthenticated &&
+          (next is! AuthAuthenticated || previous.session.companyId != next.session.companyId)) {
+        _debounce?.cancel();
+        _searchController.clear();
+        setState(() {
+          _filter = null;
+          _type = null;
+          _inStock = null;
+          _submittedQuery = '';
+        });
       }
     });
 
@@ -141,6 +154,7 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
               ],
             ),
           ),
+          if (companyId != null) _parameters(companyId),
           if (_filter != null && _filter!.active.isNotEmpty) _activeFilters(_filter!),
           Expanded(
             child: LayoutBuilder(
@@ -154,19 +168,74 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
   }
 
   Future<void> _openFilters() async {
-    // Carry typed words over as the title, so opening the page keeps them.
-    final typed = _submittedQuery.contains(RegExp('[a-zA-Z]')) ? _submittedQuery : '';
-    final filter = await context.push<ProductFilter>('/products/filter', extra: _filter ?? ProductFilter(title: typed));
-    if (filter != null && mounted) _applyFilter(filter);
+    final company = _companyId();
+    final filter = await context.push<ProductFilter>('/products/filter', extra: _filter ?? const ProductFilter());
+    if (filter != null && mounted && company == _companyId()) _applyFilter(filter);
   }
 
   void _applyFilter(ProductFilter? filter) {
+    _changeSearch(() => _filter = filter == null || filter.active.isEmpty ? null : filter);
+  }
+
+  void _changeSearch(VoidCallback change) {
     _debounce?.cancel();
-    _searchController.clear();
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
     setState(() {
-      _submittedQuery = '';
-      _filter = filter;
+      _submittedQuery = _searchController.text.trim();
+      change();
     });
+  }
+
+  Widget _parameters(String companyId) {
+    final t = context.tokens;
+    Widget field(String name, String value) => Container(
+      constraints: const BoxConstraints(minHeight: 42),
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: t.border)),
+      child: Row(children: [
+        Text(name, style: TextStyle(fontSize: 12, color: t.muted)),
+        const SizedBox(width: 6),
+        Expanded(child: Text(value, textAlign: TextAlign.end, maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: t.primary, fontWeight: FontWeight.w600, fontSize: 13))),
+        Icon(Icons.expand_more_rounded, size: 17, color: t.primary),
+      ]),
+    );
+    final type = InkWell(
+      key: const Key('search-type'),
+      onTap: () async {
+        FocusScope.of(context).unfocus();
+        final choice = await showProductFilterOptions(context, companyId: companyId,
+            field: ProductFilterField.productType, selected: _type);
+        if (mounted && choice != null && _companyId() == companyId) {
+          _changeSearch(() => _type = choice.option);
+        }
+      },
+      child: field('Type', _type?.label ?? 'All'),
+    );
+    const labels = ['All', 'In Stock', 'No Stock'];
+    final index = _inStock == null ? 0 : _inStock! ? 1 : 2;
+    final stock = PopupMenuButton<int>(
+      key: const Key('search-stock'),
+      tooltip: 'Stock availability',
+      initialValue: index,
+      onSelected: (i) => _changeSearch(() => _inStock = i == 0 ? null : i == 1),
+      itemBuilder: (_) => [
+        for (var i = 0; i < labels.length; i++)
+          CheckedPopupMenuItem(value: i, checked: i == index, child: Text(labels[i])),
+      ],
+      child: field('Stock', labels[index]),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: LayoutBuilder(builder: (context, size) {
+        if (size.maxWidth < 290 || MediaQuery.textScalerOf(context).scale(13) > 16) {
+          return Column(children: [type, const SizedBox(height: 6), stock]);
+        }
+        return Row(children: [Expanded(child: type), const SizedBox(width: 8), Expanded(child: stock)]);
+      }),
+    );
   }
 
   Widget _filterButton() {
@@ -203,7 +272,7 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
       children: [
         Expanded(
           child: Text(
-            state.isLoading || state.error != null ? 'Results' : '$total ${total == 1 ? 'product' : 'products'}',
+            state.isLoading || state.error != null ? 'Results' : '$total ${_filter == null ? 'found' : 'filtered'}',
             style: Theme.of(context).textTheme.titleMedium,
           ),
         ),
@@ -259,8 +328,7 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
                 shape: const StadiumBorder(),
                 deleteIcon: Icon(Icons.close_rounded, size: 18, color: t.primary),
                 deleteButtonTooltipMessage: 'Remove filter',
-                // Removing the last one returns to the start, not to every product.
-                onDeleted: () => _applyFilter(entry.without.active.isEmpty ? null : entry.without),
+                onDeleted: () => _applyFilter(entry.without),
               ),
             ),
           if (filter.active.length > 1) TextButton(onPressed: () => _applyFilter(null), child: const Text('Clear all')),
@@ -473,11 +541,11 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
     _debounce?.cancel();
     if (companyId == null) return;
     final text = value.trim();
-    // Clearing an already empty box must not discard the filter.
+    // Keyword edits leave all other criteria in place.
     if (text.isEmpty && _submittedQuery.isEmpty) return;
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
     setState(() {
       _submittedQuery = text;
-      _filter = null;
     });
     if (_submittedQuery.isNotEmpty) {
       ref.read(recentSearchesStorageProvider).whenData((storage) => storage.add('product', _submittedQuery));

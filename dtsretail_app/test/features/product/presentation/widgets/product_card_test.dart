@@ -28,7 +28,9 @@ void main() {
 
     expect(find.text('Test Product'), findsOneWidget);
     expect(find.text('X'), findsOneWidget);
-    expect(find.text('IN STOCK · 10'), findsOneWidget);
+    expect(find.text('Book'), findsOneWidget);
+    expect(find.text('In Stock'), findsOneWidget);
+    expect(find.text('10'), findsOneWidget);
   });
 
   testWidgets('calls onTap when tapped', (tester) async {
@@ -140,6 +142,7 @@ void main() {
         ),
       );
       await tester.pump();
+      expect(find.text('No Stock'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }

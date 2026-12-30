@@ -30,6 +30,18 @@ class _RecordingAdapter implements HttpClientAdapter {
 const _emptyPage = {'content': <Object>[], 'totalElements': 0, 'totalPages': 0};
 
 void main() {
+  test('combines stock, type, keyword and advanced criteria on later pages', () async {
+    final (datasource, adapter) = _datasource(_emptyPage);
+    await datasource.search(companyId: 'BAS', filter: const ProductFilter(minPrice: 5),
+        keyword: 'atlas', productType: 'BOOK', inStock: false, page: 2);
+    expect(adapter.request.path, '/inventory/products/catalog-search');
+    expect(adapter.request.queryParameters, containsPair('searchString', 'atlas'));
+    expect(adapter.request.queryParameters, containsPair('productType', 'BOOK'));
+    expect(adapter.request.queryParameters, containsPair('inStock', false));
+    expect(adapter.request.queryParameters, containsPair('minPrice', 5));
+    expect(adapter.request.queryParameters, containsPair('page', 2));
+  });
+
   test('sends every filled field under the name the server expects', () async {
     final (datasource, adapter) = _datasource(_emptyPage);
     await datasource.search(

@@ -10,6 +10,8 @@ class ProductListQuery {
     required this.searchString,
     this.searchKey = 0,
     this.filter,
+    this.productType,
+    this.inStock,
     this.sortBy = 'productCode',
     this.sortDirection = 'asc',
   });
@@ -18,7 +20,8 @@ class ProductListQuery {
   final String searchString;
   final int searchKey;
 
-  /// When set, the field-by-field search is used instead of [searchString].
+  final String? productType;
+  final bool? inStock;
   final ProductFilter? filter;
   final String sortBy;
   final String sortDirection;
@@ -29,12 +32,14 @@ class ProductListQuery {
       other.companyId == companyId &&
       other.searchString == searchString &&
       other.searchKey == searchKey &&
+      other.productType == productType &&
+      other.inStock == inStock &&
       other.filter == filter &&
       other.sortBy == sortBy &&
       other.sortDirection == sortDirection;
 
   @override
-  int get hashCode => Object.hash(companyId, searchString, searchKey, filter, sortBy, sortDirection);
+  int get hashCode => Object.hash(companyId, searchString, searchKey, productType, inStock, filter, sortBy, sortDirection);
 }
 
 class ProductListState {
@@ -119,10 +124,13 @@ class ProductListNotifier extends StateNotifier<ProductListState> {
   }
 
   Future<ProductSearchResult> _search({required int page}) {
-    if (query.filter case final filter?) {
+    if (query.filter != null || query.productType != null || query.inStock != null) {
       return _ref.read(productFilterDatasourceProvider).search(
         companyId: query.companyId,
-        filter: filter,
+        filter: query.filter ?? const ProductFilter(),
+        keyword: query.searchString,
+        productType: query.productType,
+        inStock: query.inStock,
         page: page,
         size: _pageSize,
         sortBy: query.sortBy,

@@ -16,18 +16,26 @@ class ProductFilterRemoteDatasource {
   Future<ProductSearchResult> search({
     required String companyId,
     required ProductFilter filter,
+    String keyword = '',
+    String? productType,
+    bool? inStock,
     int page = 0,
     int size = 20,
     String sortBy = 'productCode',
     String sortDirection = 'asc',
   }) {
     return guardApiCall(() async {
-      final response = await _dio.get('/inventory/products/advanced-search', queryParameters: {
+      final combined = keyword.isNotEmpty || inStock != null;
+      final endpoint = combined ? 'catalog-search' : 'advanced-search';
+      final response = await _dio.get('/inventory/products/$endpoint', queryParameters: {
+        if (keyword.isNotEmpty) 'searchString': keyword,
+        if (inStock != null) 'inStock': inStock,
         'companyId': companyId,
         'matchMode': filter.matchMode.apiValue,
         if (filter.code.isNotEmpty) 'code': filter.code,
         if (filter.title.isNotEmpty) 'title': filter.title,
         for (final entry in filter.options.entries) entry.key.name: entry.value.code,
+        if (productType != null) 'productType': productType,
         if (filter.nettOnly) 'priceNett': true,
         if (filter.minPrice != null) 'minPrice': filter.minPrice,
         if (filter.maxPrice != null) 'maxPrice': filter.maxPrice,
