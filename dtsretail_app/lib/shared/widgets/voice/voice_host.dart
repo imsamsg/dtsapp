@@ -82,6 +82,7 @@ class _VoiceHostState extends ConsumerState<VoiceHost> with WidgetsBindingObserv
     try {
       while (valid()) {
         final pathAtCapture = widget.currentPath;
+        speech.configureContext(pathAtCapture);
         final transcript = await showModalBottomSheet<String>(
           context: context, isScrollControlled: true, useRootNavigator: true,
           builder: (_) => VoiceCaptureSheet(

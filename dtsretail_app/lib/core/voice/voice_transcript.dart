@@ -21,6 +21,13 @@ class VoiceTranscript {
   String _earlier = '';
   String _current = '';
   DateTime? _changedAt;
+  bool _review = false;
+  List<String> _predictions = const [];
+  List<String> get predictions => _predictions;
+
+  /// A partial hypothesis is display-only until there is a final result.
+  bool get hasUnfinalized => _earlier.isNotEmpty || _current.isNotEmpty;
+  bool get requiresReview => _review;
 
   String get text => _join(_join(_finished, _earlier), _current);
 
@@ -36,15 +43,34 @@ class VoiceTranscript {
       // Some phones repeat the whole sentence in the last result.
       if (_earlier.isNotEmpty && _letters(best).startsWith(_letters(_earlier))) _earlier = '';
       final before = _join(_finished, _earlier);
-      _current = !isFinal
-          ? best
-          : options.firstWhere(
-              (option) => parseVoiceCommand(_join(before, option)).intent != VoiceIntent.unclear,
-              orElse: () => best,
-            );
+      _current = best;
+      if (isFinal) {
+        final parsed = [
+          for (final option in options) parseVoiceCommand(_join(before, option)),
+        ];
+        _predictions = [
+          for (var i = 0; i < options.length; i++)
+            if (parsed[i].intent != VoiceIntent.unclear) _join(before, options[i]),
+        ].toSet().take(3).toList(growable: false);
+        final firstValid = parsed.indexWhere((command) => command.intent != VoiceIntent.unclear);
+        if (firstValid >= 0) {
+          _current = options[firstValid];
+          final selected = parsed[firstValid];
+          // Do not auto-run a lower ranked guess, or two plausible commands
+          // which disagree (especially quantities, prices or item names).
+          if (firstValid != 0 || parsed.any((command) =>
+              command.intent != VoiceIntent.unclear &&
+              (command.intent, command.target, command.value, command.percent) !=
+                  (selected.intent, selected.target, selected.value, selected.percent))) {
+            _review = true;
+          }
+        }
+        // A stitched partial from this recording was never explicitly final.
+        if (_earlier.isNotEmpty) _review = true;
+      }
       _changedAt = _now();
     }
-    if (!isFinal) return;
+    if (!isFinal || options.isEmpty) return;
     _finished = text;
     _earlier = '';
     _current = '';

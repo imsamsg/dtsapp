@@ -31,6 +31,26 @@ void main() {
     expect(parseVoiceCommand('Change rice price to twelve dollars fifty').value, 12.5);
     expect(parseVoiceCommand('Set rice discount to ten percent').percent, true);
   });
+  test('predicts screen vocabulary and formatted quantities', () {
+    expect(voicePredictionPhrases('/stock-picks/new'), contains('change quantity to'));
+    expect(voicePredictionPhrases('/dashboard'), isNot(contains('change quantity to')));
+    expect(parseVoiceCommand('add qty 5 rice').value, 5);
+    expect(parseVoiceCommand('change rice with quantity 10').target, 'rice');
+    expect(parseVoiceNumber('1,250'), 1250);
+    expect(parseVoiceNumber('fifty cents', money: true), .5);
+    expect(parseVoiceNumber('12,50'), isNull);
+    expect(voiceCommandPreview(parseVoiceCommand('add qty 5 rice')), 'Add item · rice · 5');
+  });
+
+  test('product prediction handles pack sizes and minor brand spelling errors', () {
+    expect(voiceMatchScore('basmati rice 5kg', 'Basmati Rice 5 kg', 'B', '456'), 900);
+    expect(voiceMatchScore('basmati rice 5kg', 'Basmati Rice 10 kg', 'B', '456'), 0);
+    final score = voiceMatchScore('basmaty rice', 'Premium Basmati Rice 5kg', 'B', '456');
+    expect(score, greaterThan(600));
+    expect(score, lessThan(900));
+    expect(voiceMatchScore('123 456', 'Rice', 'B', '123456'), 850);
+  });
+
   test('invalid and compound commands fail closed', () {
     for (final text in ['save and approve', 'remove all items', 'add five rice and ten oil',
       'add rice quantity negative two', 'add rice quantity', 'change qty to ten',
