@@ -25,6 +25,64 @@ const voiceRoutes = <String, String>{
   'notifications': '/notifications', 'settings': '/settings', 'profile': '/settings',
 };
 
+/// Screen-specific vocabulary biases supported native recognition engines.
+/// It predicts words, never permissions or an item identity.
+List<String> voicePredictionPhrases(String path) {
+  final phrases = <String>{
+    'BNext', 'open stock pick', 'open stock count', 'create new stock pick',
+    'create new stock count', 'product search', 'stock balance', 'check stock',
+    'check price', 'search for', 'purchase receiving', 'POS shift', 'go back',
+  };
+  if (path.startsWith('/stock-picks/') || path.startsWith('/stock-counts/') ||
+      path.startsWith('/receive')) {
+    phrases.addAll(const [
+      'add quantity', 'change quantity to', 'increase quantity by', 'reduce quantity by',
+      'remove item', 'delete item', 'save document', 'approve document', 'undo last change',
+    ]);
+  }
+  if (path.startsWith('/products')) {
+    phrases.addAll(const ['unit price', 'change price to', 'apply discount', 'update stock']);
+  }
+  return phrases.toList(growable: false);
+}
+
+/// Human-readable prediction for the review screen. Displayed before the
+/// command reaches any contextual handler or confirmation.
+String voiceCommandPreview(VoiceCommand command) {
+  final action = switch (command.intent) {
+    VoiceIntent.navigate => 'Open',
+    VoiceIntent.create => 'Create new',
+    VoiceIntent.back => 'Go back',
+    VoiceIntent.search => 'Search',
+    VoiceIntent.stock => 'Check stock',
+    VoiceIntent.price => 'Check price',
+    VoiceIntent.add => 'Add item',
+    VoiceIntent.setQty => 'Set quantity',
+    VoiceIntent.increaseQty => 'Increase quantity',
+    VoiceIntent.decreaseQty => 'Decrease quantity',
+    VoiceIntent.remove => 'Remove item',
+    VoiceIntent.setPrice => 'Set price',
+    VoiceIntent.setDiscount => 'Set discount',
+    VoiceIntent.clearDiscount => 'Clear discount',
+    VoiceIntent.save => 'Save document',
+    VoiceIntent.approve => 'Approve document',
+    VoiceIntent.complete => 'Complete document',
+    VoiceIntent.deleteDocument => 'Delete document',
+    VoiceIntent.updateStock => 'Update stock',
+    VoiceIntent.undo => 'Undo last change',
+    VoiceIntent.cancel => 'Cancel',
+    VoiceIntent.help => 'Show voice help',
+    VoiceIntent.unclear => 'Not clear. Edit or recapture.',
+  };
+  final target = command.target.startsWith('/') &&
+      (command.intent == VoiceIntent.navigate || command.intent == VoiceIntent.create)
+      ? command.target.substring(1).replaceAll('-', ' ') : command.target;
+  final value = command.value;
+  return [action, if (target.isNotEmpty) target,
+    if (value != null) '${value % 1 == 0 ? value.toStringAsFixed(0) : value}${command.percent ? '%' : ''}',
+  ].join(' · ');
+}
+
 String normalizeVoice(String text) => text.toLowerCase().trim()
     .replaceAll(RegExp(r'\s+'), ' ').replaceAll(RegExp(r'[.!?]+$'), '');
 
@@ -41,6 +99,15 @@ const _small = {
 /// transliterate a product name or remove its digits. Reject malformed numbers.
 double? parseVoiceNumber(String raw, {bool money = false}) {
   var s = normalizeVoice(raw).replaceAll(RegExp(r'^[\$]'), '');
+  // Speech engines sometimes return formatted numeric values rather than
+  // words. Accept thousands separators only in standard three-digit groups.
+  if (RegExp(r'^\d{1,3}(?:,\d{3})+(?:\.\d+)?$').hasMatch(s)) {
+    s = s.replaceAll(',', '');
+  }
+  if (money && RegExp(r'^.+ cents?$').hasMatch(s) && !s.contains('dollar')) {
+    final cents = parseVoiceNumber(s.replaceFirst(RegExp(r' cents?$'), ''));
+    if (cents != null && cents < 100 && cents % 1 == 0) return cents / 100;
+  }
   s = s.replaceAll(RegExp(r'\b(?:singapore dollars?|dollars?|sgd)\b'), ' dollars ')
       .replaceAll(RegExp(r'\s+'), ' ').trim();
   if (money && s.contains('dollars')) {
@@ -173,7 +240,7 @@ VoiceCommand _parse(String s) {
   // Field-first, item-first, and quantity-first forms; no greedy guess on
   // compound instructions or unlabeled numbers embedded in an item name.
   final patterns = <(VoiceIntent, RegExp, int, int)>[
-    (VoiceIntent.setQty, RegExp(r'^(?:change|set) (.+?) (?:quantity|qty) (?:to )?(.+)$'), 1, 2),
+    (VoiceIntent.setQty, RegExp(r'^(?:change|set) (.+?) (?:with )?(?:quantity|qty) (?:to )?(.+)$'), 1, 2),
     (VoiceIntent.setQty, RegExp(r'^(?:change |set )?(?:quantity|qty) (?:to )?(.+?) (?:for|of) (.+)$'), 2, 1),
     (VoiceIntent.setPrice, RegExp(r'^(?:change|set) (.+?) (?:unit |selling )?price (?:to )?(.+)$'), 1, 2),
     (VoiceIntent.setPrice, RegExp(r'^(?:change |set )?(?:unit |selling )?price (?:to )?(.+?)(?: (?:for|of) (.+))?$'), 2, 1),
@@ -203,7 +270,7 @@ VoiceCommand _parse(String s) {
     }
   }
   if (s.startsWith('add ') && !s.contains(' and ') && !s.contains(' then ')) {
-    final words = s.substring(4).split(' ');
+    final words = s.substring(4).replaceFirst(RegExp(r'^(?:quantity|qty) '), '').split(' ');
     // Prefer the longest valid numeric prefix; product identifiers remain text.
     for (var i = words.length - 1; i >= 1; i--) {
       final value = parseVoiceNumber(words.take(i).join(' '));

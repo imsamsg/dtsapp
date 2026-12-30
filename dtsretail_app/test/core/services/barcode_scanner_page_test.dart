@@ -64,10 +64,11 @@ void main() {
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    const capture = BarcodeCapture(barcodes: [Barcode(rawValue: '123', format: BarcodeFormat.ean13)]);
-    codes
-      ..add(capture)
-      ..add(capture);
+    const capture = BarcodeCapture(barcodes: [Barcode(rawValue: '1234567890128', format: BarcodeFormat.ean13)]);
+    codes.add(capture);
+    await tester.pump();
+    expect(find.text('Barcode read'), findsNothing);
+    codes.add(capture);
     await tester.pump();
     await tester.pump();
     expect(find.text('Barcode read'), findsOneWidget);
@@ -75,7 +76,7 @@ void main() {
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(scanned, ['123']);
+    expect(scanned, ['1234567890128']);
     expect(find.text('Scan'), findsOneWidget);
     await codes.close();
   });
@@ -109,6 +110,7 @@ void main() {
 
       expect(tester.getSize(find.byType(MobileScanner)), screen);
       expect(tester.getSize(find.byType(ScanFrameOverlay)), screen);
+      expect(tester.widget<MobileScanner>(find.byType(MobileScanner)).scanWindow, scanFrameRect(screen));
       expect(tester.getCenter(find.byTooltip('Close scanner')).dy, lessThan(80));
       expect(tester.takeException(), isNull);
     });

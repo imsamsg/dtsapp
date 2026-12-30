@@ -99,10 +99,34 @@ Future<T?> chooseVoiceMatch<T>(BuildContext context, List<T> ranked, String quer
 }
 
 Future<List<Product>> voiceProducts(WidgetRef ref, String company, String query) async {
-  final result = await ref.read(searchProductsUsecaseProvider)(
-      companyId: company, searchString: query, size: 50);
-  return rankVoiceMatches(result.items.where((p) => p.companyId == company), query,
+  final search = ref.read(searchProductsUsecaseProvider);
+  final candidates = <(String, String), Product>{};
+  Future<void> collect(String term) async {
+    final result = await search(companyId: company, searchString: term, size: 50);
+    for (final p in result.items.where((p) => p.companyId == company)) {
+      candidates[(p.productTypeCode, p.productCode)] = p;
+    }
+  }
+
+  List<Product> rank() => rankVoiceMatches(candidates.values, query,
       title: (p) => p.productTitle, code: (p) => p.productCode, barcode: (p) => p.productBarcode);
+  await collect(query);
+  final initial = rank();
+  if (initial.isNotEmpty) return initial;
+  // The server may require a literal substring. Only broaden an unsuccessful
+  // search, using up to two meaningful words rather than fetching the catalog.
+  final terms = query.toLowerCase().split(RegExp(r'[^a-z0-9]+'))
+      .where((word) => word.length >= 4 && word != query.toLowerCase() &&
+          !const {'item', 'product', 'please', 'with'}.contains(word)).toSet().toList()
+    ..sort((a, b) => b.length.compareTo(a.length));
+  for (final term in terms.take(2)) {
+    try {
+      await collect(term);
+    } catch (_) {
+      // Keep any results already retrieved if a fallback request fails.
+    }
+  }
+  return rank();
 }
 
 Future<Product?> chooseVoiceProduct(BuildContext context, List<Product> products, String query) =>

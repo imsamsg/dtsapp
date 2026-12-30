@@ -38,6 +38,19 @@ void main() {
     expect((VoiceTranscript()..hear(['add five rice', 'add nine rice'], isFinal: true)).text, 'add five rice');
   });
 
+  test('conflicting or lower-ranked predictions require review', () {
+    final different = VoiceTranscript()..hear(['add five rice', 'add nine rice'], isFinal: true);
+    expect(different.text, 'add five rice');
+    expect(different.requiresReview, isTrue);
+    final fallback = VoiceTranscript()..hear(['unintelligible', 'open stock pick'], isFinal: true);
+    expect(fallback.requiresReview, isTrue);
+    final same = VoiceTranscript()..hear(['add 5 rice', 'add five rice'], isFinal: true);
+    expect(same.requiresReview, isFalse);
+    final partial = VoiceTranscript()..hear(['add five rice'], isFinal: false);
+    partial.hear([], isFinal: true);
+    expect(partial.hasUnfinalized, isTrue);
+  });
+
   test('understands misheard command words', () {
     for (final (said, intent, target, value) in [
       ('open stock pic', VoiceIntent.navigate, '/stock-picks', null),

@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../../core/voice/voice_settings.dart';
+import '../../../core/voice/voice_command.dart';
 import '../../../core/voice/voice_speech.dart';
 import '../../../core/voice/voice_transcript.dart';
 
@@ -27,6 +29,7 @@ class _VoiceCaptureSheetState extends State<VoiceCaptureSheet> with WidgetsBindi
   int _run = 0;
   bool _listening = false;
   bool _finished = false;
+  bool _reviewing = false;
 
   /// The user tapped "Finish speaking": take the next result as it is.
   bool _ending = false;
@@ -43,7 +46,7 @@ class _VoiceCaptureSheetState extends State<VoiceCaptureSheet> with WidgetsBindi
   /// Listens for a sentence, or with [more] for the rest of one: the command
   /// runs when nothing else is heard for that long.
   Future<void> _listen({Duration? more}) async {
-    if (!mounted || _finished) return;
+    if (!mounted || _finished || _reviewing) return;
     final run = ++_run;
     bool current() => mounted && !_finished && run == _run;
     _wait?.cancel();
@@ -60,7 +63,13 @@ class _VoiceCaptureSheetState extends State<VoiceCaptureSheet> with WidgetsBindi
           if (isFinal) _onPause(text);
         },
         onLevel: (value) {
-          if (current()) setState(() => _level = value.isFinite ? value : 0);
+          if (current()) {
+            // Android reports approximately 0–10; iOS often uses negative dBFS.
+            final sample = value.isFinite ? (defaultTargetPlatform == TargetPlatform.iOS
+                ? ((value + 60) / 50).clamp(0.0, 1.0).toDouble()
+                : (value / 10).clamp(0.0, 1.0).toDouble()) : 0.0;
+            setState(() => _level = _level * .35 + sample * .65);
+          }
         },
         onError: (error) {
           if (!current()) return;
@@ -70,43 +79,42 @@ class _VoiceCaptureSheetState extends State<VoiceCaptureSheet> with WidgetsBindi
             // for now and leave the saved choice alone.
             _accent = '';
             unawaited(_listen(more: more));
-          } else if (_heard.text.isNotEmpty || error.contains('no_match') || error.contains('speech_timeout')) {
-            _finish(_heard.text);
+          } else if (error.contains('no_match') || error.contains('speech_timeout')) {
+            _conclude();
           } else {
-            _wait?.cancel();
-            _deadline?.cancel();
-            setState(() { _listening = false; _message = 'Voice unavailable. Type your command or try again.'; });
+            _review('Voice interrupted. Review the command or try again.');
           }
         },
         onDone: () {
           if (!current() || (_wait?.isActive ?? false)) return;
           // The last result can arrive just after the recording ends.
-          _wait = Timer(const Duration(milliseconds: 700), () => _finish(_heard.text));
+          _wait = Timer(const Duration(milliseconds: 700), _conclude);
         },
       );
       if (!current()) return;
-      if (!available && _heard.text.isNotEmpty) return _finish(_heard.text);
+      if (!available) {
+        return _review('Microphone or speech recognition unavailable. Type your command or try again.');
+      }
       setState(() {
         _listening = available;
-        _message = !available
-            ? 'Microphone or speech recognition unavailable. Type your command.'
-            : more == null ? 'Listening…' : 'Keep talking, or wait a moment.';
+        _message = more == null ? 'Listening…' : 'Keep talking, or wait a moment.';
       });
-      if (!available) return;
-      if (more != null) _wait = Timer(more, () => _finish(_heard.text));
-      _deadline ??= Timer(const Duration(seconds: 30), () => _finish(_heard.text));
+      if (more != null && !_heard.hasUnfinalized && !(_wait?.isActive ?? false)) {
+        _wait = Timer(more, _conclude);
+      }
+      _deadline ??= Timer(const Duration(seconds: 30), () => unawaited(_finishSpeaking()));
     } catch (_) {
       if (!current()) return;
-      if (_heard.text.isNotEmpty) return _finish(_heard.text);
-      setState(() { _listening = false; _message = 'Voice unavailable. Type your command.'; });
+      _review('Voice unavailable. Review the command or try again.');
     }
   }
 
   /// The phone stops at a short pause, often in the middle of a sentence.
   void _onPause(String text) {
+    if (_heard.requiresReview || _heard.hasUnfinalized) return _conclude();
     final wait = _ending ? Duration.zero : voiceWaitAfter(text);
     if (wait == Duration.zero) {
-      _finish(text);
+      _conclude();
     } else {
       unawaited(_listen(more: wait));
     }
@@ -115,9 +123,39 @@ class _VoiceCaptureSheetState extends State<VoiceCaptureSheet> with WidgetsBindi
   Future<void> _finishSpeaking() async {
     _ending = true;
     // Paused already: everything said has been heard.
-    if (_wait?.isActive ?? false) return _finish(_heard.text);
-    _wait = Timer(const Duration(milliseconds: 2500), () => _finish(_heard.text));
-    await widget.speech.stop();
+    if (_finished || _reviewing) return;
+    if ((_wait?.isActive ?? false) && !_heard.hasUnfinalized) return _conclude();
+    _wait?.cancel();
+    _wait = Timer(const Duration(milliseconds: 2500), _conclude);
+    try {
+      await widget.speech.stop();
+    } catch (_) {
+      _review('Voice interrupted. Review the command or try again.');
+    }
+  }
+
+  /// Every nonempty recognition is reviewed before dispatch, even when the
+  /// recognizer and prediction engine agree. No timeout can execute a command.
+  void _conclude() {
+    if (_finished || _reviewing || !mounted) return;
+    if (_heard.hasUnfinalized || _heard.requiresReview) {
+      _review('Not clear. Review the command or try again.');
+    } else if (_heard.text.isEmpty) {
+      _finish('');
+    } else {
+      _review('Review the recognized command before proceeding.');
+    }
+  }
+
+  void _review(String message) {
+    if (_finished || _reviewing || !mounted) return;
+    _hold();
+    setState(() {
+      _reviewing = true;
+      _listening = false;
+      _level = 0;
+      _message = message;
+    });
   }
 
   /// Stops listening while the accent menu is open.
@@ -137,6 +175,12 @@ class _VoiceCaptureSheetState extends State<VoiceCaptureSheet> with WidgetsBindi
     _heard = VoiceTranscript();
     _ending = false;
     _text.clear();
+    setState(() {
+      _reviewing = false;
+      _listening = false;
+      _level = 0;
+      _message = 'Starting microphone…';
+    });
     unawaited(_listen());
   }
 
@@ -171,10 +215,16 @@ class _VoiceCaptureSheetState extends State<VoiceCaptureSheet> with WidgetsBindi
     super.dispose();
   }
 
+  void _proceed() {
+    if (_listening || parseVoiceCommand(_text.text).intent == VoiceIntent.unclear) return;
+    _finish(_text.text);
+  }
+
   @override
   Widget build(BuildContext context) {
     final color = Theme.of(context).colorScheme.primary;
-    final amplitude = _listening ? ((_level + 5) / 15).clamp(.08, 1.0).toDouble() : .08;
+    final prediction = parseVoiceCommand(_text.text);
+    final amplitude = _listening ? _level.clamp(.08, 1.0).toDouble() : .08;
     return SafeArea(child: SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(20, 18, 20, MediaQuery.viewInsetsOf(context).bottom + 20),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -198,12 +248,40 @@ class _VoiceCaptureSheetState extends State<VoiceCaptureSheet> with WidgetsBindi
         const SizedBox(height: 16),
         TextField(controller: _text, enabled: !_listening, textInputAction: TextInputAction.go,
             decoration: const InputDecoration(labelText: 'Command', hintText: 'Add five [title or code]'),
-            onSubmitted: _finish),
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) => _proceed()),
         const SizedBox(height: 12),
         if (_listening)
           FilledButton.icon(onPressed: _finishSpeaking, icon: const Icon(Icons.stop_rounded), label: const Text('Finish speaking'))
-        else
-          FilledButton(onPressed: () => _finish(_text.text), child: const Text('Run command')),
+        else ...[
+          if (_reviewing)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.auto_awesome, color: color),
+              title: const Text('Predicted command'),
+              subtitle: Text(voiceCommandPreview(prediction)),
+            ),
+          if (_reviewing && _heard.requiresReview && _heard.predictions.length > 1)
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final option in _heard.predictions)
+                  ChoiceChip(
+                    label: Text(voiceCommandPreview(parseVoiceCommand(option))),
+                    selected: option == _text.text,
+                    onSelected: (_) => setState(() => _text.text = option),
+                  ),
+              ],
+            ),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            OutlinedButton.icon(onPressed: () => _startOver(), icon: const Icon(Icons.refresh), label: const Text('Recapture')),
+            const SizedBox(width: 8),
+            FilledButton.icon(
+              onPressed: prediction.intent == VoiceIntent.unclear ? null : _proceed,
+              icon: const Icon(Icons.check), label: const Text('Proceed'),
+            ),
+          ]),
+        ],
         const SizedBox(height: 4),
         PopupMenuButton<String>(
           key: const Key('voice_sheet_accent'), initialValue: _accent, tooltip: 'Change accent',

@@ -72,12 +72,20 @@ void main() {
     expect(result, isNull);
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
+    expect(result, isNull);
+    expect(find.text('Add item · basmati rice · 5'), findsOneWidget);
+    await tester.tap(find.text('Proceed'));
+    await tester.pumpAndSettle();
     expect(result, 'add five basmati rice');
   });
 
-  testWidgets('runs a complete command straight away', (tester) async {
+  testWidgets('a complete command waits for review', (tester) async {
     await open(tester);
     speech.hear(['open stock pic'], true);
+    await tester.pumpAndSettle();
+    expect(result, isNull);
+    expect(find.text('Open · stock picks'), findsOneWidget);
+    await tester.tap(find.text('Proceed'));
     await tester.pumpAndSettle();
     expect(result, 'open stock pic');
     expect(speech.accents, ['en-SG']);
@@ -88,6 +96,10 @@ void main() {
     speech.hear(['add five rice'], true);
     await tester.pump();
     speech.fail('error_no_match');
+    await tester.pumpAndSettle();
+    expect(result, isNull);
+    expect(find.text('Add item · rice · 5'), findsOneWidget);
+    await tester.tap(find.text('Proceed'));
     await tester.pumpAndSettle();
     expect(result, 'add five rice');
   });
@@ -115,7 +127,44 @@ void main() {
     expect(find.text('Accent: India'), findsOneWidget);
     speech.hear(['undo'], true);
     await tester.pumpAndSettle();
+    expect(result, isNull);
+    await tester.tap(find.text('Proceed'));
+    await tester.pumpAndSettle();
     expect(result, 'undo');
+  });
+
+  testWidgets('conflicting numbers are reviewed and can be recaptured', (tester) async {
+    await open(tester);
+    speech.hear(['add five rice', 'add nine rice'], true);
+    await tester.pumpAndSettle();
+    expect(result, isNull);
+    expect(find.text('Not clear. Review the command or try again.'), findsOneWidget);
+    await tester.tap(find.text('Recapture'));
+    await tester.pumpAndSettle();
+    speech.hear(['add qty 9 rice'], true);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.text('Add item · rice · 9'), findsOneWidget);
+    await tester.tap(find.text('Proceed'));
+    await tester.pumpAndSettle();
+    expect(result, 'add qty 9 rice');
+  });
+
+  testWidgets('a partial result followed by a timeout is never submitted', (tester) async {
+    await open(tester);
+    speech.hear(['change rice quantity to five'], false);
+    speech.done();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(result, isNull);
+    expect(find.text('Not clear. Review the command or try again.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'change rice quantity to nine');
+    await tester.pump();
+    expect(find.text('Set quantity · rice · 9'), findsOneWidget);
+    await tester.tap(find.text('Proceed'));
+    await tester.pumpAndSettle();
+    expect(result, 'change rice quantity to nine');
   });
 
   testWidgets('closes with the accent menu open when the app is left', (tester) async {

@@ -1,8 +1,18 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
-/// Aiming box with a beam that sweeps from top to bottom, drawn over the camera preview. It is a guide
-/// only: a barcode anywhere in the preview is still read.
+/// Shared preview-space geometry: the visible frame and the native scan
+/// window must have exactly the same bounds.
+Rect scanFrameRect(Size size) {
+  final width = math.min(size.width * .86, 460.0);
+  return Rect.fromCenter(
+    center: Offset(size.width / 2, size.height * .47),
+    width: width,
+    height: math.min(width * .72, size.height * .55),
+  );
+}
+
+/// Aiming box with a beam that sweeps from top to bottom over the camera.
 class ScanFrameOverlay extends StatefulWidget {
   const ScanFrameOverlay({super.key, this.found = false});
 
@@ -36,13 +46,7 @@ class _ScanFrameOverlayState extends State<ScanFrameOverlay> with SingleTickerPr
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final size = constraints.biggest;
-        final width = math.min(size.width * .86, 460.0);
-        final box = Rect.fromCenter(
-          center: Offset(size.width / 2, size.height * .47),
-          width: width,
-          height: math.min(width * .72, size.height * .55),
-        );
+        final box = scanFrameRect(constraints.biggest);
         return Stack(
           children: [
             Positioned.fill(
