@@ -135,49 +135,79 @@ class ProductCard extends StatelessWidget {
           alignment: Alignment.topCenter,
         ),
         Positioned(
-          left: 7,
-          right: 7,
-          top: 7,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              if (product.productTypeCode.isNotEmpty)
-                Flexible(child: _CoverPill(product.productTypeCode, color: AppColors.primary, shrink: false))
-              else
-                const SizedBox.shrink(),
-              const SizedBox(width: 6),
-              // Shrinks at large text sizes instead of running off the card.
-              ConstrainedBox(constraints: const BoxConstraints(maxWidth: 112), child: _stockPill()),
-            ],
-          ),
+          left: 7, right: 7, top: 7,
+          child: Row(children: [
+            Expanded(child: Align(alignment: Alignment.centerLeft,
+                child: FittedBox(fit: BoxFit.scaleDown, child: _typePill()))),
+            if (product.isNettPrice) const Padding(padding: EdgeInsets.only(left: 4), child: NettPill()),
+          ]),
         ),
         Positioned(
-          left: 7,
-          bottom: 7,
-          child: Row(
-            children: [
+          left: 7, right: 7, bottom: 7,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (product.status != ProductStatus.active)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
+                    child: ProductBadge(product: product, kind: ProductBadgeKind.status)),
+              ),
+            Row(children: [
               if (product.isOnPromo) const PromoIcon(size: 24),
-              if (product.isOnPromo && product.status != ProductStatus.active) const SizedBox(width: 5),
-              if (product.status != ProductStatus.active)
-                ProductBadge(product: product, kind: ProductBadgeKind.status),
-            ],
-          ),
+              Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight,
+                  child: _stockPill(t))),
+            ]),
+          ]),
         ),
-        if (product.isNettPrice) const Positioned(right: 7, bottom: 7, child: NettPill()),
       ],
     ),
   );
 
-  /// With the quantity, except at zero where the words say it all.
-  Widget _stockPill() {
-    final label = stockLevelLabel(product.stockLevel).toUpperCase();
-    return _CoverPill(
-      product.qtyOnHand == 0 ? label : '$label · ${product.qtyOnHand.toStringAsFixed(0)}',
-      color: switch (product.stockLevel) {
-        StockLevel.inStock => AppColors.success,
-        StockLevel.lowStock => AppColors.warning,
-        StockLevel.outOfStock => AppColors.danger,
-      },
+  static const _shadow = [BoxShadow(color: Color(0x24111638), blurRadius: 5, offset: Offset(0, 2))];
+
+  Widget _typePill() {
+    final code = product.productTypeCode.trim();
+    if (code.isEmpty) return const SizedBox.shrink();
+    final (label, icon) = switch (code.toUpperCase()) {
+      'BOOK' || 'BK' => ('Book', Icons.menu_book_rounded),
+      'MAGAZINE' || 'MAG' || 'MG' => ('Magazine', Icons.newspaper_rounded),
+      _ => (code, Icons.sell_outlined),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(gradient: AppColors.brandGradient,
+          borderRadius: BorderRadius.circular(24), boxShadow: _shadow),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, color: Colors.white, size: 14),
+        const SizedBox(width: 5),
+        Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white)),
+      ]),
+    );
+  }
+
+  Widget _stockPill(AppTokens t) {
+    final qty = product.qtyOnHand;
+    final available = qty > 0;
+    final fg = available ? t.successFg : t.dangerFg;
+    final bg = available ? t.successBg : t.dangerBg;
+    final number = qty == qty.truncateToDouble() ? qty.toStringAsFixed(0) : qty.toString();
+    return Container(
+      padding: EdgeInsets.fromLTRB(9, 4, available ? 4 : 9, 4),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: fg.withValues(alpha: .2)), boxShadow: _shadow),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.circle, size: 7, color: fg),
+        const SizedBox(width: 5),
+        Text(available ? 'In Stock' : 'No Stock',
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: fg)),
+        if (available) ...[
+          const SizedBox(width: 5),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(color: AppColors.success, borderRadius: BorderRadius.circular(20)),
+            child: Text(number, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+          ),
+        ],
+      ]),
     );
   }
 }
@@ -188,35 +218,6 @@ ShapeBorder _boxShape(Color line) => RoundedRectangleBorder(
 );
 
 String _money(double value) => 'S\$ ${value.toStringAsFixed(2)}';
-
-/// White in both themes, as it sits on a picture.
-class _CoverPill extends StatelessWidget {
-  const _CoverPill(this.label, {required this.color, this.shrink = true});
-
-  final String label;
-  final Color color;
-
-  /// Makes a long label smaller; otherwise its end is cut.
-  final bool shrink;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-    decoration: BoxDecoration(
-      color: const Color(0xF2FFFFFF),
-      borderRadius: BorderRadius.circular(AppRadii.small),
-      boxShadow: const [BoxShadow(color: Color(0x26000000), blurRadius: 4, offset: Offset(0, 1))],
-    ),
-    child: shrink ? FittedBox(fit: BoxFit.scaleDown, child: _text()) : _text(),
-  );
-
-  Widget _text() => Text(
-    label,
-    maxLines: 1,
-    overflow: TextOverflow.ellipsis,
-    style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: .3),
-  );
-}
 
 class _CodeRow extends StatelessWidget {
   const _CodeRow({required this.icon, required this.name, required this.value});

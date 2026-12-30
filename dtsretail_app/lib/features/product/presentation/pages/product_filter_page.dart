@@ -53,7 +53,7 @@ class _ProductFilterPageState extends ConsumerState<ProductFilterPage> {
     _minPrice.text = filter.minPrice?.toStringAsFixed(2) ?? '';
     _maxPrice.text = filter.maxPrice?.toStringAsFixed(2) ?? '';
     _matchMode = filter.matchMode;
-    _options = {...filter.options};
+    _options = {...filter.options}..remove(ProductFilterField.productType);
     _nettOnly = filter.nettOnly;
     _shopifyOnly = filter.shopifyOnly;
     _status = filter.status;
@@ -115,7 +115,7 @@ class _ProductFilterPageState extends ConsumerState<ProductFilterPage> {
         onChanged: (index) => setState(() => _matchMode = ProductMatchMode.values[index]),
       ),
       Text('Applies to code and title', style: TextStyle(color: t.muted, fontSize: 12)),
-      _pair(_textField(_code, 'SKU / code'), _picker(ProductFilterField.productType)),
+      _textField(_code, 'SKU / code'),
       _textField(_title, 'Title', hint: 'Book or magazine title'),
     ]);
     final catalogue = _section('Catalogue', [

@@ -77,7 +77,7 @@ class ProductFilter {
     if (code.isNotEmpty) (label: _textLabel('Code', code), without: _copy(code: '')),
     if (title.isNotEmpty) (label: _textLabel('Title', title), without: _copy(title: '')),
     for (final field in ProductFilterField.values)
-      if (options[field] case final option?)
+      if (options[field] case final option? when field != ProductFilterField.productType)
         (label: '${field.label}: ${option.label}', without: _copy(options: {...options}..remove(field))),
     if (minPrice != null || maxPrice != null)
       (
