@@ -79,7 +79,30 @@ void main() {
     expect(result, 'add five basmati rice');
   });
 
-  testWidgets('a complete command waits for review', (tester) async {
+  testWidgets('a split plural opens the intended list without another recording', (tester) async {
+    await open(tester);
+    speech.hear(['open stock pick'], false);
+    await tester.pump();
+    expect(result, isNull);
+    speech.hear(['s'], true);
+    await tester.pumpAndSettle();
+    expect(result, 'open stock pick');
+    expect(speech.accents, ['en-SG']);
+  });
+
+  testWidgets('different stock destinations require selection', (tester) async {
+    await open(tester);
+    speech.hear(['open stock picks', 'open stock count'], true);
+    await tester.pumpAndSettle();
+    expect(result, isNull);
+    await tester.tap(find.text('Open · stock counts'));
+    await tester.pump();
+    await tester.tap(find.text('Proceed'));
+    await tester.pumpAndSettle();
+    expect(result, 'open stock count');
+  });
+
+  testWidgets('a corrected command waits for review', (tester) async {
     await open(tester);
     speech.hear(['open stock pic'], true);
     await tester.pumpAndSettle();

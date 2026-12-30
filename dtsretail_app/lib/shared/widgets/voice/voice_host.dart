@@ -91,8 +91,11 @@ class _VoiceHostState extends ConsumerState<VoiceHost> with WidgetsBindingObserv
                 .update(ref.read(voiceSettingsProvider).copyWith(accent: accent)),
           ),
         );
-        // Finish native cancellation before preparing the next capture.
-        await speech.cancel();
+        // The sheet starts cancellation on exit. Do not block routing on a
+        // second platform call. A retry still waits for native cleanup.
+        if (transcript == null || transcript.trim().isEmpty) {
+          await speech.cancel().catchError((Object _) {});
+        }
         if (!valid() || transcript == null || widget.currentPath != pathAtCapture) break;
         final command = parseVoiceCommand(transcript);
         if (command.intent == VoiceIntent.cancel) break;

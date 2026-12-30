@@ -29,7 +29,7 @@ const voiceRoutes = <String, String>{
 /// It predicts words, never permissions or an item identity.
 List<String> voicePredictionPhrases(String path) {
   final phrases = <String>{
-    'BNext', 'open stock pick', 'open stock count', 'create new stock pick',
+    'BNext', 'open stock pick', 'open stock picks', 'open stock count', 'open stock counts', 'create new stock pick',
     'create new stock count', 'product search', 'stock balance', 'check stock',
     'check price', 'search for', 'purchase receiving', 'POS shift', 'go back',
   };
@@ -192,10 +192,52 @@ String _correctCommand(String s) {
       .replaceFirstMapped(RegExp(r'\b((?:quantity|qty)(?: to)?|by|to) (\w+)$'), (m) => '${m[1]} ${_heardLastNumbers[m[2]] ?? m[2]}');
 }
 
+// Match only complete page names. A detached plural suffix belongs to the
+// document name, never to an arbitrary SKU or product title.
+String? directVoiceRoute(String spoken) {
+  final name = normalizeVoice(spoken)
+      .replaceFirst(RegExp(r'^(?:hey bnext[, ]+|please )'), '')
+      .replaceFirst(RegExp(r'^(?:open|go to|show) (?:the )?'), '')
+      .replaceFirst(RegExp(r' (?:page|screen|please)$'), '')
+      .replaceFirstMapped(RegExp(r'^stock[ -]?(pick|count)(?:[ ’\x27]?s)?$'),
+          (m) => 'stock ' + m[1]!);
+  return voiceRoutes[name];
+}
+
+String _productText(String input) {
+  // Preserve leading zeroes even for long barcodes or grouped dictation.
+  final parts = input.split(RegExp(r'[\s,\-]+'));
+  final digits = StringBuffer();
+  for (final part in parts) {
+    if (RegExp(r'^\d+$').hasMatch(part)) {
+      digits.write(part);
+    } else if (part == 'oh') {
+      digits.write('0');
+    } else if (_small.containsKey(part) && _small[part]! < 10) {
+      digits.write(_small[part]);
+    } else {
+      return input;
+    }
+  }
+  return digits.toString();
+}
+
+final _reserved = RegExp(
+    r'^(?:open|go|show|create|new|start|save|approve|submit|complete|delete|update|change|set|apply|'
+    r'add|remove|increase|decrease|reduce|undo|cancel|stop|check|search|find|quantity|qty|price|discount|'
+    r'please|hey bnext|stock|stocks|back|help)\b');
+
 VoiceCommand parseVoiceCommand(String spoken) {
+  final route = directVoiceRoute(spoken);
+  if (route != null) return VoiceCommand(VoiceIntent.navigate, target: route);
   final s = _correctDocument(normalizeVoice(spoken).replaceFirst(RegExp(r'^(?:hey bnext[, ]+|please )'), ''));
   final command = _parse(s);
-  return command.intent == VoiceIntent.unclear ? _parse(_correctDocument(_correctCommand(s))) : command;
+  if (command.intent != VoiceIntent.unclear) return command;
+  final corrected = _parse(_correctDocument(_correctCommand(s)));
+  if (corrected.intent != VoiceIntent.unclear) return corrected;
+  if (_reserved.hasMatch(s) || s == 's' || s.startsWith('/') ||
+      !RegExp(r'[\p{L}\p{N}]', unicode: true).hasMatch(s)) return command;
+  return VoiceCommand(VoiceIntent.search, target: _productText(s));
 }
 
 VoiceCommand _parse(String s) {
@@ -230,7 +272,8 @@ VoiceCommand _parse(String s) {
   final price = RegExp(r'^(?:check price(?: for| of)?|what is the price of) (.+)$').firstMatch(s);
   if (price != null) return VoiceCommand(VoiceIntent.price, target: price[1]!);
   final search = RegExp(r'^(?:search(?: for)?|find) (.+)$').firstMatch(s);
-  if (search != null) return VoiceCommand(VoiceIntent.search, target: search[1]!);
+  if (s == 'search for') return unclear;
+  if (search != null) return VoiceCommand(VoiceIntent.search, target: _productText(search[1]!));
   final clear = RegExp(r'^remove discount (?:for|from) (.+)$').firstMatch(s);
   if (clear != null) return VoiceCommand(VoiceIntent.clearDiscount, target: clear[1]!);
   final remove = RegExp(r'^(?:remove|delete)(?: item)? (.+)$').firstMatch(s);

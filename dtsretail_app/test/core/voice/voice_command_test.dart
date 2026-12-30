@@ -3,6 +3,30 @@ import 'package:dtsretail_app/core/voice/voice_command.dart';
 import 'package:dtsretail_app/core/voice/voice_match.dart';
 
 void main() {
+  test('stock list commands and split plurals resolve to distinct routes', () {
+    for (final phrase in ['Open Stock Picks', 'Open stock pick s', 'stock-picks', 'stockpick']) {
+      expect(parseVoiceCommand(phrase).target, '/stock-picks', reason: phrase);
+    }
+    for (final phrase in ['Open Stock Count', 'Open stock counts', 'stock count s', 'stockcount']) {
+      expect(parseVoiceCommand(phrase).target, '/stock-counts', reason: phrase);
+    }
+  });
+
+  test('bare titles and codes default to product search, not incomplete actions', () {
+    for (final (spoken, expected) in [
+      ('00 123 456', '00123456'), ('zero zero one two three', '00123'),
+      ('Garden & Home', 'garden & home'), ('BK-042', 'bk-042'), ('7', '7'),
+      ('search for stock count', 'stock count'),
+    ]) {
+      final result = parseVoiceCommand(spoken);
+      expect(result.intent, VoiceIntent.search);
+      expect(result.target, expected);
+    }
+    for (final phrase in ['', 's', 'open stock', 'search for', 'add five', 'approve random item']) {
+      expect(parseVoiceCommand(phrase).intent, VoiceIntent.unclear);
+    }
+  });
+
   test('navigates only registered screens', () {
     expect(parseVoiceCommand('Open stock pick').target, '/stock-picks');
     expect(parseVoiceCommand('Create new stock count').intent, VoiceIntent.create);

@@ -36,6 +36,19 @@ class VoiceTranscript {
   void hear(List<String> guesses, {required bool isFinal}) {
     final options = [for (final guess in guesses) guess.trim()]..removeWhere((guess) => guess.isEmpty);
     if (options.isNotEmpty) {
+      // Some recognizers send only the final plural "s" after the full
+      // partial. Recover only an already recognized stock list destination.
+      final previous = text;
+      if (normalizeVoice(options.first) == 's' &&
+          const {'/stock-picks', '/stock-counts'}.contains(directVoiceRoute(previous))) {
+        options[0] = previous;
+        _finished = _earlier = _current = '';
+      }
+      // Android may repeat the prefix after a short pause between recordings.
+      if (RegExp(r'^(?:open|show|go to)(?: stock)?$').hasMatch(normalizeVoice(_finished)) &&
+          options.every((value) => directVoiceRoute(value) != null)) {
+        _finished = '';
+      }
       final best = options.first;
       if (_current.isNotEmpty && _startsAgain(_current, best)) {
         _earlier = _join(_earlier, _current);
@@ -52,7 +65,13 @@ class VoiceTranscript {
           for (var i = 0; i < options.length; i++)
             if (parsed[i].intent != VoiceIntent.unclear) _join(before, options[i]),
         ].toSet().take(3).toList(growable: false);
-        final firstValid = parsed.indexWhere((command) => command.intent != VoiceIntent.unclear);
+        var firstValid = parsed.indexWhere((command) => command.intent != VoiceIntent.unclear);
+        // A generic title fallback must not hide an explicit destination.
+        if (firstValid >= 0 && parsed[firstValid].intent == VoiceIntent.search &&
+            !RegExp(r'^(search|find) ').hasMatch(normalizeVoice(options[firstValid]))) {
+          final route = parsed.indexWhere((command) => command.intent == VoiceIntent.navigate);
+          if (route >= 0) firstValid = route;
+        }
         if (firstValid >= 0) {
           _current = options[firstValid];
           final selected = parsed[firstValid];
@@ -100,6 +119,7 @@ class VoiceTranscript {
 Duration voiceWaitAfter(String text) {
   final command = parseVoiceCommand(text);
   return switch (command.intent) {
+    VoiceIntent.search => Duration.zero,
     VoiceIntent.unclear => const Duration(seconds: 4),
     VoiceIntent.create when command.target.isEmpty => const Duration(milliseconds: 1500),
     VoiceIntent.navigate || VoiceIntent.create || VoiceIntent.back || VoiceIntent.save || VoiceIntent.approve ||

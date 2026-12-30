@@ -178,6 +178,10 @@ Future<void> _startVoice(WidgetTester tester, _FakeSpeech speech) async {
             ShellRoute(
               builder: (_, state, child) => AppShell(currentPath: state.uri.path, child: child),
               routes: [
+                GoRoute(path: '/stock-picks', builder: (_, _) => const Scaffold(body: Text('Pick destination'))),
+                GoRoute(path: '/stock-counts', builder: (_, _) => const Scaffold(body: Text('Count destination'))),
+                GoRoute(path: '/products', builder: (_, state) =>
+                    Scaffold(body: Text('Query: ${state.uri.queryParameters['barcode']}'))),
                 GoRoute(
                   path: '/',
                   builder: (_, _) => const StockPickFormPage(companyId: 'BAS', branchId: 'BAS1', stockPickId: 'IP001'),
@@ -205,8 +209,11 @@ Future<void> _hold(WidgetTester tester, {Duration held = const Duration(millisec
 Future<void> _say(WidgetTester tester, _FakeSpeech speech, String text) async {
   speech.hear!([text], true);
   await _settle(tester);
-  // Item names wait a moment for more words.
   await _settle(tester);
+  if (find.text('Proceed').evaluate().isNotEmpty) {
+    await tester.tap(find.text('Proceed'));
+    await _settle(tester);
+  }
 }
 
 /// Closes the app and lets the open timers run out.
@@ -268,20 +275,31 @@ void main() {
     await _close(tester);
   });
 
-  testWidgets('closes after a command, and listens again only when it was not understood', (tester) async {
-    final speech = _FakeSpeech();
-    final panel = find.text('Finish speaking');
-    await _startVoice(tester, speech);
-    speech.hear!(['blah blah'], true);
-    await tester.pump(const Duration(seconds: 5));
-    await _settle(tester);
-    expect(find.text('Not clear. Please speak again.'), findsOneWidget);
-    expect(panel, findsOneWidget);
+  for (final (phrase, destination) in [
+    ('Open Stock Picks', 'Pick destination'),
+    ('Open Stock Count', 'Count destination'),
+    ('Open Stock Counts', 'Count destination'),
+    ('00 123 456', 'Query: 00123456'),
+    ('Garden & Home', 'Query: garden & home'),
+  ]) {
+    testWidgets('routes a clear final result immediately: $phrase', (tester) async {
+      final speech = _FakeSpeech();
+      await _startVoice(tester, speech);
+      speech.hear!([phrase], true);
+      await _settle(tester);
+      expect(find.text(destination), findsOneWidget);
+      expect(find.text('Proceed'), findsNothing);
+      await _close(tester);
+    });
+  }
 
-    await _say(tester, speech, 'change basmati rice quantity to ten');
-    expect(_lines(tester), {'Basmati Rice': 10.0});
+  testWidgets('silence retries without searching', (tester) async {
+    final speech = _FakeSpeech();
+    await _startVoice(tester, speech);
+    await tester.pump(const Duration(seconds: 31));
     await tester.pump(const Duration(seconds: 3));
-    expect(panel, findsNothing);
+    await _settle(tester);
+    expect(find.text('Finish speaking'), findsOneWidget);
     await _close(tester);
   });
 
