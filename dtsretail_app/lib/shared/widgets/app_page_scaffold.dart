@@ -229,6 +229,7 @@ class _HeaderBar extends StatelessWidget {
             ),
             if (status case final status?) Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: status),
             for (final action in trailing) _ActionButton(action: action),
+            if (showAvatar) const HeaderLogoutButton(),
             if (showAvatar) const HeaderAvatar(),
           ],
         ),
@@ -244,7 +245,9 @@ class _Workspace extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const Row(
     children: [
+      // The warehouse keeps most of the room; the status can shrink to its dot.
       Flexible(
+        flex: 3,
         child: TourTarget(
           id: TourTargetId.workspace,
           child: Row(
@@ -254,9 +257,45 @@ class _Workspace extends StatelessWidget {
         ),
       ),
       SizedBox(width: 8),
-      TourTarget(id: TourTargetId.serverStatus, child: ServerStatusIndicator()),
+      Flexible(child: TourTarget(id: TourTargetId.serverStatus, child: ServerStatusIndicator())),
     ],
   );
+}
+
+/// Signs out after a quick check, so a stray tap does not end the session.
+class HeaderLogoutButton extends ConsumerWidget {
+  const HeaderLogoutButton({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Same rule as the avatar: a page on its own (as in tests) has no session.
+    if (!ref.exists(authStateProvider)) return const SizedBox.shrink();
+    if (ref.watch(authStateProvider) is! AuthAuthenticated) return const SizedBox.shrink();
+    return IconButton(
+      key: const Key('header_logout'),
+      tooltip: 'Log out',
+      constraints: const BoxConstraints.tightFor(width: 44, height: 48),
+      icon: Icon(Icons.logout_rounded, size: 22, color: context.tokens.text),
+      onPressed: () async {
+        final sure = await showDialog<bool>(
+          context: context,
+          builder: (dialog) => AlertDialog(
+            title: const Text('Log out?'),
+            content: const Text('You will need to sign in again to use the app.'),
+            actions: [
+              TextButton(onPressed: () => Navigator.of(dialog).pop(false), child: const Text('Cancel')),
+              FilledButton(
+                key: const Key('header_logout_confirm'),
+                onPressed: () => Navigator.of(dialog).pop(true),
+                child: const Text('Log out'),
+              ),
+            ],
+          ),
+        );
+        if (sure == true) await ref.read(authStateProvider.notifier).logout();
+      },
+    );
+  }
 }
 
 class _ActionButton extends StatelessWidget {

@@ -99,6 +99,11 @@ Future<void> _open(WidgetTester tester, _FakeFilterDatasource datasource) async 
   await tester.tap(find.byTooltip('Filters'));
   await tester.pumpAndSettle();
   expect(find.text('Filter products'), findsOneWidget);
+  // A panel from the right over 70% of the screen, the list still beside it.
+  final panel = tester.getRect(find.byKey(const Key('filter_panel')));
+  final screen = tester.getRect(find.byType(MaterialApp));
+  expect(panel.right, screen.right);
+  expect(panel.width, moreOrLessEquals(screen.width * .7, epsilon: 1));
 }
 
 void main() {
@@ -108,7 +113,7 @@ void main() {
     final source = _FakeFilterDatasource();
     await _open(tester, source);
     expect(find.widgetWithText(InputDecorator, 'Type'), findsNothing);
-    await tester.tap(find.byTooltip('Back'));
+    await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('search-type')));
     await tester.pumpAndSettle();
@@ -181,10 +186,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.widgetWithText(TextField, 'atlas'), findsNothing);
 
-    await tester.tap(find.byTooltip('Back'));
+    await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
     expect(find.text('World atlas'), findsOneWidget);
     expect(datasource.searches, hasLength(1));
+  });
+
+  testWidgets('tapping beside the panel closes it without searching', (tester) async {
+    final datasource = _FakeFilterDatasource();
+    await _open(tester, datasource);
+    await tester.tapAt(const Offset(20, 300));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('filter_panel')), findsNothing);
+    expect(datasource.searches, isEmpty);
   });
 
   testWidgets('does not search when the lowest price is above the highest', (tester) async {

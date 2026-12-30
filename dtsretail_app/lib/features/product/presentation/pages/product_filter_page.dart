@@ -12,9 +12,13 @@ import '../widgets/product_filter_option_sheet.dart';
 /// Full-screen product filter. Pops with the chosen [ProductFilter] on
 /// Search, or with nothing when the user goes back.
 class ProductFilterPage extends ConsumerStatefulWidget {
-  const ProductFilterPage({super.key, this.initial = const ProductFilter()});
+  const ProductFilterPage({super.key, this.initial = const ProductFilter(), this.panel = false});
 
   final ProductFilter initial;
+
+  /// Shown in the side panel from [showProductFilterPanel], with a close
+  /// button instead of the page header.
+  final bool panel;
 
   @override
   ConsumerState<ProductFilterPage> createState() => _ProductFilterPageState();
@@ -137,43 +141,101 @@ class _ProductFilterPageState extends ConsumerState<ProductFilterPage> {
         onChanged: (index) => setState(() => _status = index == 0 ? null : ProductFilterStatus.values[index - 1]),
       ),
     ]);
+    final bottom = Row(
+      children: [
+        Expanded(
+          flex: 2,
+          // The panel is narrow: the word alone fits there.
+          child: widget.panel
+              ? OutlinedButton(
+                  onPressed: () => setState(() => _load(const ProductFilter())),
+                  child: const Text('Clear'),
+                )
+              : OutlinedButton.icon(
+                  onPressed: () => setState(() => _load(const ProductFilter())),
+                  icon: const Icon(Icons.filter_alt_off_outlined, size: 20),
+                  label: const Text('Clear'),
+                ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          flex: 3,
+          child: FilledButton.icon(
+            onPressed: _search,
+            icon: const Icon(Icons.search_rounded, size: 20),
+            label: const Text('Search'),
+          ),
+        ),
+      ],
+    );
+    final content = ListView(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 20),
+      children: [
+        PanelColumns(
+          gap: 10,
+          left: [findBy, price],
+          right: [catalogue, status],
+          single: [findBy, catalogue, price, status],
+        ),
+      ],
+    );
+    if (widget.panel) return _panel(bottom, content);
     return AppPageScaffold(
       currentPath: '/products',
       title: 'Filter products',
       subtitle: 'Leave a field on Any to ignore it',
       showBack: true,
       showBottomNav: false,
-      bottomBar: Row(
+      bottomBar: bottom,
+      body: content,
+    );
+  }
+
+  Widget _panel(Widget bottom, Widget content) {
+    final t = context.tokens;
+    return Material(
+      color: t.bg,
+      child: SafeArea(
+        left: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              flex: 2,
-              child: OutlinedButton.icon(
-                onPressed: () => setState(() => _load(const ProductFilter())),
-                icon: const Icon(Icons.filter_alt_off_outlined, size: 20),
-                label: const Text('Clear'),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
+              child: Row(
+                children: [
+                  Icon(Icons.tune_rounded, size: 22, color: t.primary),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Filter products', style: Theme.of(context).textTheme.titleLarge),
+                        Text('Leave a field on Any to ignore it', style: TextStyle(color: t.muted, fontSize: 12)),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    key: const Key('filter_panel_close'),
+                    tooltip: 'Close',
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              flex: 3,
-              child: FilledButton.icon(
-                onPressed: _search,
-                icon: const Icon(Icons.search_rounded, size: 20),
-                label: const Text('Search'),
+            Divider(height: 1, color: t.border),
+            Expanded(child: content),
+            Container(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+              decoration: BoxDecoration(
+                color: t.surface,
+                border: Border(top: BorderSide(color: t.border)),
               ),
+              child: bottom,
             ),
           ],
         ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 20),
-        children: [
-          PanelColumns(
-            gap: 10,
-            left: [findBy, price],
-            right: [catalogue, status],
-            single: [findBy, catalogue, price, status],
-          ),
-        ],
       ),
     );
   }
@@ -262,4 +324,42 @@ class _ProductFilterPageState extends ConsumerState<ProductFilterPage> {
       onChanged: (next) => setState(() => assign(next)),
     );
   }
+}
+
+/// Opens the filter as a panel that slides in from the right over 70% of the
+/// screen, with a shadow on its left edge. Returns the filter to search with,
+/// or null when it is closed.
+Future<ProductFilter?> showProductFilterPanel(BuildContext context, {ProductFilter initial = const ProductFilter()}) {
+  return showGeneralDialog<ProductFilter>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: 'Close filters',
+    barrierColor: Colors.black38,
+    transitionDuration: const Duration(milliseconds: 280),
+    pageBuilder: (context, _, _) => Align(
+      alignment: Alignment.centerRight,
+      child: FractionallySizedBox(
+        widthFactor: .7,
+        heightFactor: 1,
+        child: DecoratedBox(
+          key: const Key('filter_panel'),
+          decoration: const BoxDecoration(
+            borderRadius: BorderRadius.horizontal(left: Radius.circular(AppRadii.card)),
+            boxShadow: [BoxShadow(color: Color(0x40000000), blurRadius: 24, offset: Offset(-6, 0))],
+          ),
+          child: ClipRRect(
+            borderRadius: const BorderRadius.horizontal(left: Radius.circular(AppRadii.card)),
+            child: ProductFilterPage(initial: initial, panel: true),
+          ),
+        ),
+      ),
+    ),
+    transitionBuilder: (context, animation, _, child) {
+      final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+      return SlideTransition(
+        position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(curved),
+        child: FadeTransition(opacity: Tween(begin: .6, end: 1.0).animate(curved), child: child),
+      );
+    },
+  );
 }
