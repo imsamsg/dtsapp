@@ -12,8 +12,31 @@ import io.flutter.plugin.common.MethodChannel
 
 // local_auth needs a FragmentActivity to show the fingerprint prompt.
 class MainActivity : FlutterFragmentActivity() {
+    private var tinyAsr: TinyAsrBridge? = null
+    private var resumed = false
+
+    override fun onResume() {
+        super.onResume()
+        resumed = true
+        tinyAsr?.resume()
+    }
+
+    override fun onPause() {
+        resumed = false
+        tinyAsr?.pause()
+        super.onPause()
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        tinyAsr?.close()
+        tinyAsr = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        tinyAsr = TinyAsrBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        if (resumed) tinyAsr?.resume()
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dtsretail/camera_access")
             .setMethodCallHandler { call, result ->
                 when (call.method) {

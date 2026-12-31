@@ -45,6 +45,23 @@ void main() {
     expect(hear([(0, 'add five'), (900, 'rice'), (300, 'add five rice')]), 'add five rice');
   });
 
+  test('whole-recording revisions replace partials and keep earlier recordings', () {
+    var now = DateTime(2026);
+    final heard = VoiceTranscript(now: () => now);
+    heard.hear(['add five'], isFinal: true, wholeRecording: true);
+    heard.hear(['red kidney beans'], isFinal: false, wholeRecording: true);
+    now = now.add(const Duration(seconds: 1));
+
+    heard.hear(['basmati rice'], isFinal: false, wholeRecording: true);
+    expect(heard.text, 'add five basmati rice');
+    expect(heard.hasUnfinalized, isTrue);
+
+    heard.hear(['basmati rice'], isFinal: true, wholeRecording: true);
+    expect(heard.text, 'add five basmati rice');
+    expect(heard.hasUnfinalized, isFalse);
+    expect(heard.requiresReview, isFalse);
+  });
+
   test('joins recordings, and uses another guess only when the best makes no sense', () {
     final heard = VoiceTranscript();
     heard.hear(['add five'], isFinal: true);

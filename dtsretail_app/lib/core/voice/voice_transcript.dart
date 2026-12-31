@@ -33,7 +33,11 @@ class VoiceTranscript {
 
   /// Takes the phone's guesses, best first. A final result may use a later
   /// guess, but only when the best one is not a command and that one is.
-  void hear(List<String> guesses, {required bool isFinal}) {
+  /// Set [wholeRecording] when each hypothesis covers the current recording.
+  void hear(List<String> guesses, {
+    required bool isFinal,
+    bool wholeRecording = false,
+  }) {
     final options = [for (final guess in guesses) guess.trim()]..removeWhere((guess) => guess.isEmpty);
     if (options.isNotEmpty) {
       // Some recognizers send only the final plural "s" after the full
@@ -50,7 +54,7 @@ class VoiceTranscript {
         _finished = '';
       }
       final best = options.first;
-      if (_current.isNotEmpty && _startsAgain(_current, best)) {
+      if (!wholeRecording && _current.isNotEmpty && _startsAgain(_current, best)) {
         _earlier = _join(_earlier, _current);
       }
       // Some phones repeat the whole sentence in the last result.

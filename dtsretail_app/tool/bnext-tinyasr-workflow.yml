@@ -1,0 +1,62 @@
+name: BNext voice pilot verification
+
+on:
+  pull_request:
+    paths:
+      - 'dtsretail_app/lib/core/voice/**'
+      - 'dtsretail_app/lib/shared/widgets/voice/**'
+      - 'dtsretail_app/test/**/voice/**'
+      - 'dtsretail_app/android/app/src/main/**'
+      - 'dtsretail_app/tool/prepare_tinyasr_android.sh'
+      - '.github/workflows/bnext-tinyasr.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  voice-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dtsretail_app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.0'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter test test/core/voice test/shared/widgets/voice
+      - run: bash -n tool/prepare_tinyasr_android.sh
+
+  android-pilot-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: dtsretail_app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.0'
+          channel: stable
+          cache: true
+      - run: sdkmanager 'ndk;28.2.13676358'
+      - run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          bash tool/prepare_tinyasr_android.sh
+      - run: flutter pub get
+      - run: flutter build apk --debug --target-platform android-arm64 --dart-define=BNEXT_TINYASR=true
+      - name: Verify pilot APK contents
+        run: |
+          apk=build/app/outputs/flutter-apk/app-debug.apk
+          unzip -l "$apk" | grep -F 'lib/arm64-v8a/libtinyasr_bnext.so'
+          unzip -l "$apk" | grep -F 'assets/tinyasr/model.tzf'
+          unzip -l "$apk" | grep -F 'assets/tinyasr/silero_vad.onnx'
