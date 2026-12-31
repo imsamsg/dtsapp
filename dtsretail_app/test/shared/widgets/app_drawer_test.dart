@@ -1,12 +1,18 @@
 import 'package:dtsretail_app/features/authentication/domain/entities/auth_session.dart';
 import 'package:dtsretail_app/features/authentication/domain/entities/company_option.dart';
 import 'package:dtsretail_app/features/authentication/presentation/providers/auth_providers.dart';
+import 'package:dtsretail_app/features/startup/startup_page.dart';
 import 'package:dtsretail_app/shared/widgets/app_drawer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _Auth extends StateNotifier<AuthState> implements AuthStateNotifier {
+  bool loggedOut = false;
+
+  @override
+  Future<void> logout() async => loggedOut = true;
+
   _Auth()
     : super(
         AuthAuthenticated(
@@ -34,14 +40,16 @@ const _first = CompanyOption(companyId: 'BAS', branchId: 'BAS1', name: 'First Co
 const _second = CompanyOption(companyId: 'XYZ', branchId: 'X1', name: 'Second Co', roleName: 'Clerk', isCurrent: false);
 
 void main() {
-  Future<void> openDrawer(WidgetTester tester, List<CompanyOption> companies) async {
+  Future<_Auth> openDrawer(WidgetTester tester, List<CompanyOption> companies) async {
+    final auth = _Auth();
     final scaffold = GlobalKey<ScaffoldState>();
     await tester.binding.setSurfaceSize(const Size(400, 1000));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          authStateProvider.overrideWith((ref) => _Auth()),
+          authStateProvider.overrideWith((ref) => auth),
+          appVersionProvider.overrideWith((ref) async => '1.4.0'),
           companiesProvider.overrideWith((ref) async => companies),
         ],
         child: MaterialApp(
@@ -54,6 +62,7 @@ void main() {
     );
     scaffold.currentState!.openDrawer();
     await tester.pumpAndSettle();
+    return auth;
   }
 
   testWidgets('switches between the assigned companies', (tester) async {
@@ -68,5 +77,23 @@ void main() {
     await openDrawer(tester, const [_first]);
     expect(find.text('Settings'), findsOneWidget);
     expect(find.text('Switch company'), findsNothing);
+  });
+
+  testWidgets('logs out from the menu after asking', (tester) async {
+    final auth = await openDrawer(tester, const [_first]);
+    await tester.tap(find.text('Log out'));
+    await tester.pumpAndSettle();
+    expect(find.text('Log out?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('logout_confirm')));
+    await tester.pumpAndSettle();
+    expect(auth.loggedOut, isTrue);
+  });
+
+  testWidgets('shows the server status and the app version at the bottom', (tester) async {
+    await openDrawer(tester, const [_first]);
+    final footer = find.byKey(const Key('menu_server_status'));
+    expect(find.descendant(of: footer, matching: find.text('Version 1.4.0')), findsOneWidget);
+    expect(find.descendant(of: footer, matching: find.text('Checking')), findsOneWidget);
+    expect(tester.getRect(footer).bottom, greaterThan(900));
   });
 }

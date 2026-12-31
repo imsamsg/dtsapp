@@ -140,7 +140,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('header_logout')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('header_logout_confirm')));
+    await tester.tap(find.byKey(const Key('logout_confirm')));
     await tester.pumpAndSettle();
     expect(auth.loggedOut, isTrue);
   });

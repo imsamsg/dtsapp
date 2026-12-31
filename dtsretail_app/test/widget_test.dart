@@ -56,6 +56,12 @@ void main() {
     expect(find.byType(AppBottomNavigation), findsNothing);
     expect(find.byIcon(Icons.menu_rounded), findsNothing);
 
+    // With Log out and the status line, Settings sits below the fold here.
+    await tester.scrollUntilVisible(
+      find.text('Settings'),
+      100,
+      scrollable: find.descendant(of: find.byType(AppSideMenu), matching: find.byType(Scrollable)),
+    );
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     expect(find.byType(SettingsPage), findsOneWidget);
@@ -64,6 +70,11 @@ void main() {
     // Display choices are kept on the device.
     await tester.tap(find.text('Comfortable'));
     await tester.tap(find.text('Cards'));
+    await tester.scrollUntilVisible(
+      find.byTooltip('Fold menu'),
+      -100,
+      scrollable: find.descendant(of: find.byType(AppSideMenu), matching: find.byType(Scrollable)),
+    );
     await tester.tap(find.byTooltip('Fold menu'));
     await tester.pumpAndSettle();
     expect(tester.getSize(find.byType(AppSideMenu)).width, 73);

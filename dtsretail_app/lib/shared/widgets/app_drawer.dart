@@ -7,9 +7,13 @@ import '../../core/storage/display_storage.dart';
 import '../../features/authentication/domain/entities/auth_session.dart';
 import '../../features/authentication/presentation/providers/auth_providers.dart';
 import '../../features/notifications/presentation/providers/notification_providers.dart';
+import '../../features/server_status/server_status_banner.dart';
+import '../../features/server_status/server_status.dart';
+import '../../features/startup/startup_page.dart';
 import 'app_bottom_navigation.dart';
 import 'app_components.dart';
 import 'company_switcher_sheet.dart';
+import 'log_out.dart';
 
 const _resize = Duration(milliseconds: 260);
 
@@ -137,10 +141,26 @@ class _Menu extends ConsumerWidget {
         selected: currentPath.startsWith('/settings'),
         onTap: () => open('/settings'),
       ),
+      if (session != null)
+        _Item(
+          key: const ValueKey('menu-logout'),
+          icon: Icons.logout_rounded,
+          label: 'Log out',
+          folded: folded,
+          tint: context.tokens.dangerFg,
+          onTap: () => confirmLogOut(context, ref),
+        ),
     ];
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
-      children: [for (final (index, row) in rows.indexed) _Entrance(key: row.key, index: index, child: row)],
+    return Column(
+      children: [
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+            children: [for (final (index, row) in rows.indexed) _Entrance(key: row.key, index: index, child: row)],
+          ),
+        ),
+        _Footer(folded: folded),
+      ],
     );
   }
 
@@ -180,6 +200,66 @@ class _Menu extends ConsumerWidget {
               : () => ref.read(sideMenuFoldedProvider.notifier).state = !folded,
         ),
       ],
+    );
+  }
+}
+
+/// The foot of the menu: whether the server answers, and the app version.
+/// Tapping it checks the server again.
+class _Footer extends ConsumerWidget {
+  const _Footer({required this.folded});
+
+  final bool folded;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.tokens;
+    // The app's banner starts the status check; the menu only reads it, so a
+    // menu on its own (as in tests) does not start one.
+    final state = ref.exists(serverStatusProvider)
+        ? ref.watch(serverStatusProvider.select((status) => status.state))
+        : ServerState.checking;
+    final (_, color) = toneColors(context, serverTone(state));
+    final version = ref.watch(appVersionProvider).valueOrNull;
+    final dot = Container(
+      width: 10,
+      height: 10,
+      decoration: BoxDecoration(
+        color: color,
+        shape: BoxShape.circle,
+        boxShadow: [BoxShadow(color: color.withValues(alpha: .45), blurRadius: 6)],
+      ),
+    );
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: const Key('menu_server_status'),
+        onTap: () => ref.read(serverStatusProvider.notifier).check(),
+        child: Container(
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: t.border))),
+          padding: EdgeInsets.symmetric(horizontal: folded ? 0 : 22, vertical: 14),
+          child: folded
+              ? Tooltip(message: 'Server ${state.label}', child: Center(child: dot))
+              : Row(
+                  children: [
+                    dot,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        state.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: t.text, fontSize: 13, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    Text(
+                      version == null ? 'BNext' : 'Version $version',
+                      style: TextStyle(color: t.muted, fontSize: 12),
+                    ),
+                  ],
+                ),
+        ),
+      ),
     );
   }
 }
@@ -334,9 +414,13 @@ class _Item extends StatelessWidget {
     this.selected = false,
     this.filled = false,
     this.badge = 0,
+    this.tint,
   });
 
   final IconData icon;
+
+  /// Icon and label colour, such as red for Log out.
+  final Color? tint;
   final String label;
   final bool folded;
   final bool selected;
@@ -357,7 +441,7 @@ class _Item extends StatelessWidget {
         ? Colors.white
         : selected
         ? t.primary
-        : t.text;
+        : tint ?? t.text;
     return Semantics(
       button: true,
       selected: selected,
@@ -409,7 +493,7 @@ class _Item extends StatelessWidget {
                               child: Center(
                                 child: CountBadge(
                                   count: badge,
-                                  child: Icon(icon, size: 22, color: filled || selected ? color : t.muted),
+                                  child: Icon(icon, size: 22, color: filled || selected ? color : tint ?? t.muted),
                                 ),
                               ),
                             ),
