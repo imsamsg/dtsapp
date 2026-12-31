@@ -3,6 +3,23 @@ import 'package:dtsretail_app/core/voice/voice_command.dart';
 import 'package:dtsretail_app/core/voice/voice_transcript.dart';
 
 void main() {
+  test('detached plural suffix preserves the stock list and cannot run alone', () {
+    for (final phrase in ['Open Stock Pick', 'Open Stock Picks', 'Open Stock Count']) {
+      final heard = VoiceTranscript()..hear([phrase], isFinal: false);
+      heard.hear(['s'], isFinal: false);
+      heard.hear(['s'], isFinal: true);
+      expect(heard.text, phrase);
+      expect(heard.requiresReview, isFalse);
+    }
+    expect(parseVoiceCommand('s').intent, VoiceIntent.unclear);
+  });
+
+  test('conflicting destinations require review', () {
+    final heard = VoiceTranscript()..hear(['open stock count', 'open stock picks'], isFinal: true);
+    expect(heard.requiresReview, isTrue);
+    expect(voiceWaitAfter('001234'), Duration.zero);
+  });
+
   /// What is kept after hearing each (milliseconds since the last, text).
   String hear(List<(int, String)> results) {
     var now = DateTime(2026);

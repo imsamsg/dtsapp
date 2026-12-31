@@ -60,7 +60,7 @@ class _VoiceCaptureSheetState extends State<VoiceCaptureSheet> with WidgetsBindi
           _text.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
           if (text.isEmpty) return;
           _wait?.cancel();
-          if (isFinal) _onPause(text);
+          if (isFinal && guesses.any((guess) => guess.trim().isNotEmpty)) _onPause(text);
         },
         onLevel: (value) {
           if (current()) {
@@ -112,6 +112,14 @@ class _VoiceCaptureSheetState extends State<VoiceCaptureSheet> with WidgetsBindi
   /// The phone stops at a short pause, often in the middle of a sentence.
   void _onPause(String text) {
     if (_heard.requiresReview || _heard.hasUnfinalized) return _conclude();
+    // Only a final, unambiguous read-only result can skip Proceed.
+    // Corrections like "stock pic" still go through the editable preview.
+    final command = parseVoiceCommand(text);
+    if (command.intent == VoiceIntent.search ||
+        (command.intent == VoiceIntent.navigate && directVoiceRoute(text) == command.target)) {
+      _finish(text);
+      return;
+    }
     final wait = _ending ? Duration.zero : voiceWaitAfter(text);
     if (wait == Duration.zero) {
       _conclude();
@@ -134,8 +142,7 @@ class _VoiceCaptureSheetState extends State<VoiceCaptureSheet> with WidgetsBindi
     }
   }
 
-  /// Every nonempty recognition is reviewed before dispatch, even when the
-  /// recognizer and prediction engine agree. No timeout can execute a command.
+  /// A timeout, ambiguous recognition or edit always requires review.
   void _conclude() {
     if (_finished || _reviewing || !mounted) return;
     if (_heard.hasUnfinalized || _heard.requiresReview) {
@@ -294,7 +301,7 @@ class _VoiceCaptureSheetState extends State<VoiceCaptureSheet> with WidgetsBindi
           ])),
         ),
         const SizedBox(height: 4),
-        const Text('Try: Open stock pick · Check stock for [title or code] · Change [title or code] quantity to ten',
+        const Text('Try Open Stock Picks, Open Stock Count, a product title or a barcode.',
             textAlign: TextAlign.center),
       ]),
     ));
