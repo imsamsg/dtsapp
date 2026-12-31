@@ -18,13 +18,34 @@ class DictationButton extends StatefulWidget {
   State<DictationButton> createState() => _DictationButtonState();
 }
 
-class _DictationButtonState extends State<DictationButton> {
+class _DictationButtonState extends State<DictationButton>
+    with WidgetsBindingObserver {
   VoiceSpeech? _speech;
   bool _listening = false;
   String _words = '';
   bool _reported = false;
+  int _run = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!_listening || state == AppLifecycleState.resumed) return;
+    if (state == AppLifecycleState.inactive && (_speech?.preparing ?? false)) {
+      return;
+    }
+    _run++;
+    setState(() => _listening = false);
+    unawaited(_speech?.cancel().catchError((Object _) {}));
+  }
 
   Future<void> _start() async {
+    final run = ++_run;
+    bool current() => mounted && _listening && run == _run;
     final container = ProviderScope.containerOf(context, listen: false);
     final speech = container.read(voiceSpeechProvider);
     _speech = speech;
@@ -38,10 +59,12 @@ class _DictationButtonState extends State<DictationButton> {
       _reported = false;
     });
     try {
+      var tinySnapshot = false;
       final started = await speech.start(
         accent: accent,
         onText: (guesses, isFinal) {
-          if (!mounted || guesses.isEmpty) return;
+          if (!current() || guesses.isEmpty) return;
+          tinySnapshot = speech.usingTinyAsr;
           _words = guesses.first;
           widget.controller.value = TextEditingValue(
             text: _words,
@@ -50,13 +73,24 @@ class _DictationButtonState extends State<DictationButton> {
           if (isFinal) _end();
         },
         onLevel: (_) {},
-        onError: (error) => _end(message: _words.isEmpty ? _messageFor(error) : null),
+        onError: (error) {
+          if (current()) {
+            _end(submit: false, message: _words.isEmpty
+                ? _messageFor(error) : 'Review the text or try again.');
+          }
+        },
         // The last words can arrive just after the recording ends.
-        onDone: () => Timer(const Duration(milliseconds: 600), _end),
+        onDone: () {
+          if (current()) {
+            Timer(const Duration(milliseconds: 600), () {
+              if (current()) _end(submit: !tinySnapshot);
+            });
+          }
+        },
       );
-      if (!started) _end(message: 'Speech is not available on this phone.');
+      if (current() && !started) _end(message: 'Speech is not available on this phone.');
     } catch (_) {
-      _end(message: 'Speech is not available on this phone.');
+      if (current()) _end(message: 'Speech is not available on this phone.');
     }
   }
 
@@ -67,21 +101,25 @@ class _DictationButtonState extends State<DictationButton> {
       : 'Could not listen. Try again.';
 
   Future<void> _stop() async {
+    final run = _run;
     try {
       await _speech?.stop();
     } catch (_) {}
     // Gives the phone a moment to send what it heard.
-    Timer(const Duration(milliseconds: 900), _end);
+    if (!mounted || !_listening || run != _run) return;
+    Timer(const Duration(milliseconds: 900), () {
+      if (run == _run) _end();
+    });
   }
 
-  void _end({String? message}) {
+  void _end({String? message, bool submit = true}) {
     if (!mounted || !_listening) return;
     setState(() => _listening = false);
     if (message != null) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(message)));
     }
     final words = _words.trim();
-    if (words.isNotEmpty && !_reported) {
+    if (submit && words.isNotEmpty && !_reported) {
       _reported = true;
       widget.onHeard?.call(words);
     }
@@ -89,6 +127,7 @@ class _DictationButtonState extends State<DictationButton> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     if (_listening) unawaited(_speech?.cancel().catchError((Object _) {}));
     super.dispose();
   }

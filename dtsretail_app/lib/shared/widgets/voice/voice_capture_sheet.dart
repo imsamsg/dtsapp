@@ -55,7 +55,11 @@ class _VoiceCaptureSheetState extends State<VoiceCaptureSheet> with WidgetsBindi
         accent: _accent,
         onText: (guesses, isFinal) {
           if (!current()) return;
-          _heard.hear(guesses, isFinal: isFinal);
+          _heard.hear(
+            guesses,
+            isFinal: isFinal,
+            wholeRecording: widget.speech.usingTinyAsr,
+          );
           final text = _heard.text;
           _text.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
           if (text.isEmpty) return;
