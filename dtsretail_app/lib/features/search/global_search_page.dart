@@ -118,7 +118,7 @@ class GlobalSearchBar extends StatelessWidget {
 /// One box that finds products (title, code or barcode), stock picks and stock
 /// counts (part of the document number).
 class GlobalSearchPage extends ConsumerStatefulWidget {
-  const GlobalSearchPage({super.key, this.initialText, this.scanned = false});
+  const GlobalSearchPage({super.key, this.initialText, this.scanned = false, this.initialScope = SearchScope.all});
 
   static const path = '/search';
 
@@ -126,6 +126,9 @@ class GlobalSearchPage extends ConsumerStatefulWidget {
 
   /// The text came from the scanner: a single product found opens at once.
   final bool scanned;
+
+  /// The kind shown first, such as stock picks for "open stock pick 12".
+  final SearchScope initialScope;
 
   @override
   ConsumerState<GlobalSearchPage> createState() => _GlobalSearchPageState();
@@ -136,7 +139,7 @@ class _GlobalSearchPageState extends ConsumerState<GlobalSearchPage> {
   final _focus = FocusNode();
   Timer? _debounce;
   String _text = '';
-  SearchScope _scope = SearchScope.all;
+  late SearchScope _scope = widget.initialScope;
   bool _openScanned = false;
 
   @override

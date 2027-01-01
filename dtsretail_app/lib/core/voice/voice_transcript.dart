@@ -122,14 +122,28 @@ class VoiceTranscript {
 /// Zero when nothing said next could change the command.
 Duration voiceWaitAfter(String text) {
   final command = parseVoiceCommand(text);
+  // People often pause inside a number: "twenty … five", "one two … three".
+  final number = _endsWithNumber.hasMatch(normalizeVoice(text));
+  if (command.intent == VoiceIntent.navigate && voiceFindRoutes.containsValue(command.target)) {
+    // "Open stock pick" may be followed by the number to find.
+    return const Duration(milliseconds: 1200);
+  }
   return switch (command.intent) {
+    VoiceIntent.search || VoiceIntent.find when number => const Duration(milliseconds: 1500),
     VoiceIntent.search => Duration.zero,
+    VoiceIntent.find => const Duration(milliseconds: 800),
     VoiceIntent.unclear => const Duration(seconds: 4),
     VoiceIntent.create when command.target.isEmpty => const Duration(milliseconds: 1500),
     VoiceIntent.navigate || VoiceIntent.create || VoiceIntent.back || VoiceIntent.save || VoiceIntent.approve ||
     VoiceIntent.complete || VoiceIntent.deleteDocument || VoiceIntent.updateStock || VoiceIntent.undo ||
     VoiceIntent.cancel || VoiceIntent.help => Duration.zero,
-    // An item name or a number may still be going on.
+    // A number may still be going on.
+    _ when number => const Duration(milliseconds: 2500),
+    // An item name may still be going on.
     _ => const Duration(milliseconds: 1500),
   };
 }
+
+final _endsWithNumber = RegExp(
+    r'(?:\d|\b(?:zero|oh|one|two|three|four|five|six|seven|eight|nine|twenty|thirty|forty|fifty|sixty|'
+    r'seventy|eighty|ninety|hundred|thousand|point))$');

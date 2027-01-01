@@ -149,6 +149,17 @@ class _VoiceHostState extends ConsumerState<VoiceHost> with WidgetsBindingObserv
       case VoiceIntent.search:
         unawaited(router.push<void>(Uri(path: '/products', queryParameters: {'barcode': command.target}).toString()));
         return 'Searching for ${command.target}.';
+      case VoiceIntent.find:
+        // Each search matches the text anywhere: at the start, middle or end.
+        if (command.target == '/products') {
+          unawaited(router.push<void>(Uri(path: '/products', queryParameters: {'barcode': command.query}).toString()));
+          return 'Finding products with ${command.query}.';
+        }
+        final picks = command.target == '/stock-picks';
+        unawaited(router.push<void>(Uri(path: '/search', queryParameters: {
+          'q': command.query, 'scope': picks ? 'picks' : 'counts',
+        }).toString()));
+        return 'Finding stock ${picks ? 'picks' : 'counts'} with ${command.query}.';
       case VoiceIntent.create:
         final target = command.target.isEmpty ? widget.currentPath : command.target;
         if (target != '/stock-picks' && target != '/stock-counts') return 'Say create new stock pick or stock count.';
@@ -191,7 +202,7 @@ class _VoiceHostState extends ConsumerState<VoiceHost> with WidgetsBindingObserv
           )));
         return '${product.productTitle}: ${stock.totalOnHand} total on hand.';
       case VoiceIntent.help:
-        return 'Say open stock pick, create new stock count, check stock for a product, or add quantity five for an item.';
+        return 'Say open stock pick 12, open product and a title, create new stock count, check stock for a product, or add quantity five for an item.';
       default:
         final handler = ref.read(voiceContextRegistryProvider).active;
         if (handler == null) return 'That command is not available on this screen. Open an editable document first.';

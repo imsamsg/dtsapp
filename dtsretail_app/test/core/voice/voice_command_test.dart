@@ -98,4 +98,47 @@ void main() {
     expect(result.map((p) => p.code), ['basmati rice', 'B', 'C']);
     expect(voiceMatchScore('456', 'Basmati Rice', 'B', '456'), 1000);
   });
+
+  test('joins numbers said in parts or with a short pause', () {
+    expect(parseVoiceNumber('one two three'), 123);
+    expect(parseVoiceNumber('1 2 3'), 123);
+    expect(parseVoiceNumber('12 3'), 123);
+    expect(parseVoiceNumber('oh five'), isNull); // "oh" only after a digit
+    expect(parseVoiceNumber('one oh five'), 105);
+    expect(parseVoiceNumber('20 5'), 25);
+    expect(parseVoiceNumber('twenty 5'), 25);
+    expect(parseVoiceNumber('2 0'), 20);
+    // Prices keep their own rule: "12 50" is not 1250.
+    expect(parseVoiceNumber('12 50', money: true), isNot(1250));
+    final add = parseVoiceCommand('add 2 5 of harry potter');
+    expect((add.intent, add.value, add.target), (VoiceIntent.add, 25, 'harry potter'));
+    final qty = parseVoiceCommand('change quantity to one two for basmati');
+    expect((qty.intent, qty.value, qty.target), (VoiceIntent.setQty, 12, 'basmati'));
+    final prefix = parseVoiceCommand('add twenty 5 basmati rice');
+    expect((prefix.intent, prefix.value, prefix.target), (VoiceIntent.add, 25, 'basmati rice'));
+  });
+
+  test('open a page and find what was said', () {
+    for (final (spoken, route, query) in [
+      ('Open product harry potter', '/products', 'harry potter'),
+      ('open products 9 7 8 0 1', '/products', '97801'),
+      ('find product starting with harry', '/products', 'harry'),
+      ('open stock pick 123', '/stock-picks', '123'),
+      ('Open stock pick one two three', '/stock-picks', '123'),
+      ('open stock pick number twenty five', '/stock-picks', '25'),
+      ('open stock pic 45', '/stock-picks', '45'),
+      ('open stock picks ending with 0 7', '/stock-picks', '07'),
+      ('open stock count s c 1 2', '/stock-counts', 'SC12'),
+      ('search for stock count containing 88', '/stock-counts', '88'),
+      ('show the stock counts sc2601', '/stock-counts', 'SC2601'),
+    ]) {
+      final c = parseVoiceCommand(spoken);
+      expect((c.intent, c.target, c.query), (VoiceIntent.find, route, query), reason: spoken);
+    }
+    // A page name alone still opens the page.
+    expect(parseVoiceCommand('open stock pick').intent, VoiceIntent.navigate);
+    expect(parseVoiceCommand('open products page').intent, VoiceIntent.navigate);
+    expect(voiceCommandPreview(parseVoiceCommand('open stock pick 12')), 'Find stock pick · 12');
+  });
 }
+

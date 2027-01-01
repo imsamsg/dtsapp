@@ -184,6 +184,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => GlobalSearchPage(
               initialText: state.uri.queryParameters['q'],
               scanned: state.uri.queryParameters['scan'] == '1',
+              initialScope: SearchScope.values.asNameMap()[state.uri.queryParameters['scope']] ?? SearchScope.all,
             ),
           ),
           GoRoute(path: '/notifications', builder: (context, state) => const NotificationsPage()),

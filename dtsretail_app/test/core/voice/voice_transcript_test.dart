@@ -17,7 +17,8 @@ void main() {
   test('conflicting destinations require review', () {
     final heard = VoiceTranscript()..hear(['open stock count', 'open stock picks'], isFinal: true);
     expect(heard.requiresReview, isTrue);
-    expect(voiceWaitAfter('001234'), Duration.zero);
+    // A spoken code may go on after a short pause, so it waits briefly.
+    expect(voiceWaitAfter('001234'), lessThan(const Duration(seconds: 2)));
   });
 
   /// What is kept after hearing each (milliseconds since the last, text).
@@ -112,9 +113,48 @@ void main() {
   });
 
   test('waits only when more words could change the command', () {
-    expect(voiceWaitAfter('open stock pick'), Duration.zero);
     expect(voiceWaitAfter('undo'), Duration.zero);
+    expect(voiceWaitAfter('open settings'), Duration.zero);
     expect(voiceWaitAfter('add five basmati'), greaterThan(Duration.zero));
     expect(voiceWaitAfter('add five'), greaterThan(voiceWaitAfter('add five basmati')));
   });
+
+  test('waits for a number or a search after a short pause', () {
+    // "Open stock pick" may be followed by the number to find.
+    expect(voiceWaitAfter('open stock pick'), greaterThan(Duration.zero));
+    expect(voiceWaitAfter('open product'), greaterThan(Duration.zero));
+    // A number can go on after a pause: "twenty … five".
+    expect(voiceWaitAfter('set basmati quantity to twenty'), greaterThan(voiceWaitAfter('add five basmati')));
+    expect(voiceWaitAfter('open stock pick 12'), greaterThan(voiceWaitAfter('open product harry')));
+    expect(voiceWaitAfter('one two'), greaterThan(Duration.zero));
+    expect(voiceWaitAfter('harry potter'), Duration.zero);
+  });
+
+  test('joins a number split by a pause into one', () {
+    final clock = _Clock();
+    final heard = VoiceTranscript(now: clock.now);
+    heard.hear(['add 2'], isFinal: false);
+    clock.advance(const Duration(milliseconds: 900));
+    heard.hear(['5 of harry potter'], isFinal: true);
+    final command = parseVoiceCommand(heard.text);
+    expect(command.intent, VoiceIntent.add);
+    expect(command.value, 25);
+    expect(command.target, 'harry potter');
+  });
+
+  test('keeps what to find after a paused page name', () {
+    final heard = VoiceTranscript();
+    heard.hear(['open stock pick'], isFinal: true);
+    heard.hear(['one two three'], isFinal: true);
+    final command = parseVoiceCommand(heard.text);
+    expect(command.intent, VoiceIntent.find);
+    expect(command.target, '/stock-picks');
+    expect(command.query, '123');
+  });
+}
+
+class _Clock {
+  var _at = DateTime(2027);
+  DateTime now() => _at;
+  void advance(Duration d) => _at = _at.add(d);
 }

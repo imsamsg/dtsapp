@@ -116,14 +116,9 @@ class _VoiceCaptureSheetState extends State<VoiceCaptureSheet> with WidgetsBindi
   /// The phone stops at a short pause, often in the middle of a sentence.
   void _onPause(String text) {
     if (_heard.requiresReview || _heard.hasUnfinalized) return _conclude();
-    // Only a final, unambiguous read-only result can skip Proceed.
+    // Only a final, unambiguous read-only result skips Proceed, and only
+    // after a short wait for the rest of a number or a name (see _conclude).
     // Corrections like "stock pic" still go through the editable preview.
-    final command = parseVoiceCommand(text);
-    if (command.intent == VoiceIntent.search ||
-        (command.intent == VoiceIntent.navigate && directVoiceRoute(text) == command.target)) {
-      _finish(text);
-      return;
-    }
     final wait = _ending ? Duration.zero : voiceWaitAfter(text);
     if (wait == Duration.zero) {
       _conclude();
@@ -153,6 +148,8 @@ class _VoiceCaptureSheetState extends State<VoiceCaptureSheet> with WidgetsBindi
       _review('Not clear. Review the command or try again.');
     } else if (_heard.text.isEmpty) {
       _finish('');
+    } else if (voiceReadOnly(parseVoiceCommand(_heard.text), _heard.text)) {
+      _finish(_heard.text);
     } else {
       _review('Review the recognized command before proceeding.');
     }
