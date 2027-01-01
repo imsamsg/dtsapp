@@ -6,15 +6,20 @@ import '../../domain/entities/stock_count_line.dart';
 
 extension StockCountLineDtoMapper on StockCountLineDto {
   StockCountLine toDomain() {
+    final onShelves = [
+      for (final shelf in shelves ?? const <StockCountShelfDto>[])
+        CountShelf(shelfId: shelf.shelfId, quantity: shelf.quantity),
+    ];
     return StockCountLine(
       productCode: productCode,
       productTypeCode: productTypeCode,
       productTitle: productTitle ?? '',
       priceWithGst: productPriceWgst ?? 0,
       cost: productCost ?? 0,
-      countQty: countQty,
+      countQty: onShelves.isEmpty ? countQty : onShelves.fold<double>(0, (sum, s) => sum + s.quantity),
       compQty: compQty,
       barcode: productBarcode ?? '',
+      shelves: onShelves,
     );
   }
 
@@ -28,6 +33,9 @@ extension StockCountLineDtoMapper on StockCountLineDto {
       countQty: line.countQty,
       compQty: line.compQty,
       varQty: line.variance,
+      shelves: line.shelves.isEmpty
+          ? null
+          : [for (final s in line.shelves) StockCountShelfDto(shelfId: s.shelfId, quantity: s.quantity)],
     );
   }
 }

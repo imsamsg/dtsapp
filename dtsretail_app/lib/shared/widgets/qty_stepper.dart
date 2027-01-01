@@ -10,10 +10,13 @@ import '../../app/theme/app_theme.dart';
 /// `didUpdateWidget` while unfocused — it never clobbers text the user is
 /// actively editing.
 class QtyStepper extends StatefulWidget {
-  const QtyStepper({super.key, required this.qty, required this.onChanged, this.onTint = false});
+  const QtyStepper({super.key, required this.qty, required this.onChanged, this.onTint = false, this.min = 0});
 
   final double qty;
   final ValueChanged<double> onChanged;
+
+  /// The least it goes down to or accepts.
+  final double min;
 
   /// Lighter, for a row that is tinted itself.
   final bool onTint;
@@ -48,7 +51,7 @@ class _QtyStepperState extends State<QtyStepper> {
 
   void _onTyped(String value) {
     final qty = double.tryParse(value);
-    if (qty != null && qty.isFinite && qty >= 0) widget.onChanged(qty);
+    if (qty != null && qty.isFinite && qty >= widget.min) widget.onChanged(qty);
   }
 
   @override
@@ -98,7 +101,9 @@ class _QtyStepperState extends State<QtyStepper> {
           button(
             'Decrease quantity',
             Icons.remove_rounded,
-            widget.qty <= 0 ? null : () => widget.onChanged(widget.qty > 1 ? widget.qty - 1 : 0),
+            widget.qty <= widget.min
+                ? null
+                : () => widget.onChanged(widget.qty - 1 > widget.min ? widget.qty - 1 : widget.min),
           ),
           Expanded(
             child: TextFormField(

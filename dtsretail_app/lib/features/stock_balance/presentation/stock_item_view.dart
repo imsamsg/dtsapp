@@ -399,7 +399,7 @@ class _HistoryState extends ConsumerState<_History> {
                 }),
               ),
               const SizedBox(height: 12),
-              _SlotRow(slot: slot ?? timeline.total),
+              StockSlotRow(slot: slot ?? timeline.total),
               const SizedBox(height: 10),
               StockTimelineChart(
                 timeline: timeline,
@@ -413,25 +413,12 @@ class _HistoryState extends ConsumerState<_History> {
         const SizedBox(height: 16),
         _Heading(warehouse == null ? 'Transactions' : 'Transactions in $warehouse', hint: 'Newest first'),
         const SizedBox(height: 8),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (final group in [null, ...StockEntryGroup.values])
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(group?.label ?? 'All'),
-                    selected: group == _group,
-                    showCheckmark: false,
-                    onSelected: (_) => setState(() {
-                      _group = group;
-                      _shown = _page;
-                    }),
-                  ),
-                ),
-            ],
-          ),
+        StockGroupChips(
+          selected: _group,
+          onSelected: (group) => setState(() {
+            _group = group;
+            _shown = _page;
+          }),
         ),
         const SizedBox(height: 4),
         if (listed.isEmpty)
@@ -439,7 +426,13 @@ class _HistoryState extends ConsumerState<_History> {
             padding: EdgeInsets.symmetric(vertical: 28),
             child: Text('No transactions here yet.', textAlign: TextAlign.center),
           ),
-        ..._days(listed.take(_shown).toList(), oneWarehouse: warehouse != null),
+        ...stockDayGroups(
+          context,
+          listed.take(_shown).toList(),
+          today: ref.read(stockTodayProvider),
+          title: widget.item.title,
+          oneWarehouse: warehouse != null,
+        ),
         if (listed.length > _shown)
           Padding(
             padding: const EdgeInsets.only(top: 10),
@@ -453,42 +446,49 @@ class _HistoryState extends ConsumerState<_History> {
       ],
     );
   }
-
-  List<Widget> _days(List<StockEntry> entries, {required bool oneWarehouse}) {
-    final today = ref.read(stockTodayProvider);
-    final groups = <String, List<StockEntry>>{};
-    for (final entry in entries) {
-      groups.putIfAbsent(_dayLabel(entry.line.date, today), () => []).add(entry);
-    }
-    return [
-      for (final MapEntry(key: label, value: day) in groups.entries) ...[
-        Padding(
-          padding: const EdgeInsets.fromLTRB(2, 12, 2, 6),
-          child: Text(
-            label,
-            style: TextStyle(color: context.tokens.muted, fontSize: 12.5, fontWeight: FontWeight.w600),
-          ),
-        ),
-        GroupedRows(
-          itemCount: day.length,
-          itemBuilder: (context, i, place) => _EntryRow(
-            entry: day[i],
-            place: place,
-            oneWarehouse: oneWarehouse,
-            onTap: () => _showEntry(context, day[i]),
-          ),
-        ),
-      ],
-    ];
-  }
-
-  void _showEntry(BuildContext context, StockEntry entry) => showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    constraints: const BoxConstraints(maxWidth: 560),
-    builder: (_) => _EntrySheet(entry: entry, title: widget.item.title),
-  );
 }
+
+/// [entries] under a heading for each day.
+List<Widget> stockDayGroups(
+  BuildContext context,
+  List<StockEntry> entries, {
+  required DateTime today,
+  required String title,
+  required bool oneWarehouse,
+}) {
+  final groups = <String, List<StockEntry>>{};
+  for (final entry in entries) {
+    groups.putIfAbsent(_dayLabel(entry.line.date, today), () => []).add(entry);
+  }
+  return [
+    for (final MapEntry(key: label, value: day) in groups.entries) ...[
+      Padding(
+        padding: const EdgeInsets.fromLTRB(2, 12, 2, 6),
+        child: Text(
+          label,
+          style: TextStyle(color: context.tokens.muted, fontSize: 12.5, fontWeight: FontWeight.w600),
+        ),
+      ),
+      GroupedRows(
+        itemCount: day.length,
+        itemBuilder: (context, i, place) => StockEntryRow(
+          entry: day[i],
+          place: place,
+          oneWarehouse: oneWarehouse,
+          onTap: () => showStockEntry(context, day[i], title),
+        ),
+      ),
+    ],
+  ];
+}
+
+/// One transaction in full.
+void showStockEntry(BuildContext context, StockEntry entry, String title) => showModalBottomSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  constraints: const BoxConstraints(maxWidth: 560),
+  builder: (_) => _EntrySheet(entry: entry, title: title),
+);
 
 String _dayLabel(DateTime? date, DateTime today) {
   if (date == null) return 'No date';
@@ -500,9 +500,36 @@ String _dayLabel(DateTime? date, DateTime today) {
   return DateFormat('d MMM yyyy').format(day);
 }
 
+/// All, Sales, Receipt, Transfers and Adjusted, to narrow a transaction list.
+class StockGroupChips extends StatelessWidget {
+  const StockGroupChips({super.key, required this.selected, required this.onSelected});
+
+  final StockEntryGroup? selected;
+  final ValueChanged<StockEntryGroup?> onSelected;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    child: Row(
+      children: [
+        for (final group in [null, ...StockEntryGroup.values])
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ChoiceChip(
+              label: Text(group?.label ?? 'All'),
+              selected: group == selected,
+              showCheckmark: false,
+              onSelected: (_) => onSelected(group),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
 /// Open, In, Out and Bal of the period or of the slot tapped.
-class _SlotRow extends StatelessWidget {
-  const _SlotRow({required this.slot});
+class StockSlotRow extends StatelessWidget {
+  const StockSlotRow({super.key, required this.slot});
 
   final StockSlot slot;
 
@@ -574,8 +601,8 @@ class _SlotRow extends StatelessWidget {
   }
 }
 
-class _EntryRow extends StatelessWidget {
-  const _EntryRow({required this.entry, required this.place, required this.oneWarehouse, required this.onTap});
+class StockEntryRow extends StatelessWidget {
+  const StockEntryRow({super.key, required this.entry, required this.place, required this.oneWarehouse, required this.onTap});
 
   final StockEntry entry;
   final RowPlace place;

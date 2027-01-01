@@ -10,6 +10,7 @@ WarehouseDto _$WarehouseDtoFromJson(Map<String, dynamic> json) => WarehouseDto(
   whse: json['warehouseCode'] as String,
   description: json['warehouseDesc'] as String?,
   branchCode: json['branchId'] as String?,
+  activeYN: json['activeYN'] as bool?,
 );
 
 Map<String, dynamic> _$WarehouseDtoToJson(WarehouseDto instance) =>
@@ -17,4 +18,5 @@ Map<String, dynamic> _$WarehouseDtoToJson(WarehouseDto instance) =>
       'warehouseCode': instance.whse,
       'warehouseDesc': instance.description,
       'branchId': instance.branchCode,
+      'activeYN': instance.activeYN,
     };

@@ -11,7 +11,7 @@ part 'warehouse_dto.g.dart';
 // appear in the real payload, so they are mapped here via @JsonKey.
 @JsonSerializable()
 class WarehouseDto {
-  WarehouseDto({required this.whse, this.description, this.branchCode});
+  WarehouseDto({required this.whse, this.description, this.branchCode, this.activeYN});
 
   @JsonKey(name: 'warehouseCode')
   final String whse;
@@ -22,9 +22,12 @@ class WarehouseDto {
   @JsonKey(name: 'branchId')
   final String? branchCode;
 
+  /// Missing counts as active.
+  final bool? activeYN;
+
   factory WarehouseDto.fromJson(Map<String, dynamic> json) => _$WarehouseDtoFromJson(json);
 }
 
 extension WarehouseDtoMapper on WarehouseDto {
-  Warehouse toDomain() => Warehouse(code: whse, description: description ?? whse, branchCode: branchCode ?? '');
+  Warehouse toDomain() => Warehouse(code: whse, description: description ?? whse, branchCode: branchCode ?? '', isActive: activeYN != false);
 }
