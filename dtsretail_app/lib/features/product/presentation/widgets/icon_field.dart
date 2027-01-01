@@ -36,7 +36,7 @@ class IconField extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 2),
         child,
       ],
     );
@@ -45,7 +45,7 @@ class IconField extends StatelessWidget {
 
 /// Lays [children] out two to a row, or one to a row where there is no space.
 class TwoColumns extends StatelessWidget {
-  const TwoColumns({super.key, required this.children, this.spacing = 14});
+  const TwoColumns({super.key, required this.children, this.spacing = 8});
 
   final List<Widget> children;
   final double spacing;

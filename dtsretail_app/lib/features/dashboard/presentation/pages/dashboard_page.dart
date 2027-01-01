@@ -37,8 +37,9 @@ final _todayShiftsProvider = FutureProvider.autoDispose
     });
 
 // Month is the 30 days ending today, so it is never empty on the 1st. A server without
-// last30 falls back to the 1st to today, and the date range under the figure says so.
-const _periods = [('today', 'Today'), ('week', 'Week'), ('last30', 'Month')];
+// Rolling periods ending today. A server without them falls back to another
+// range, and the date range under the figure says which.
+const _periods = [('today', 'Today'), ('last7', 'Last 7D'), ('last30', 'Last 30D')];
 
 class DashboardPage extends ConsumerStatefulWidget {
   const DashboardPage({super.key});
@@ -300,7 +301,7 @@ class _SalesCard extends StatelessWidget {
   final Map<String, dynamic>? sales;
   final String period;
 
-  /// First and last day the server counted: Week runs from Monday, Month is the last 30 days.
+  /// First and last day the server counted: Last 7D and Last 30D end today.
   final DateTime? from;
   final DateTime? to;
   final ValueChanged<String> onPeriodChanged;
@@ -330,7 +331,15 @@ class _SalesCard extends StatelessWidget {
               const Expanded(
                 child: Text('POS sales', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
               ),
-              _PeriodSwitch(selected: period, onChanged: onPeriodChanged),
+              // Shrinks on narrow phones instead of running off the card.
+              Flexible(
+                flex: 3,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: _PeriodSwitch(selected: period, onChanged: onPeriodChanged),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 4),
@@ -406,7 +415,7 @@ class _PeriodSwitch extends StatelessWidget {
               child: Center(
                 child: Container(
                   height: 32,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 9),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: value == selected ? Colors.white : null,

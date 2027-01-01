@@ -236,7 +236,7 @@ void main() {
     expect(find.text('New count'), findsOneWidget);
   });
 
-  testWidgets('Month asks for the last 30 days and shows the dates counted', (tester) async {
+  testWidgets('Last 7D and Last 30D ask for rolling days and show the dates counted', (tester) async {
     await _phoneSurface(tester);
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -247,7 +247,7 @@ void main() {
           container,
           overview: (query) => <String, dynamic>{
             'period': query.period,
-            'from': query.period == 'last30' ? '2026-12-03' : '2026-12-28',
+            'from': switch (query.period) { 'last30' => '2026-12-03', 'last7' => '2026-12-26', _ => '2027-01-01' },
             'to': '2027-01-01',
             'pos': {'gross': 0, 'bills': 0},
             'sales': {'gross': 0},
@@ -259,13 +259,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('0 bills'), findsOneWidget);
 
-    await tester.tap(find.text('Month'));
+    await tester.tap(find.text('Last 30D'));
     await tester.pumpAndSettle();
     expect(find.text('0 bills · 3 Dec – 1 Jan'), findsOneWidget);
 
-    await tester.tap(find.text('Week'));
+    await tester.tap(find.text('Last 7D'));
     await tester.pumpAndSettle();
-    expect(find.text('0 bills · 28 Dec – 1 Jan'), findsOneWidget);
+    expect(find.text('0 bills · 26 Dec – 1 Jan'), findsOneWidget);
   });
 }
 
