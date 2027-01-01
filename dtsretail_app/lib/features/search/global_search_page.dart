@@ -11,6 +11,7 @@ import '../../shared/widgets/app_page_scaffold.dart';
 import '../../shared/widgets/empty_results_view.dart';
 import '../../shared/widgets/grouped_list.dart';
 import '../authentication/presentation/providers/auth_providers.dart';
+import '../quick_add/presentation/quick_add_doc_button.dart';
 import '../product/domain/entities/product.dart';
 import '../product/presentation/providers/product_providers.dart';
 import '../product/presentation/widgets/product_row.dart';
@@ -235,6 +236,7 @@ class _GlobalSearchPageState extends ConsumerState<GlobalSearchPage> {
       currentPath: GlobalSearchPage.path,
       title: 'Search',
       showBack: true,
+      floatingActionButton: const QuickAddDocButton(),
       body: Column(
         children: [
           Padding(
@@ -333,7 +335,7 @@ class _GlobalSearchPageState extends ConsumerState<GlobalSearchPage> {
               ? () => setState(() => _scope = SearchScope.products)
               : () => context.push(Uri(path: '/products', queryParameters: {'barcode': q.text}).toString()),
           moreLabel: all ? null : 'Open in Products',
-          row: (p, place) => ProductRow(product: p, place: place, onTap: () => _openProduct(p)),
+          row: (p, place) => ProductRow(product: p, place: place, onTap: () => _openProduct(p), stockButton: true),
         ),
       if (all || _scope == SearchScope.picks)
         _Section<StockPick>(
@@ -377,7 +379,7 @@ class _GlobalSearchPageState extends ConsumerState<GlobalSearchPage> {
       child: ListView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(12, 4, 12, 20),
+        padding: EdgeInsets.fromLTRB(12, 4, 12, 20 + quickAddClearance(ref)),
         children: sections,
       ),
     );

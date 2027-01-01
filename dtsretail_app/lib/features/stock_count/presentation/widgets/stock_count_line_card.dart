@@ -39,7 +39,7 @@ class StockCountLineCard extends StatelessWidget {
     return AddedItemRow(
       id: '${line.productTypeCode}_${line.productCode}',
       title: line.productTitle.isEmpty ? line.productCode : line.productTitle,
-      subtitle: line.productCode,
+      subtitle: line.shelves.isEmpty ? line.productCode : '${line.productCode} · ${line.shelfSummary}',
       qty: line.countQty,
       onQtyChanged: onQtyChanged,
       onRemove: onRemove,

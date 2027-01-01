@@ -12,6 +12,7 @@ import '../../../../shared/widgets/app_page_scaffold.dart';
 import '../../../../shared/widgets/empty_results_view.dart';
 import '../../../../shared/widgets/grouped_list.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
+import '../../../quick_add/presentation/quick_add_doc_button.dart';
 import '../../../notifications/presentation/widgets/alerts_action.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/entities/product_filter.dart';
@@ -136,6 +137,7 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
       currentPath: '/products',
       title: 'Products',
       trailing: [alertsAction(context, ref)],
+      floatingActionButton: const QuickAddDocButton(),
       body: Column(
         children: [
           Padding(
@@ -475,7 +477,8 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
         ProductView.list => GroupedListView(
           controller: _scrollController,
           wideFrom: 540,
-          heading: ProductRow.heading,
+          padding: EdgeInsets.fromLTRB(12, 4, 12, 20 + quickAddClearance(ref)),
+          heading: ProductRow.headingWithStock,
           itemCount: state.items.length,
           itemBuilder: (_, index, place) {
             final product = state.items[index];
@@ -485,6 +488,7 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
               selected: identical(product, open),
               heroTag: tag(product),
               onTap: () => show(product),
+              stockButton: true,
             );
           },
           footer: footer,
@@ -508,7 +512,7 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 20),
+            padding: EdgeInsets.fromLTRB(12, 4, 12, 20 + quickAddClearance(ref)),
             sliver: SliverLayoutBuilder(
               builder: (context, constraints) {
                 // Same columns as the grid works out, so each card knows its width.
