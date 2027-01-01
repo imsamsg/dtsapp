@@ -10,8 +10,12 @@ class WarehouseRemoteDatasource {
   Future<List<WarehouseDto>> getAll({required String companyId}) {
     return guardApiCall(() async {
       final response = await _dio.get('/inventory/warehouses', queryParameters: {'companyId': companyId});
-      final list = response.data as List;
-      return list.map((e) => WarehouseDto.fromJson(e as Map<String, dynamic>)).toList();
+      // Only active warehouses can be chosen. A server that does not say
+      // (no activeYN) counts as active.
+      return [
+        for (final row in (response.data as List).cast<Map<String, dynamic>>())
+          if (row['activeYN'] != false) WarehouseDto.fromJson(row),
+      ];
     });
   }
 

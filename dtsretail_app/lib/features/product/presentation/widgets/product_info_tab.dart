@@ -33,7 +33,7 @@ class ProductInfoTab extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ProductSectionHeading(section: ProductSection.details, product: product),
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
               TwoColumns(
                 children: [
                   IconField.text(
@@ -77,7 +77,7 @@ class ProductInfoTab extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ProductSectionHeading(section: ProductSection.physical, product: product),
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
               TwoColumns(
                 children: [
                   IconField.text(
