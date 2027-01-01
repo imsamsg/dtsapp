@@ -10,6 +10,7 @@ import '../../shared/widgets/app_toast.dart';
 import '../../shared/widgets/grouped_list.dart';
 import '../../shared/widgets/panel_columns.dart';
 import '../authentication/presentation/providers/auth_providers.dart';
+import '../authentication/presentation/pages/reset_password_page.dart';
 import '../authentication/presentation/providers/biometric_sign_in_provider.dart';
 import '../authentication/presentation/widgets/biometric_sign_in_card.dart';
 import 'access_list.dart';
@@ -266,7 +267,7 @@ class _MyProfilePageState extends ConsumerState<MyProfilePage> {
         children: [
           if (biometricKind case final kind?) ...[BiometricSignInCard(kind: kind), const SizedBox(height: 10)],
           GroupedRows(
-            itemCount: me?.canManageStaff == true ? 3 : 2,
+            itemCount: me?.canManageStaff == true ? 4 : 3,
             itemBuilder: (context, index, place) {
               final rows = [
                 if (me?.canManageStaff == true)
@@ -285,6 +286,25 @@ class _MyProfilePageState extends ConsumerState<MyProfilePage> {
                   icon: Icons.lock_reset_rounded,
                   label: 'Change password',
                   onTap: () => _edit(const PasswordSheet(), 'Password changed'),
+                ),
+                _DetailRow(
+                  key: const Key('reset_password_row'),
+                  place: place,
+                  icon: Icons.mark_email_read_outlined,
+                  label: 'Reset password',
+                  value: 'Verify by email',
+                  muted: true,
+                  onTap: me == null ? null : () async {
+                    final reset = await Navigator.of(context).push<bool>(MaterialPageRoute(
+                      builder: (_) => ResetPasswordPage(username: me.loginId, savedEmail: me.email),
+                    ));
+                    if (!mounted || reset != true) return;
+                    final messenger = ScaffoldMessenger.of(this.context);
+                    await ref.read(authStateProvider.notifier).logout();
+                    if (messenger.mounted) {
+                      messenger.showSnackBar(const SnackBar(content: Text('Password reset. Sign in with your new password.')));
+                    }
+                  },
                 ),
                 _DetailRow(
                   key: const Key('sign_out_row'),

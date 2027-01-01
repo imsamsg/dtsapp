@@ -158,6 +158,17 @@ void main() {
     expect(find.byKey(const Key('staff_row')), findsNothing);
   });
 
+  testWidgets('profile offers email reset separately from changing a known password', (tester) async {
+    await _pump(tester, _FakeApi(), const MyProfilePage());
+    expect(find.text('Change password'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('reset_password_row')));
+    await tester.tap(find.byKey(const Key('reset_password_row')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('syed@example.com'), findsOneWidget);
+    expect(find.text('Send Code'), findsOneWidget);
+    expect(find.text('New password'), findsNothing);
+  });
+
   testWidgets('saving a phone number updates the profile', (tester) async {
     final api = _FakeApi();
     await _pump(tester, api, const MyProfilePage());

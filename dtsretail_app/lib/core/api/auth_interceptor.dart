@@ -15,7 +15,17 @@ class AuthInterceptor extends Interceptor {
   static const _refreshHeader = 'X-Refresh-Token';
 
   /// A 401 from these means wrong credentials, not an expired access token.
-  static const _credentialPaths = {'/auth/login', '/auth/refresh'};
+  static const _credentialPaths = {
+    '/auth/login',
+    '/auth/refresh',
+    '/auth/login/totp',
+    '/auth/reset-password',
+    '/auth/reset-password/email-code',
+    '/auth/reset-password/email-code/verify',
+    '/auth/forgot-password',
+    '/auth/forgot-password/verify',
+    '/auth/reset-password-link',
+  };
 
   final Dio _dio;
   final SecureTokenStorage _storage;

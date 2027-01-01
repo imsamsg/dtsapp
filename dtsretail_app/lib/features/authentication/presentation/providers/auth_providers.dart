@@ -7,6 +7,8 @@ import '../../../notifications/presentation/providers/push_registration.dart';
 import '../../data/datasource/remote/auth_remote_datasource.dart';
 import '../../data/repository/auth_repository_impl.dart';
 import '../../domain/entities/auth_session.dart';
+import '../../domain/entities/login_challenge.dart';
+import '../../data/mappers/auth_session_mapper.dart';
 import '../../domain/entities/company_option.dart';
 import '../../domain/repository/auth_repository.dart';
 import '../../domain/usecases/login_usecase.dart';
@@ -27,6 +29,11 @@ class AuthUnauthenticated extends AuthState {
 
   /// The server refused the username or password, as opposed to being unreachable.
   final bool credentialsRefused;
+}
+
+class AuthChallenged extends AuthState {
+  const AuthChallenged(this.challenge);
+  final LoginChallenge challenge;
 }
 
 class AuthAuthenticated extends AuthState {
@@ -93,11 +100,35 @@ class AuthStateNotifier extends StateNotifier<AuthState> {
       );
       await _ref.read(secureTokenStorageProvider).saveSession(session);
       state = AuthAuthenticated(session);
+    } on LoginChallenge catch (challenge) {
+      state = AuthChallenged(challenge);
     } on ApiException catch (e) {
       final message = e is UnauthorizedException
           ? 'Invalid username or password.'
           : 'Unable to log in. Please try again.';
       state = AuthUnauthenticated(errorMessage: message, credentialsRefused: e is UnauthorizedException);
+    }
+  }
+
+  void cancelChallenge() {
+    if (state is AuthChallenged) state = const AuthUnauthenticated();
+  }
+
+  Future<void> finishChallenge(LoginChallenge challenge, String code, {String? email, String? password}) async {
+    final pending = state;
+    if (pending is! AuthChallenged || pending.challenge != challenge) return;
+    final remote = _ref.read(authRemoteDatasourceProvider);
+    try {
+      final result = switch (challenge) {
+        PasswordResetChallenge() => await remote.completeReset(challenge, email!, code, password!),
+        AuthenticatorChallenge() => await remote.completeTotp(challenge, code),
+      };
+      if (state != pending) return;
+      final session = result.toDomain();
+      await _ref.read(secureTokenStorageProvider).saveSession(session);
+      state = AuthAuthenticated(session);
+    } on LoginChallenge catch (next) {
+      if (state == pending) state = AuthChallenged(next);
     }
   }
 
@@ -133,7 +164,9 @@ class AuthStateNotifier extends StateNotifier<AuthState> {
 /// the current one.
 final companiesProvider = FutureProvider.autoDispose<List<CompanyOption>>((ref) {
   ref.watch(
-    authStateProvider.select((auth) => auth is AuthAuthenticated ? (auth.session.loginId, auth.session.companyId) : null),
+    authStateProvider.select(
+      (auth) => auth is AuthAuthenticated ? (auth.session.loginId, auth.session.companyId) : null,
+    ),
   );
   return ref.watch(authRepositoryProvider).companies();
 });

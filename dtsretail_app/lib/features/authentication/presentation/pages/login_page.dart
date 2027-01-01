@@ -5,6 +5,7 @@ import '../../../../core/storage/remembered_username_storage.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../core/services/biometric_authenticator.dart';
 import '../providers/auth_providers.dart';
+import 'reset_password_page.dart';
 import '../providers/biometric_sign_in_provider.dart';
 import '../widgets/biometric_icon.dart';
 
@@ -72,6 +73,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final authState = ref.watch(authStateProvider);
+    if (authState is AuthChallenged) {
+      final challenge = authState.challenge;
+      return ResetPasswordPage(key: ObjectKey(challenge), username: challenge.loginId, challenge: challenge);
+    }
     final isLoading = authState is AuthLoading;
     final errorMessage = _biometricMessage ?? (authState is AuthUnauthenticated ? authState.errorMessage : null);
     final biometrics = ref.watch(biometricSignInProvider);
@@ -209,6 +214,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                   )
                                 : const Text('Sign in'),
                           ),
+                          TextButton(
+                            onPressed: isLoading ? null : () => _recover(returningUser),
+                            child: const Text('Forgot password?'),
+                          ),
                           if (returningUser != null) ...[
                             const SizedBox(height: 12),
                             TextButton(
@@ -249,6 +258,22 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     });
   }
 
+  Future<void> _recover(String? returningUser) async {
+    final username = returningUser ?? _usernameController.text.trim();
+    if (username.isEmpty) {
+      setState(() => _biometricMessage = 'Enter your username first.');
+      return;
+    }
+    final reset = await Navigator.of(context).push<bool>(MaterialPageRoute(
+      builder: (_) => ResetPasswordPage(username: username),
+    ));
+    if (mounted && reset == true) {
+      _passwordController.clear();
+      setState(() => _biometricMessage = null);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Password reset. Sign in with your new password.')));
+    }
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
@@ -279,6 +304,11 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         .login(username: username, password: password);
 
     if (!mounted) return;
+    if (ref.read(authStateProvider) is AuthChallenged) {
+      _passwordController.clear();
+      _useBiometrics = false;
+      return;
+    }
     if (ref.read(authStateProvider) is AuthAuthenticated) {
       final storage = await ref.read(rememberedUsernameStorageProvider.future);
       if (_rememberMe) {
