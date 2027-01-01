@@ -36,7 +36,9 @@ final _todayShiftsProvider = FutureProvider.autoDispose
       return shifts.length;
     });
 
-const _periods = [('today', 'Today'), ('week', 'Week'), ('month', 'Month')];
+// Month is the 30 days ending today, so it is never empty on the 1st. A server without
+// last30 falls back to the 1st to today, and the date range under the figure says so.
+const _periods = [('today', 'Today'), ('week', 'Week'), ('last30', 'Month')];
 
 class DashboardPage extends ConsumerStatefulWidget {
   const DashboardPage({super.key});
@@ -102,6 +104,8 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
       pos: pos,
       sales: sales,
       period: _period,
+      from: DateTime.tryParse(overview.asData?.value['from'] as String? ?? ''),
+      to: DateTime.tryParse(overview.asData?.value['to'] as String? ?? ''),
       onPeriodChanged: (period) => setState(() => _period = period),
     );
     final loadError = [
@@ -283,11 +287,22 @@ class _Section extends StatelessWidget {
 /// POS takings for the chosen period, with sales orders and the change on the
 /// period before.
 class _SalesCard extends StatelessWidget {
-  const _SalesCard({required this.pos, required this.sales, required this.period, required this.onPeriodChanged});
+  const _SalesCard({
+    required this.pos,
+    required this.sales,
+    required this.period,
+    required this.onPeriodChanged,
+    this.from,
+    this.to,
+  });
 
   final Map<String, dynamic>? pos;
   final Map<String, dynamic>? sales;
   final String period;
+
+  /// First and last day the server counted: Week runs from Monday, Month is the last 30 days.
+  final DateTime? from;
+  final DateTime? to;
   final ValueChanged<String> onPeriodChanged;
 
   @override
@@ -299,6 +314,7 @@ class _SalesCard extends StatelessWidget {
     final previous = sales?['previousGross'] as num?;
     final change = orders != null && previous != null && previous > 0 ? (orders - previous) / previous * 100 : null;
     const small = TextStyle(color: Colors.white, fontSize: 13);
+    final range = _rangeLabel(period, from, to);
 
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
@@ -328,7 +344,10 @@ class _SalesCard extends StatelessWidget {
               ),
               Padding(
                 padding: const EdgeInsets.only(bottom: 5),
-                child: Text('${bills ?? '—'} ${bills == 1 ? 'bill' : 'bills'}', style: small),
+                child: Text(
+                  '${bills ?? '—'} ${bills == 1 ? 'bill' : 'bills'}${range == null ? '' : ' · $range'}',
+                  style: small,
+                ),
               ),
             ],
           ),
@@ -353,6 +372,16 @@ class _SalesCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "1 Jan only" or "28 Dec – 1 Jan", so a small month-to-date figure is not read as
+/// the whole month. Nothing for Today, where the switch already says it.
+String? _rangeLabel(String period, DateTime? from, DateTime? to) {
+  if (period == 'today' || from == null || to == null) return null;
+  final day = DateFormat('d MMM');
+  if (!from.isBefore(to)) return '${day.format(from)} only';
+  final start = from.month == to.month && from.year == to.year ? DateFormat('d').format(from) : day.format(from);
+  return '$start – ${day.format(to)}';
 }
 
 class _PeriodSwitch extends StatelessWidget {
