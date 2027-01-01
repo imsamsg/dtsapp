@@ -281,11 +281,14 @@ void main() {
     ('Open Stock Counts', 'Count destination'),
     ('00 123 456', 'Query: 00123456'),
     ('Garden & Home', 'Query: garden & home'),
+    ('Open product harry potter', 'Query: harry potter'),
   ]) {
-    testWidgets('routes a clear final result immediately: $phrase', (tester) async {
+    testWidgets('routes a clear final result without review: $phrase', (tester) async {
       final speech = _FakeSpeech();
       await _startVoice(tester, speech);
       speech.hear!([phrase], true);
+      // A short wait in case a number or a name goes on after a pause.
+      await tester.pump(const Duration(seconds: 2));
       await _settle(tester);
       expect(find.text(destination), findsOneWidget);
       expect(find.text('Proceed'), findsNothing);

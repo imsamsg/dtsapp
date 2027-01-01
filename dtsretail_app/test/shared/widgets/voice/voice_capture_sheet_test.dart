@@ -79,15 +79,20 @@ void main() {
     expect(result, 'add five basmati rice');
   });
 
-  testWidgets('a split plural opens the intended list without another recording', (tester) async {
+  testWidgets('a split plural opens the intended list', (tester) async {
     await open(tester);
     speech.hear(['open stock pick'], false);
     await tester.pump();
     expect(result, isNull);
     speech.hear(['s'], true);
+    await tester.pump();
+    // Waits briefly in case a number to find follows, then opens the list.
+    expect(result, isNull);
+    await tester.pump(const Duration(milliseconds: 1300));
     await tester.pumpAndSettle();
     expect(result, 'open stock pick');
-    expect(speech.accents, ['en-SG']);
+    // Keeps listening for a number to find, with the same accent.
+    expect(speech.accents, everyElement('en-SG'));
   });
 
   testWidgets('different stock destinations require selection', (tester) async {
@@ -105,13 +110,15 @@ void main() {
   testWidgets('a corrected command waits for review', (tester) async {
     await open(tester);
     speech.hear(['open stock pic'], true);
+    await tester.pump(const Duration(milliseconds: 1300));
     await tester.pumpAndSettle();
     expect(result, isNull);
     expect(find.text('Open · stock picks'), findsOneWidget);
     await tester.tap(find.text('Proceed'));
     await tester.pumpAndSettle();
     expect(result, 'open stock pic');
-    expect(speech.accents, ['en-SG']);
+    // Keeps listening for a number to find, with the same accent.
+    expect(speech.accents, everyElement('en-SG'));
   });
 
   testWidgets('silence or an error while waiting keeps the words already heard', (tester) async {
@@ -199,4 +206,18 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     expect(find.byType(VoiceCaptureSheet), findsNothing);
   });
+
+  testWidgets('a number said after a pause joins the page to find', (tester) async {
+    await open(tester);
+    speech.hear(['open stock pick'], true);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(result, isNull);
+    speech.hear(['one two'], false);
+    await tester.pump(const Duration(milliseconds: 300));
+    speech.hear(['one two three'], true);
+    await tester.pump(const Duration(milliseconds: 1600));
+    await tester.pumpAndSettle();
+    expect(result, 'open stock pick one two three');
+  });
 }
+
