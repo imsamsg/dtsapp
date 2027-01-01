@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../shared/widgets/app_components.dart';
+import '../../../quick_add/presentation/stock_menu_button.dart';
 import '../../domain/entities/product.dart';
 import '../providers/product_insights_providers.dart';
 import 'product_badge.dart';
@@ -102,21 +103,7 @@ class ProductCard extends StatelessWidget {
         const SizedBox(width: 5),
         Expanded(child: _CostBox(cost: product.cost)),
         const SizedBox(width: 5),
-        SizedBox(
-          width: 32,
-          child: Tooltip(
-            message: 'View product',
-            child: Material(
-              color: t.tint,
-              shape: _boxShape(t.primary.withValues(alpha: .3)),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: onTap,
-                child: Icon(Icons.visibility_outlined, size: 18, color: t.primary),
-              ),
-            ),
-          ),
-        ),
+        SizedBox(width: 32, child: StockMenuButton(product: product)),
       ],
     ),
   );

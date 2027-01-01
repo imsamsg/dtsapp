@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../../../../shared/widgets/grouped_list.dart';
+import '../../../quick_add/presentation/stock_menu_button.dart';
 import '../../domain/entities/product.dart';
 import 'product_badge.dart';
 import 'product_image.dart';
@@ -11,6 +12,7 @@ const _coverHeight = 56.0;
 const _codeWidth = 116.0;
 const _priceWidth = 124.0;
 const _stockWidth = 106.0;
+const _buttonSize = 36.0;
 
 /// One product in a list, with columns where there is room for a table.
 class ProductRow extends StatelessWidget {
@@ -21,6 +23,7 @@ class ProductRow extends StatelessWidget {
     required this.onTap,
     this.selected = false,
     this.heroTag,
+    this.stockButton = false,
   });
 
   final Product product;
@@ -34,6 +37,9 @@ class ProductRow extends StatelessWidget {
   /// its cover can be on screen with this row.
   final String? heroTag;
 
+  /// Ends the row with the Stock button.
+  final bool stockButton;
+
   /// Column names above a table of rows.
   static const heading = Row(
     children: [
@@ -41,6 +47,14 @@ class ProductRow extends StatelessWidget {
       RowCell(width: _codeWidth, child: Text('Code')),
       RowCell(width: _priceWidth, end: true, child: Text('Price')),
       RowCell(width: _stockWidth, end: true, child: Text('On hand')),
+    ],
+  );
+
+  /// [heading] for rows with a [stockButton].
+  static const headingWithStock = Row(
+    children: [
+      Expanded(child: heading),
+      SizedBox(width: _buttonSize + 8),
     ],
   );
 
@@ -128,6 +142,10 @@ class ProductRow extends StatelessWidget {
                   StockPill(product: product),
                 ],
               ),
+            ],
+            if (stockButton) ...[
+              const SizedBox(width: 8),
+              SizedBox.square(dimension: _buttonSize, child: StockMenuButton(product: product)),
             ],
           ],
         ),

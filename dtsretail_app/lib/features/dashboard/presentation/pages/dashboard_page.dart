@@ -12,6 +12,7 @@ import '../../../../shared/widgets/warehouse_picker_sheet.dart';
 import '../../../authentication/domain/entities/auth_session.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
 import '../../../notifications/presentation/providers/notification_providers.dart';
+import '../../../quick_add/presentation/quick_add_doc_button.dart';
 import '../../../notifications/presentation/widgets/alerts_action.dart';
 import '../../../pos_shift/presentation/providers/pos_shift_providers.dart';
 import '../../../stock_count/presentation/providers/stock_count_providers.dart';
@@ -213,6 +214,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         currentPath: '/dashboard',
         title: '$_salutation, ${session.firstName}',
         trailing: [alertsAction(context, ref)],
+        floatingActionButton: const QuickAddDocButton(),
         body: RefreshIndicator(
           onRefresh: () async {
             ref.invalidate(dashboardOverviewProvider);
@@ -224,7 +226,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
           },
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 20),
+            padding: EdgeInsets.fromLTRB(12, 10, 12, 20 + quickAddClearance(ref)),
             children: [
               const GlobalSearchBar(),
               const SizedBox(height: 10),
