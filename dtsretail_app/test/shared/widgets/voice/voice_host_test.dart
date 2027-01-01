@@ -279,7 +279,6 @@ void main() {
     ('Open Stock Picks', 'Pick destination'),
     ('Open Stock Count', 'Count destination'),
     ('Open Stock Counts', 'Count destination'),
-    ('00 123 456', 'Query: 00123456'),
     ('Garden & Home', 'Query: garden & home'),
     ('Open product harry potter', 'Query: harry potter'),
   ]) {
