@@ -36,7 +36,9 @@ final _todayShiftsProvider = FutureProvider.autoDispose
       return shifts.length;
     });
 
-const _periods = [('today', 'Today'), ('week', 'Week'), ('month', 'Month')];
+// Month is the 30 days ending today, so it is never empty on the 1st. A server without
+// last30 falls back to the 1st to today, and the date range under the figure says so.
+const _periods = [('today', 'Today'), ('week', 'Week'), ('last30', 'Month')];
 
 class DashboardPage extends ConsumerStatefulWidget {
   const DashboardPage({super.key});
@@ -298,8 +300,7 @@ class _SalesCard extends StatelessWidget {
   final Map<String, dynamic>? sales;
   final String period;
 
-  /// First and last day the server counted. Week and Month run from the start of the
-  /// week or month up to today, so on the 1st "Month" covers today only.
+  /// First and last day the server counted: Week runs from Monday, Month is the last 30 days.
   final DateTime? from;
   final DateTime? to;
   final ValueChanged<String> onPeriodChanged;

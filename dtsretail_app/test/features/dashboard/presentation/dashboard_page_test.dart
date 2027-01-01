@@ -236,7 +236,7 @@ void main() {
     expect(find.text('New count'), findsOneWidget);
   });
 
-  testWidgets('Month on the 1st says it covers one day, not the whole month', (tester) async {
+  testWidgets('Month asks for the last 30 days and shows the dates counted', (tester) async {
     await _phoneSurface(tester);
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -247,7 +247,7 @@ void main() {
           container,
           overview: (query) => <String, dynamic>{
             'period': query.period,
-            'from': query.period == 'month' ? '2027-01-01' : '2026-12-28',
+            'from': query.period == 'last30' ? '2026-12-03' : '2026-12-28',
             'to': '2027-01-01',
             'pos': {'gross': 0, 'bills': 0},
             'sales': {'gross': 0},
@@ -261,7 +261,7 @@ void main() {
 
     await tester.tap(find.text('Month'));
     await tester.pumpAndSettle();
-    expect(find.text('0 bills · 1 Jan only'), findsOneWidget);
+    expect(find.text('0 bills · 3 Dec – 1 Jan'), findsOneWidget);
 
     await tester.tap(find.text('Week'));
     await tester.pumpAndSettle();
