@@ -55,6 +55,56 @@ class BookInfo {
   final String language;
 
   String get sourceName => bookSourceNames[source] ?? source;
+
+  /// The ISBNs it carries, without blanks.
+  Set<String> get isbns => {isbn13, isbn10}..remove('');
+
+  /// This book with what it lacks taken from [other], the same book from
+  /// another source. What this book has is kept.
+  BookInfo fillFrom(BookInfo other) => BookInfo(
+    source: source,
+    title: title.isNotEmpty ? title : other.title,
+    authors: authors.isNotEmpty ? authors : other.authors,
+    publisher: publisher.isNotEmpty ? publisher : other.publisher,
+    publishedDate: publishedDate.isNotEmpty ? publishedDate : other.publishedDate,
+    isbn13: isbn13.isNotEmpty ? isbn13 : other.isbn13,
+    isbn10: isbn10.isNotEmpty ? isbn10 : other.isbn10,
+    pageCount: pageCount > 0 ? pageCount : other.pageCount,
+    imageUrl: imageUrl.isNotEmpty ? imageUrl : other.imageUrl,
+    listPrice: listPrice ?? other.listPrice,
+    currency: listPrice != null ? currency : other.currency,
+    description: description.isNotEmpty ? description : other.description,
+    language: language.isNotEmpty ? language : other.language,
+  );
+}
+
+/// Google Books often has a book without its cover. Then the other
+/// switched-on sources, ISBNdb first, are asked for the same ISBN, and the
+/// cover and any other missing details come from the first that has a cover.
+/// A result with another ISBN is never used.
+Future<BookInfo> completeBook(
+  BookInfo book,
+  List<String> sources,
+  Future<List<BookInfo>> Function(String source, String isbn) search,
+) async {
+  final isbns = book.isbns;
+  if (book.imageUrl.isNotEmpty || isbns.isEmpty) return book;
+  final isbn = book.isbn13.isNotEmpty ? book.isbn13 : book.isbn10;
+  final others = [
+    if (sources.contains('ISBNDB')) 'ISBNDB',
+    ...sources.where((s) => s != 'ISBNDB'),
+  ].where((s) => s != book.source);
+  var result = book;
+  for (final source in others) {
+    try {
+      final same = (await search(source, isbn)).where((other) => other.isbns.any(isbns.contains)).firstOrNull;
+      if (same != null) result = result.fillFrom(same);
+    } catch (_) {
+      // The book is still usable without a cover.
+    }
+    if (result.imageUrl.isNotEmpty) break;
+  }
+  return result;
 }
 
 const bookSourceNames = {'GOOGLE': 'Google Books', 'ISBNDB': 'ISBNdb', 'OPENLIB': 'Open Library'};
@@ -98,10 +148,13 @@ class BookLookup {
   Future<BookLookupResult> lookup(String companyId, String query) async {
     final asked = <String>[];
     final failed = <String>[];
-    for (final source in await order(companyId)) {
+    final sources = await order(companyId);
+    for (final source in sources) {
       try {
         final found = await search(companyId, source, query);
-        if (found != null) return (book: found, asked: asked, failed: failed);
+        if (found != null) {
+          return (book: await complete(companyId, found, sources), asked: asked, failed: failed);
+        }
         asked.add(source);
       } catch (_) {
         failed.add(source);
@@ -109,6 +162,10 @@ class BookLookup {
     }
     return (book: null, asked: asked, failed: failed);
   }
+
+  /// [book] with its cover and other missing details from the other sources.
+  Future<BookInfo> complete(String companyId, BookInfo book, List<String> sources) =>
+      completeBook(book, sources, (source, isbn) => searchAll(companyId, source, isbn, max: 3));
 
   Future<BookInfo?> search(String companyId, String source, String query) async =>
       (await searchAll(companyId, source, query, max: 1)).firstOrNull;

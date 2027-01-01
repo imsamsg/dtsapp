@@ -41,11 +41,10 @@ class NettPill extends StatelessWidget {
   }
 }
 
-/// Shows that the product is on a promotion: a small amber tag icon.
-class PromoIcon extends StatelessWidget {
-  const PromoIcon({super.key, this.size = 20});
-
-  final double size;
+/// Shows that the product is on a promotion: an orange PROMO badge, filled
+/// like NETT so it reads on a picture too.
+class PromoBadge extends StatelessWidget {
+  const PromoBadge({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -53,19 +52,29 @@ class PromoIcon extends StatelessWidget {
       message: 'On promotion',
       child: Semantics(
         label: 'On promotion',
+        excludeSemantics: true,
         child: Container(
-          key: const Key('promo_icon'),
-          width: size,
-          height: size,
-          decoration: const BoxDecoration(color: AppColors.promoFill, shape: BoxShape.circle),
-          child: Icon(Icons.local_offer_rounded, size: size * .6, color: Colors.white),
+          key: const Key('promo_badge'),
+          padding: const EdgeInsets.fromLTRB(4, 2, 6, 2),
+          decoration: BoxDecoration(color: AppColors.promoFill, borderRadius: BorderRadius.circular(AppRadii.small)),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.local_offer_rounded, size: 11, color: Colors.white),
+              SizedBox(width: 3),
+              Text(
+                'PROMO',
+                style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: .4),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// The price with GST. A nett price sits on its own green chip; the rest of
+/// The price with GST. A nett price sits on its own yellow chip; the rest of
 /// the row or panel keeps its colour.
 class PriceTag extends StatelessWidget {
   const PriceTag({super.key, required this.product, this.fontSize = 15, this.color});

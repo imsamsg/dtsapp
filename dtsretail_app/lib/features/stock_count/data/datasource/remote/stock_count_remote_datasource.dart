@@ -30,7 +30,7 @@ class StockCountRemoteDatasource {
         if (warehouse != null) 'warehouse': warehouse,
         // Part of the document number.
         if (search != null && search.isNotEmpty) ...{'searchBy': 1, 'search': search},
-        'sortBy': 'stockcntDate',
+        'sortBy': 'stockcntId',
         'sortDirection': 'desc',
         'page': page,
         'size': size,
