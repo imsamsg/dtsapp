@@ -116,7 +116,10 @@ class _VoiceCaptureSheetState extends State<VoiceCaptureSheet> with WidgetsBindi
 
   /// The phone stops at a short pause, often in the middle of a sentence.
   void _onPause(String text) {
-    if (_heard.requiresReview || _heard.hasUnfinalized) return _conclude();
+    // A number is offered as a product, pick or count, but only once the
+    // rest of it has had time to come after a pause.
+    final choosing = voiceNumberChoices(text).isNotEmpty;
+    if ((_heard.requiresReview && !choosing) || _heard.hasUnfinalized) return _conclude();
     // Only a final, unambiguous read-only result skips Proceed, and only
     // after a short wait for the rest of a number or a name (see _conclude).
     // Corrections like "stock pic" still go through the editable preview.
@@ -145,7 +148,9 @@ class _VoiceCaptureSheetState extends State<VoiceCaptureSheet> with WidgetsBindi
   /// A timeout, ambiguous recognition or edit always requires review.
   void _conclude() {
     if (_finished || _reviewing || !mounted) return;
-    if (_heard.hasUnfinalized || _heard.requiresReview) {
+    if (!_heard.hasUnfinalized && voiceNumberChoices(_heard.text).isNotEmpty) {
+      _review('Which one is this number? Tap Use on the one you mean.');
+    } else if (_heard.hasUnfinalized || _heard.requiresReview) {
       _review('Not clear. Review the command or try again.');
     } else if (_heard.text.isEmpty) {
       _finish('');

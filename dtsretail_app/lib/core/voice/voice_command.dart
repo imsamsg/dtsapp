@@ -324,6 +324,18 @@ final _find = RegExp(
     r'(?:[’\x27]s)?'
     r'(?: (?:for|with|number|no|id|code|called|named|matching|like|starting with|starts with|containing|contains|ending with|ends with))* (.+)$');
 
+/// A number alone, or after "open", could be a product code or barcode, or
+/// a stock pick or stock count number, so each is offered to choose from.
+/// Empty when the words are anything else.
+List<String> voiceNumberChoices(String spoken) {
+  final s = normalizeVoice(spoken).replaceFirst(RegExp(r'^(?:hey bnext[, ]+|please )'), '');
+  final m = RegExp(r'^(?:(?:open|show|find|search(?: for)?)(?: (?:the|a))? )?(?:number |no )?(.+)$').firstMatch(s);
+  if (m == null) return const [];
+  final digits = _codeText(m[1]!);
+  if (!RegExp(r'^\d+$').hasMatch(digits)) return const [];
+  return ['open product $digits', 'open stock pick $digits', 'open stock count $digits'];
+}
+
 final _reserved = RegExp(
     r'^(?:open|go|show|create|new|start|save|approve|submit|complete|delete|update|change|set|apply|'
     r'add|remove|increase|decrease|reduce|undo|cancel|stop|check|search|find|quantity|qty|price|discount|'
@@ -381,6 +393,12 @@ VoiceCommand _parse(String s) {
     if (query.isNotEmpty && !const {'page', 'screen', 'please', 'list'}.contains(query)) {
       return VoiceCommand(VoiceIntent.find, target: route, query: query);
     }
+  }
+  // "Open" with any other words looks for a product with those words.
+  final open = RegExp(r'^(?:open|show)(?: (?:the|a))? ([\p{L}\p{N}].*)$', unicode: true).firstMatch(s);
+  if (open != null && !RegExp(r'^(?:stock|stocks|new|page|screen|document)\b').hasMatch(open[1]!)) {
+    final query = _productText(open[1]!.trim());
+    return VoiceCommand(VoiceIntent.find, target: '/products', query: query);
   }
   final search = RegExp(r'^(?:search(?: for)?|find) (.+)$').firstMatch(s);
   if (s == 'search for') return unclear;

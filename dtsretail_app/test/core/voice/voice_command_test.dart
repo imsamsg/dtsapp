@@ -78,7 +78,7 @@ void main() {
   test('invalid and compound commands fail closed', () {
     for (final text in ['save and approve', 'remove all items', 'add five rice and ten oil',
       'add rice quantity negative two', 'add rice quantity', 'change qty to ten',
-      'open unknown', 'approve random item']) {
+      'approve random item']) {
       expect(parseVoiceCommand(text).intent, VoiceIntent.unclear, reason: text);
     }
     expect(parseVoiceCommand('Save stock pick').intent, VoiceIntent.save);
@@ -139,6 +139,20 @@ void main() {
     expect(parseVoiceCommand('open stock pick').intent, VoiceIntent.navigate);
     expect(parseVoiceCommand('open products page').intent, VoiceIntent.navigate);
     expect(voiceCommandPreview(parseVoiceCommand('open stock pick 12')), 'Find stock pick · 12');
+  });
+
+  test('"open" with other words finds a product; numbers offer every kind', () {
+    final c = parseVoiceCommand('open harry potter');
+    expect((c.intent, c.target, c.query), (VoiceIntent.find, '/products', 'harry potter'));
+    expect(parseVoiceCommand('open settings').intent, VoiceIntent.navigate);
+    expect(parseVoiceCommand('open unknown').query, 'unknown');
+    expect(parseVoiceCommand('open stock').intent, VoiceIntent.unclear);
+    expect(voiceNumberChoices('open 123'), ['open product 123', 'open stock pick 123', 'open stock count 123']);
+    expect(voiceNumberChoices('one two three'), ['open product 123', 'open stock pick 123', 'open stock count 123']);
+    expect(voiceNumberChoices('open number 45'), hasLength(3));
+    expect(voiceNumberChoices('open harry potter'), isEmpty);
+    expect(voiceNumberChoices('add 5 of rice'), isEmpty);
+    expect(voiceNumberChoices('open stock pick 12'), isEmpty);
   });
 }
 

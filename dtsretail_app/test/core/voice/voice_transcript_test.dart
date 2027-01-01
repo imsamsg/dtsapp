@@ -151,6 +151,13 @@ void main() {
     expect(command.target, '/stock-picks');
     expect(command.query, '123');
   });
+
+  test('a number alone is offered as a product, a pick or a count', () {
+    final heard = VoiceTranscript()..hear(['open 123'], isFinal: true);
+    expect(heard.requiresReview, isTrue);
+    expect(heard.predictions, ['open product 123', 'open stock pick 123', 'open stock count 123']);
+    expect(heard.predictions.length, lessThanOrEqualTo(5));
+  });
 }
 
 class _Clock {

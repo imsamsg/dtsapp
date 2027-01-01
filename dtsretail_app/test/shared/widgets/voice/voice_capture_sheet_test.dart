@@ -250,5 +250,20 @@ void main() {
     expect(find.text('add fife'), findsNothing);
     expect(speech.accents.length, 2);
   });
+
+  testWidgets('a number alone offers product, pick and count to choose from', (tester) async {
+    await open(tester);
+    speech.hear(['open 123'], true);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(result, isNull);
+    expect(find.text('Find product · 123'), findsOneWidget);
+    expect(find.text('Find stock pick · 123'), findsOneWidget);
+    expect(find.text('Find stock count · 123'), findsOneWidget);
+    await tester.tap(find.descendant(
+        of: find.byKey(const ValueKey('voice_prediction_open stock count 123')), matching: find.text('Use')));
+    await tester.pumpAndSettle();
+    expect(result, 'open stock count 123');
+  });
 }
 

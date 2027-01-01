@@ -68,7 +68,18 @@ class VoiceTranscript {
         _predictions = [
           for (var i = 0; i < options.length; i++)
             if (parsed[i].intent != VoiceIntent.unclear) _join(before, options[i]),
-        ].toSet().take(3).toList(growable: false);
+        ].toSet().toList();
+        // A number alone may be a product, a pick or a count: offer each.
+        final choices = voiceNumberChoices(_join(before, best));
+        if (choices.isNotEmpty) {
+          _predictions = {
+            ...choices,
+            ..._predictions.where((other) => voiceNumberChoices(other).isEmpty),
+          }.take(5).toList(growable: false);
+          _review = true;
+        } else {
+          _predictions = _predictions.take(5).toList(growable: false);
+        }
         var firstValid = parsed.indexWhere((command) => command.intent != VoiceIntent.unclear);
         // A generic title fallback must not hide an explicit destination.
         if (firstValid >= 0 && parsed[firstValid].intent == VoiceIntent.search &&
