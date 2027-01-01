@@ -273,7 +273,7 @@ class _StockPills extends ConsumerWidget {
       spacing: 6,
       runSpacing: 6,
       children: [
-        if (product.isOnPromo) const PromoIcon(size: 22),
+        if (product.isOnPromo) const PromoBadge(),
         if (product.status != ProductStatus.active) ProductBadge(product: product, kind: ProductBadgeKind.status),
         if (level != null) StatusPill(label: stockLevelLabel(level), tone: stockLevelTone(level)),
         StatusPill(label: '${code ?? 'ALL'} · $quantity'),

@@ -36,6 +36,12 @@ class _BookLookupDialogState extends ConsumerState<_BookLookupDialog> {
   List<BookInfo> _books = const [];
   bool _busy = true;
 
+  /// The switched-on sources, in the order they are asked.
+  List<String> _sources = const [];
+
+  /// Shown while another source is asked for the cover.
+  String? _coverFrom;
+
   /// For another try, with a shorter title or an ISBN.
   late final _text = TextEditingController(text: widget.product.productTitle);
 
@@ -75,6 +81,7 @@ class _BookLookupDialogState extends ConsumerState<_BookLookupDialog> {
       ...first.where(switchedOn.contains),
       ...switchedOn.where((source) => !first.contains(source)),
     ];
+    _sources = sources;
     setState(() => _steps = {for (final source in sources) source: _Step.waiting});
     for (final source in sources) {
       setState(() => _steps[source] = _Step.asking);
@@ -110,7 +117,18 @@ class _BookLookupDialogState extends ConsumerState<_BookLookupDialog> {
     setState(() {
       _busy = true;
       _books = const [];
+      if (book.imageUrl.isEmpty && book.isbns.isNotEmpty && _sources.any((s) => s != book.source)) {
+        _coverFrom = [for (final s in _sources.where((s) => s != book.source)) bookSourceNames[s] ?? s].join(' or ');
+      }
     });
+    final lookup = ref.read(bookLookupProvider);
+    book = await completeBook(
+      book,
+      _sources,
+      (source, isbn) => lookup.searchAll(widget.product.companyId, source, isbn, max: 3),
+    );
+    if (!mounted) return;
+    setState(() => _coverFrom = null);
     final publisher = await _option(ProductFilterField.publisher, book.publisher);
     final language = await _option(ProductFilterField.language, languageName(book.language));
     if (!mounted) return;
@@ -143,6 +161,7 @@ class _BookLookupDialogState extends ConsumerState<_BookLookupDialog> {
     final t = context.tokens;
     final byTitle = isbnOf(_query) == null;
     final (title, message) = switch ((_busy, _books.isEmpty)) {
+      (true, _) when _coverFrom != null => ('Getting the cover', 'This book has no picture there. Asking $_coverFrom.'),
       (true, _) => ('Looking up this book', byTitle ? 'By title: $_query' : 'ISBN $_query'),
       (_, false) => ('${_books.length} books found', 'Choose the one that matches your product.'),
       _ when _steps.isEmpty => ('Book lookup is off', 'No source is switched on for this company.'),

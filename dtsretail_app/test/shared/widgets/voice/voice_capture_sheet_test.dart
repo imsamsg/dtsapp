@@ -100,9 +100,8 @@ void main() {
     speech.hear(['open stock picks', 'open stock count'], true);
     await tester.pumpAndSettle();
     expect(result, isNull);
-    await tester.tap(find.text('Open · stock counts'));
-    await tester.pump();
-    await tester.tap(find.text('Proceed'));
+    await tester.tap(find.descendant(
+        of: find.byKey(const ValueKey('voice_prediction_open stock count')), matching: find.text('Use')));
     await tester.pumpAndSettle();
     expect(result, 'open stock count');
   });
@@ -169,7 +168,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(result, isNull);
     expect(find.text('Not clear. Review the command or try again.'), findsOneWidget);
-    await tester.tap(find.text('Recapture'));
+    await tester.tap(find.text('Speak again'));
     await tester.pumpAndSettle();
     speech.hear(['add qty 9 rice'], true);
     await tester.pump();
@@ -218,6 +217,38 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1600));
     await tester.pumpAndSettle();
     expect(result, 'open stock pick one two three');
+  });
+
+  testWidgets('a predicted command can be used while still listening', (tester) async {
+    await open(tester);
+    speech.hear(['add five basmati'], false);
+    await tester.pump();
+    expect(find.byKey(const Key('voice_prediction_live')), findsOneWidget);
+    expect(find.text('Add item · basmati · 5'), findsOneWidget);
+    await tester.tap(find.text('Use'));
+    await tester.pumpAndSettle();
+    expect(result, 'add five basmati');
+  });
+
+  testWidgets('each of several predictions has its own Use button', (tester) async {
+    await open(tester);
+    speech.hear(['add five rice', 'add nine rice'], true);
+    await tester.pumpAndSettle();
+    expect(find.text('Use'), findsNWidgets(2));
+    await tester.tap(find.descendant(
+        of: find.byKey(const ValueKey('voice_prediction_add nine rice')), matching: find.text('Use')));
+    await tester.pumpAndSettle();
+    expect(result, 'add nine rice');
+  });
+
+  testWidgets('Speak again while listening clears the words and listens afresh', (tester) async {
+    await open(tester);
+    speech.hear(['add fife'], false);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('voice_speak_again')));
+    await tester.pumpAndSettle();
+    expect(find.text('add fife'), findsNothing);
+    expect(speech.accents.length, 2);
   });
 }
 
