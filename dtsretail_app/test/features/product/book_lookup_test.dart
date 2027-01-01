@@ -234,4 +234,51 @@ void main() {
     await open(tester, _Lookup({}, switchedOn: const []));
     expect(find.text('Book lookup is off'), findsOneWidget);
   });
+
+  group('cover from ISBNdb when Google Books has none', () {
+    test('asks ISBNdb for the same ISBN and keeps what Google Books had', () async {
+      final asked = <(String, String)>[];
+      final google = _book('Physics', image: '');
+      final isbndb = BookInfo(
+        source: 'ISBNDB', title: 'Physics (2nd ed.)', isbn13: '9780306406157',
+        imageUrl: 'https://images.isbndb.com/covers/61/57/9780306406157.jpg', pageCount: 900,
+      );
+      final book = await completeBook(google, const ['GOOGLE', 'ISBNDB'], (source, isbn) async {
+        asked.add((source, isbn));
+        return [isbndb];
+      });
+      expect(asked, [('ISBNDB', '9780306406157')]);
+      expect(book.imageUrl, isbndb.imageUrl);
+      expect(book.title, 'Physics');
+      expect(book.pageCount, 840);
+      expect(book.source, 'GOOGLE');
+    });
+
+    test('never takes a cover of another ISBN, and asks nothing when there is a cover', () async {
+      final other = BookInfo(source: 'ISBNDB', title: 'Other', isbn13: '9781111111111', imageUrl: 'https://x/y.jpg');
+      final book = await completeBook(_book('Physics'), const ['GOOGLE', 'ISBNDB'], (_, _) async => [other]);
+      expect(book.imageUrl, isEmpty);
+      var calls = 0;
+      await completeBook(_book('Physics', image: 'https://g/c.jpg'), const ['GOOGLE', 'ISBNDB'], (_, _) async {
+        calls++;
+        return const [];
+      });
+      expect(calls, 0);
+    });
+
+    test('an unreachable source leaves the book as found', () async {
+      final book = await completeBook(_book('Physics'), const ['GOOGLE', 'ISBNDB'], (_, _) => throw Exception('offline'));
+      expect(book.title, 'Physics');
+    });
+  });
+
+  testWidgets('a Google Books match without a cover gets the ISBNdb cover', (tester) async {
+    final lookup = _Lookup({
+      'GOOGLE': [_book('Physics')],
+      'ISBNDB': [_book('Physics', source: 'ISBNDB', image: 'https://images.isbndb.com/c.jpg')],
+    }, switchedOn: const ['GOOGLE', 'ISBNDB']);
+    await open(tester, lookup);
+    expect(lookup.asked, contains(('ISBNDB', '9780306406157')));
+  });
 }
+

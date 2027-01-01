@@ -61,7 +61,8 @@ class _VoiceCaptureSheetState extends State<VoiceCaptureSheet> with WidgetsBindi
             wholeRecording: widget.speech.usingTinyAsr,
           );
           final text = _heard.text;
-          _text.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+          // Rebuilds too, so the predicted command follows the words.
+          setState(() => _text.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length)));
           if (text.isEmpty) return;
           _wait?.cancel();
           if (isFinal && guesses.any((guess) => guess.trim().isNotEmpty)) _onPause(text);
@@ -115,7 +116,10 @@ class _VoiceCaptureSheetState extends State<VoiceCaptureSheet> with WidgetsBindi
 
   /// The phone stops at a short pause, often in the middle of a sentence.
   void _onPause(String text) {
-    if (_heard.requiresReview || _heard.hasUnfinalized) return _conclude();
+    // A number is offered as a product, pick or count, but only once the
+    // rest of it has had time to come after a pause.
+    final choosing = voiceNumberChoices(text).isNotEmpty;
+    if ((_heard.requiresReview && !choosing) || _heard.hasUnfinalized) return _conclude();
     // Only a final, unambiguous read-only result skips Proceed, and only
     // after a short wait for the rest of a number or a name (see _conclude).
     // Corrections like "stock pic" still go through the editable preview.
@@ -144,7 +148,9 @@ class _VoiceCaptureSheetState extends State<VoiceCaptureSheet> with WidgetsBindi
   /// A timeout, ambiguous recognition or edit always requires review.
   void _conclude() {
     if (_finished || _reviewing || !mounted) return;
-    if (_heard.hasUnfinalized || _heard.requiresReview) {
+    if (!_heard.hasUnfinalized && voiceNumberChoices(_heard.text).isNotEmpty) {
+      _review('Which one is this number? Tap Use on the one you mean.');
+    } else if (_heard.hasUnfinalized || _heard.requiresReview) {
       _review('Not clear. Review the command or try again.');
     } else if (_heard.text.isEmpty) {
       _finish('');
@@ -223,6 +229,13 @@ class _VoiceCaptureSheetState extends State<VoiceCaptureSheet> with WidgetsBindi
     super.dispose();
   }
 
+  /// Runs a predicted command at once, even while still listening.
+  void _use(String text) {
+    if (parseVoiceCommand(text).intent == VoiceIntent.unclear) return;
+    _text.text = text;
+    _finish(text);
+  }
+
   void _proceed() {
     if (_listening || parseVoiceCommand(_text.text).intent == VoiceIntent.unclear) return;
     _finish(_text.text);
@@ -259,35 +272,52 @@ class _VoiceCaptureSheetState extends State<VoiceCaptureSheet> with WidgetsBindi
             onChanged: (_) => setState(() {}),
             onSubmitted: (_) => _proceed()),
         const SizedBox(height: 12),
-        if (_listening)
-          FilledButton.icon(onPressed: _finishSpeaking, icon: const Icon(Icons.stop_rounded), label: const Text('Finish speaking'))
-        else ...[
-          if (_reviewing)
+        if (_listening) ...[
+          // As soon as the words make a command, it can be used without
+          // waiting for the pause.
+          if (prediction.intent != VoiceIntent.unclear)
+            _Prediction(
+              key: const Key('voice_prediction_live'),
+              preview: voiceCommandPreview(prediction),
+              onUse: () => _use(_text.text),
+            ),
+          // The app's buttons fill the width, so each takes half the row.
+          Row(children: [
+            Expanded(child: OutlinedButton.icon(
+              key: const Key('voice_speak_again'),
+              onPressed: () {
+                _hold();
+                _startOver();
+              },
+              icon: const Icon(Icons.mic_rounded), label: const Text('Speak again'))),
+            const SizedBox(width: 8),
+            Expanded(child: FilledButton.icon(
+              onPressed: _finishSpeaking, icon: const Icon(Icons.stop_rounded), label: const Text('Finish'))),
+          ]),
+        ] else ...[
+          if (_reviewing && _heard.requiresReview && _heard.predictions.length > 1)
+            for (final option in _heard.predictions)
+              _Prediction(
+                key: ValueKey('voice_prediction_$option'),
+                preview: voiceCommandPreview(parseVoiceCommand(option)),
+                onUse: () => _use(option),
+              )
+          else if (_reviewing)
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: Icon(Icons.auto_awesome, color: color),
               title: const Text('Predicted command'),
               subtitle: Text(voiceCommandPreview(prediction)),
             ),
-          if (_reviewing && _heard.requiresReview && _heard.predictions.length > 1)
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final option in _heard.predictions)
-                  ChoiceChip(
-                    label: Text(voiceCommandPreview(parseVoiceCommand(option))),
-                    selected: option == _text.text,
-                    onSelected: (_) => setState(() => _text.text = option),
-                  ),
-              ],
-            ),
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            OutlinedButton.icon(onPressed: () => _startOver(), icon: const Icon(Icons.refresh), label: const Text('Recapture')),
+          Row(children: [
+            Expanded(child: OutlinedButton.icon(
+              key: const Key('voice_speak_again'),
+              onPressed: () => _startOver(), icon: const Icon(Icons.mic_rounded), label: const Text('Speak again'))),
             const SizedBox(width: 8),
-            FilledButton.icon(
+            Expanded(child: FilledButton.icon(
               onPressed: prediction.intent == VoiceIntent.unclear ? null : _proceed,
               icon: const Icon(Icons.check), label: const Text('Proceed'),
-            ),
+            )),
           ]),
         ],
         const SizedBox(height: 4),
@@ -306,5 +336,42 @@ class _VoiceCaptureSheetState extends State<VoiceCaptureSheet> with WidgetsBindi
             textAlign: TextAlign.center),
       ]),
     ));
+  }
+}
+
+/// A predicted command with a button that runs it.
+class _Prediction extends StatelessWidget {
+  const _Prediction({super.key, required this.preview, required this.onUse});
+
+  final String preview;
+  final VoidCallback onUse;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: scheme.primaryContainer.withValues(alpha: .45),
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+          child: Row(children: [
+            Icon(Icons.auto_awesome, size: 20, color: scheme.primary),
+            const SizedBox(width: 10),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Predicted command', style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant)),
+              Text(preview, style: const TextStyle(fontWeight: FontWeight.w600)),
+            ])),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+              onPressed: onUse,
+              icon: const Icon(Icons.play_arrow_rounded, size: 18),
+              label: const Text('Use'),
+            ),
+          ]),
+        ),
+      ),
+    );
   }
 }

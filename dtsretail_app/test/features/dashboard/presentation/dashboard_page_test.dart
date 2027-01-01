@@ -76,7 +76,11 @@ class _FakeStockPickSearch extends StockPickSearchNotifier {
       const StockPickSearchResult(items: [], totalElements: 12, totalPages: 1);
 }
 
-List<Override> _overrides(ProviderContainer container, {BarcodeScannerService? scanner}) => [
+List<Override> _overrides(
+  ProviderContainer container, {
+  BarcodeScannerService? scanner,
+  Map<String, dynamic> Function(DashboardQuery query)? overview,
+}) => [
   authStateProvider.overrideWith(
     (ref) => _FakeAuthStateNotifier(_authenticatedState(), _ReadOnlyRef(container)),
   ),
@@ -87,7 +91,7 @@ List<Override> _overrides(ProviderContainer container, {BarcodeScannerService? s
     (ref, companyId) async => const [Warehouse(code: 'BBPOS', description: 'Main', branchCode: 'BAS1')],
   ),
   dashboardOverviewProvider.overrideWith(
-    (ref, query) async => <String, dynamic>{
+    (ref, query) async => overview?.call(query) ?? <String, dynamic>{
       'pos': {'gross': 1250.5, 'bills': 31, 'stockAlerts': [{'code': 'P9', 'title': 'Glue stick', 'qty': 2}]},
       'sales': {'gross': 200, 'previousGross': 100},
       'receiving': {'pendingUnits': 45, 'openPurchaseOrders': 9},
@@ -230,6 +234,38 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('New count'), findsOneWidget);
+  });
+
+  testWidgets('Last 7D and Last 30D ask for rolling days and show the dates counted', (tester) async {
+    await _phoneSurface(tester);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: _overrides(
+          container,
+          overview: (query) => <String, dynamic>{
+            'period': query.period,
+            'from': switch (query.period) { 'last30' => '2026-12-03', 'last7' => '2026-12-26', _ => '2027-01-01' },
+            'to': '2027-01-01',
+            'pos': {'gross': 0, 'bills': 0},
+            'sales': {'gross': 0},
+          },
+        ),
+        child: const MaterialApp(home: DashboardPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('0 bills'), findsOneWidget);
+
+    await tester.tap(find.text('Last 30D'));
+    await tester.pumpAndSettle();
+    expect(find.text('0 bills · 3 Dec – 1 Jan'), findsOneWidget);
+
+    await tester.tap(find.text('Last 7D'));
+    await tester.pumpAndSettle();
+    expect(find.text('0 bills · 26 Dec – 1 Jan'), findsOneWidget);
   });
 }
 

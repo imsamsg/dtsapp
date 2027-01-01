@@ -139,7 +139,7 @@ class ProductCard extends StatelessWidget {
                     child: ProductBadge(product: product, kind: ProductBadgeKind.status)),
               ),
             Row(children: [
-              if (product.isOnPromo) const PromoIcon(size: 24),
+              if (product.isOnPromo) const PromoBadge(),
               Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight,
                   child: _stockPill(t))),
             ]),
@@ -234,7 +234,7 @@ class _CodeRow extends StatelessWidget {
   );
 }
 
-/// The price with GST, on green when it is nett.
+/// The price with GST, on yellow when it is nett.
 class _PriceBox extends StatelessWidget {
   const _PriceBox({required this.product});
 

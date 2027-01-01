@@ -69,7 +69,7 @@ void main() {
           ),
         ),
       );
-      expect(find.byKey(const Key('promo_icon')), promo ? findsOneWidget : findsNothing);
+      expect(find.byKey(const Key('promo_badge')), promo ? findsOneWidget : findsNothing);
     });
   }
 }

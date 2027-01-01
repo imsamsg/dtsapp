@@ -231,7 +231,7 @@ void main() {
   testWidgets('keeps listening after the microphone permission prompt', (tester) async {
     final speech = _FakeSpeech(during: AppLifecycleState.inactive);
     await _startVoice(tester, speech);
-    expect(find.text('Finish speaking'), findsOneWidget);
+    expect(find.text('Finish'), findsOneWidget);
 
     await _say(tester, speech, 'change basmati rice quantity to ten');
     expect(_lines(tester), {'Basmati Rice': 10.0});
@@ -240,7 +240,7 @@ void main() {
 
   testWidgets('still ends when the user leaves the app', (tester) async {
     await _startVoice(tester, _FakeSpeech(during: AppLifecycleState.hidden));
-    expect(find.text('Finish speaking'), findsNothing);
+    expect(find.text('Finish'), findsNothing);
     await _close(tester);
   });
 
@@ -279,7 +279,6 @@ void main() {
     ('Open Stock Picks', 'Pick destination'),
     ('Open Stock Count', 'Count destination'),
     ('Open Stock Counts', 'Count destination'),
-    ('00 123 456', 'Query: 00123456'),
     ('Garden & Home', 'Query: garden & home'),
     ('Open product harry potter', 'Query: harry potter'),
   ]) {
@@ -302,7 +301,7 @@ void main() {
     await tester.pump(const Duration(seconds: 31));
     await tester.pump(const Duration(seconds: 3));
     await _settle(tester);
-    expect(find.text('Finish speaking'), findsOneWidget);
+    expect(find.text('Finish'), findsOneWidget);
     await _close(tester);
   });
 
@@ -310,9 +309,9 @@ void main() {
     await _startVoice(tester, _FakeSpeech());
     await tester.tap(find.byIcon(Icons.close));
     await _settle(tester);
-    expect(find.text('Finish speaking'), findsNothing);
+    expect(find.text('Finish'), findsNothing);
     await _hold(tester, held: const Duration(milliseconds: 1900));
-    expect(find.text('Finish speaking'), findsNothing);
+    expect(find.text('Finish'), findsNothing);
     await _close(tester);
   });
 }
