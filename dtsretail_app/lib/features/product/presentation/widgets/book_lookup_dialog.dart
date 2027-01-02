@@ -19,7 +19,7 @@ Future<BookMatch?> showBookLookup(BuildContext context, Product product) => show
   builder: (_) => _BookLookupDialog(product: product),
 );
 
-enum _Step { waiting, asking, found, none, failed }
+enum _Step { asking, found, none, failed, off }
 
 class _BookLookupDialog extends ConsumerStatefulWidget {
   const _BookLookupDialog({required this.product});
@@ -35,6 +35,12 @@ class _BookLookupDialogState extends ConsumerState<_BookLookupDialog> {
   Map<String, _Step> _steps = {};
   List<BookInfo> _books = const [];
   bool _busy = true;
+
+  /// Why a source could not answer or was not asked.
+  Map<String, String> _notes = {};
+
+  /// The sources each listed book was found in.
+  Map<BookInfo, List<String>> _from = {};
 
   /// The switched-on sources, in the order they are asked.
   List<String> _sources = const [];
@@ -71,46 +77,72 @@ class _BookLookupDialogState extends ConsumerState<_BookLookupDialog> {
     setState(() {
       _busy = true;
       _steps = {};
+      _notes = {};
       _books = const [];
     });
-    final switchedOn = await lookup.order(companyId);
+    final (:order, :isbndbOff) = await lookup.sources(companyId);
     if (!mounted) return;
-    // Google Books, then ISBNdb, then any other source the company uses.
-    const first = ['GOOGLE', 'ISBNDB'];
+    // Google Books and ISBNdb first, then any other source the company uses.
+    // ISBNdb is always listed, so the user sees why it was not asked.
     final sources = [
-      ...first.where(switchedOn.contains),
-      ...switchedOn.where((source) => !first.contains(source)),
+      if (order.contains('GOOGLE')) 'GOOGLE',
+      if (order.contains('ISBNDB')) 'ISBNDB',
+      ...order.where((source) => source != 'GOOGLE' && source != 'ISBNDB'),
     ];
     _sources = sources;
-    setState(() => _steps = {for (final source in sources) source: _Step.waiting});
-    for (final source in sources) {
-      setState(() => _steps[source] = _Step.asking);
-      List<BookInfo>? books;
-      try {
-        books = await lookup.searchAll(companyId, source, _query);
-      } catch (_) {
-        books = null;
+    setState(() {
+      _steps = {
+        for (final source in sources) source: _Step.asking,
+        if (isbndbOff != null) 'ISBNDB': _Step.off,
+      };
+      if (isbndbOff != null) _notes['ISBNDB'] = isbndbOff;
+    });
+    // Every source at once, so ISBNdb answers even when Google Books has the book.
+    final answers = await Future.wait([
+      for (final source in sources)
+        lookup
+            .searchAll(companyId, source, _query)
+            .then<List<BookInfo>?>((books) => books.where((book) => book.title.isNotEmpty).toList())
+            .catchError((Object error) {
+              _notes[source] = _reason(error);
+              return null;
+            }),
+    ]);
+    if (!mounted) return;
+    final merged = <({BookInfo book, List<String> from})>[];
+    for (final (index, source) in sources.indexed) {
+      final books = answers[index];
+      _steps[source] = switch (books) {
+        null => _Step.failed,
+        [] => _Step.none,
+        _ => _Step.found,
+      };
+      for (final book in books ?? const <BookInfo>[]) {
+        // The same ISBN from another source is one choice, with what it lacks filled in.
+        final at = merged.indexWhere((m) => !m.from.contains(source) && m.book.isbns.any(book.isbns.contains));
+        if (at < 0) {
+          merged.add((book: book, from: [source]));
+        } else {
+          merged[at] = (book: merged[at].book.fillFrom(book), from: [...merged[at].from, source]);
+        }
       }
-      if (!mounted) return;
-      books = books?.where((book) => book.title.isNotEmpty).toList();
-      setState(() {
-        _steps[source] = switch (books) {
-          null => _Step.failed,
-          [] => _Step.none,
-          _ => _Step.found,
-        };
-      });
-      if (books == null || books.isEmpty) continue;
-      if (books.length == 1) return _choose(books.single);
-      setState(() {
-        _busy = false;
-        _books = books!;
-      });
-      return;
     }
+    _from = {for (final m in merged) m.book: m.from};
+    if (merged.length == 1) return _choose(merged.single.book);
     // Nothing was reached, so the same search is worth another try.
-    if (_steps.values.every((step) => step == _Step.failed)) _text.text = _query;
-    setState(() => _busy = false);
+    if (merged.isEmpty && _steps.values.every((step) => step == _Step.failed || step == _Step.off)) {
+      _text.text = _query;
+    }
+    setState(() {
+      _busy = false;
+      _books = [for (final m in merged) m.book];
+    });
+  }
+
+  /// What the server said, without the exception type in front.
+  static String _reason(Object error) {
+    final text = '$error'.replaceFirst(RegExp(r'^\w*Exception:\s*'), '').trim();
+    return text.isEmpty ? 'Could not be reached.' : text;
   }
 
   Future<void> _choose(BookInfo book) async {
@@ -165,7 +197,7 @@ class _BookLookupDialogState extends ConsumerState<_BookLookupDialog> {
       (true, _) => ('Looking up this book', byTitle ? 'By title: $_query' : 'ISBN $_query'),
       (_, false) => ('${_books.length} books found', 'Choose the one that matches your product.'),
       _ when _steps.isEmpty => ('Book lookup is off', 'No source is switched on for this company.'),
-      _ when _steps.values.every((step) => step == _Step.failed) => (
+      _ when _steps.values.every((step) => step == _Step.failed || step == _Step.off) => (
         'Could not look up this book',
         'The sources could not be reached. Check the connection and try again.',
       ),
@@ -192,14 +224,19 @@ class _BookLookupDialogState extends ConsumerState<_BookLookupDialog> {
               const SizedBox(height: 14),
               if (_busy) ...[const LinearProgressIndicator(), const SizedBox(height: 12)],
               if (_books.isEmpty)
-                for (final MapEntry(key: source, value: step) in _steps.entries) _SourceStep(source: source, step: step)
+                for (final MapEntry(key: source, value: step) in _steps.entries)
+                  _SourceStep(source: source, step: step, note: _notes[source])
               else
                 Flexible(
                   child: ListView.separated(
                     shrinkWrap: true,
                     itemCount: _books.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 8),
-                    itemBuilder: (_, index) => _BookTile(book: _books[index], onTap: () => _choose(_books[index])),
+                    itemBuilder: (_, index) => _BookTile(
+                      book: _books[index],
+                      from: _from[_books[index]] ?? [_books[index].source],
+                      onTap: () => _choose(_books[index]),
+                    ),
                   ),
                 ),
               const SizedBox(height: 14),
@@ -233,29 +270,40 @@ class _BookLookupDialogState extends ConsumerState<_BookLookupDialog> {
 }
 
 class _SourceStep extends StatelessWidget {
-  const _SourceStep({required this.source, required this.step});
+  const _SourceStep({required this.source, required this.step, this.note});
 
   final String source;
   final _Step step;
+
+  /// Why it could not answer or was not asked.
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final (icon, color, text) = switch (step) {
-      _Step.waiting => (Icons.schedule_rounded, t.muted, 'Next'),
       _Step.asking => (Icons.sync_rounded, t.primary, 'Searching…'),
       _Step.found => (Icons.check_circle_rounded, t.successFg, 'Found'),
       _Step.none => (Icons.remove_circle_outline_rounded, t.muted, 'Not found'),
       _Step.failed => (Icons.error_outline_rounded, t.dangerFg, 'Not available'),
+      _Step.off => (Icons.block_rounded, t.muted, 'Not asked'),
     };
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(icon, size: 19, color: color),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(bookSourceNames[source] ?? source, style: const TextStyle(fontWeight: FontWeight.w600)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(bookSourceNames[source] ?? source, style: const TextStyle(fontWeight: FontWeight.w600)),
+                if (note != null && step != _Step.found && step != _Step.none)
+                  Text(note!, style: TextStyle(color: t.muted, fontSize: 12, height: 1.35)),
+              ],
+            ),
           ),
           Text(text, style: TextStyle(color: color, fontSize: 12.5, fontWeight: FontWeight.w600)),
         ],
@@ -265,9 +313,12 @@ class _SourceStep extends StatelessWidget {
 }
 
 class _BookTile extends StatelessWidget {
-  const _BookTile({required this.book, required this.onTap});
+  const _BookTile({required this.book, required this.from, required this.onTap});
 
   final BookInfo book;
+
+  /// The sources that have this book.
+  final List<String> from;
   final VoidCallback onTap;
 
   @override
@@ -305,6 +356,7 @@ class _BookTile extends StatelessWidget {
                 if (book.authors.isNotEmpty) line(book.authors.join(', ')),
                 if (about.isNotEmpty) line(about),
                 if (isbn.isNotEmpty) line('ISBN $isbn'),
+                line(from.map((s) => bookSourceNames[s] ?? s).join(' + ')),
               ],
             ),
           ),

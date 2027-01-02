@@ -109,6 +109,9 @@ Future<BookInfo> completeBook(
 
 const bookSourceNames = {'GOOGLE': 'Google Books', 'ISBNDB': 'ISBNdb', 'OPENLIB': 'Open Library'};
 
+/// Which sources to ask, and why ISBNdb is not asked (null when it is).
+typedef BookSources = ({List<String> order, String? isbndbOff});
+
 /// The outcome of asking the sources in order: the first match, which sources
 /// had nothing, and which could not be asked.
 typedef BookLookupResult = ({BookInfo? book, List<String> asked, List<String> failed});
@@ -132,16 +135,29 @@ class BookLookup {
 
   static const googleUrl = 'https://www.googleapis.com/books/v1/volumes';
 
-  /// Switched-on sources, first asked first. Google Books alone when the
-  /// settings cannot be read, as on the web.
-  Future<List<String>> order(String companyId) async {
+  /// Switched-on sources, first asked first.
+  Future<List<String>> order(String companyId) async => (await sources(companyId)).order;
+
+  /// The sources to ask, first asked first, and why ISBNdb is left out when
+  /// it is. ISBNdb is only asked when it is switched on and has a key. When
+  /// the settings cannot be read, Google Books and ISBNdb are both tried, so
+  /// the server can say why ISBNdb cannot answer.
+  Future<BookSources> sources(String companyId) async {
+    final Map<String, dynamic> data;
     try {
       final response = await _api.get('/book-lookup/settings', queryParameters: {'companyId': companyId});
-      final order = [for (final s in ((response.data as Map<String, dynamic>)['order'] as List?) ?? const []) '$s'];
-      return order.isEmpty ? const [] : order;
+      data = response.data as Map<String, dynamic>;
     } catch (_) {
-      return const ['GOOGLE'];
+      return (order: const ['GOOGLE', 'ISBNDB'], isbndbOff: null);
     }
+    final order = [for (final s in (data['order'] as List?) ?? const []) '$s'];
+    final problem = '${data['isbndbKeyProblem'] ?? ''}'.trim();
+    final String? off = switch ((data['isbndbEnabled'], data['isbndbKeySet'])) {
+      (true, false) => problem.isNotEmpty ? problem : 'No API key. Add one in Settings › Book Lookup.',
+      (true, _) => null,
+      _ => 'Switched off. Turn it on in Settings › Book Lookup.',
+    };
+    return (order: [for (final s in order) if (s != 'ISBNDB' || off == null) s], isbndbOff: off);
   }
 
   /// Looks [query] (an ISBN, barcode or title) up in each source in order.
