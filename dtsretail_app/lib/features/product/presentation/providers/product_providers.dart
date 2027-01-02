@@ -37,6 +37,16 @@ typedef ProductUpdater =
       required String userId,
     });
 
+/// Goes up by one after each product save, so that open product searches
+/// fetch again and show the new details.
+final productSavedProvider = StateProvider<int>((ref) => 0);
+
+/// After a product is saved: its page and every open product search reload.
+void productSaved(WidgetRef ref) {
+  ref.invalidate(productDetailProvider);
+  ref.read(productSavedProvider.notifier).state++;
+}
+
 final productUpdaterProvider = Provider<ProductUpdater>((ref) => ref.watch(productRemoteDatasourceProvider).update);
 
 typedef ProductImageUploader =

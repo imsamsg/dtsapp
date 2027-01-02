@@ -331,7 +331,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
         changes: changes,
         userId: auth.session.loginId,
       );
-      ref.invalidate(productDetailProvider);
+      productSaved(ref);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Product saved')));
       Navigator.of(context).pop();

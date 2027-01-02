@@ -79,7 +79,7 @@ class _BookReviewSheetState extends ConsumerState<_BookReviewSheet> {
         changes: fields,
         userId: auth.session.loginId,
       );
-      ref.invalidate(productDetailProvider);
+      productSaved(ref);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Product saved')));
       Navigator.of(context).pop();
