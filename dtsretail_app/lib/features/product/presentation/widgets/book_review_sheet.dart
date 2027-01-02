@@ -40,7 +40,10 @@ class _BookReviewSheetState extends ConsumerState<_BookReviewSheet> {
     publisher: widget.match.publisher,
     language: widget.match.language,
   );
-  late final _ticked = {for (final change in _changes) if (change.suggested) change};
+  late final _ticked = {
+    for (final change in _changes)
+      if (change.suggested) change,
+  };
 
   String get _coverUrl => widget.match.book.imageUrl;
 
@@ -173,7 +176,10 @@ class _BookReviewSheetState extends ConsumerState<_BookReviewSheet> {
       contentPadding: const EdgeInsets.symmetric(horizontal: 4),
       value: _useCover,
       onChanged: _saving ? null : (value) => setState(() => _useCover = value!),
-      title: Text('Picture', style: TextStyle(color: t.muted, fontSize: 12, fontWeight: FontWeight.w600)),
+      title: Text(
+        'Picture',
+        style: TextStyle(color: t.muted, fontSize: 12, fontWeight: FontWeight.w600),
+      ),
       subtitle: Padding(
         padding: const EdgeInsets.only(top: 4),
         child: Row(
@@ -198,14 +204,18 @@ class _BookReviewSheetState extends ConsumerState<_BookReviewSheet> {
     controlAffinity: ListTileControlAffinity.leading,
     contentPadding: const EdgeInsets.symmetric(horizontal: 4),
     value: _ticked.contains(change),
-    onChanged: _saving
-        ? null
-        : (value) => setState(() => value! ? _ticked.add(change) : _ticked.remove(change)),
-    title: Text(change.label, style: TextStyle(color: t.muted, fontSize: 12, fontWeight: FontWeight.w600)),
+    onChanged: _saving ? null : (value) => setState(() => value! ? _ticked.add(change) : _ticked.remove(change)),
+    title: Text(
+      change.label,
+      style: TextStyle(color: t.muted, fontSize: 12, fontWeight: FontWeight.w600),
+    ),
     subtitle: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(change.found, style: TextStyle(color: t.text, fontSize: 14, fontWeight: FontWeight.w600)),
+        Text(
+          change.found,
+          style: TextStyle(color: t.text, fontSize: 14, fontWeight: FontWeight.w600),
+        ),
         if (change.current.isNotEmpty)
           Text('Now: ${change.current}', style: TextStyle(color: t.muted, fontSize: 12, height: 1.4)),
       ],

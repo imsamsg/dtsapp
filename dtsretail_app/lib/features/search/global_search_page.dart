@@ -237,6 +237,7 @@ class _GlobalSearchPageState extends ConsumerState<GlobalSearchPage> {
       title: 'Search',
       showBack: true,
       floatingActionButton: const QuickAddDocButton(),
+      floatingActionButtonLocation: quickAddTabLocation,
       body: Column(
         children: [
           Padding(
@@ -379,7 +380,7 @@ class _GlobalSearchPageState extends ConsumerState<GlobalSearchPage> {
       child: ListView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(12, 4, 12, 20 + quickAddClearance(ref)),
+        padding: EdgeInsets.fromLTRB(12, 4, 12, 20),
         children: sections,
       ),
     );

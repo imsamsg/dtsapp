@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/api/api_exception.dart';
 import '../../../../core/widgets/app_error_view.dart';
 import '../../../../shared/widgets/panel_columns.dart';
-import '../../../quick_add/presentation/quick_add_doc_button.dart';
 import '../providers/product_insights_providers.dart';
 import '../providers/product_providers.dart';
 import 'product_summary.dart';
@@ -21,7 +20,7 @@ class ProductDetailView extends ConsumerWidget {
         .watch(productDetailProvider(productKey))
         .when(
           data: (product) => ListView(
-            padding: EdgeInsets.fromLTRB(12, 12, 12, 20 + quickAddClearance(ref)),
+            padding: EdgeInsets.fromLTRB(12, 12, 12, 20),
             children: [
               PanelColumns(
                 left: [ProductSummary(product: product, productKey: productKey)],

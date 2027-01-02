@@ -11,9 +11,5 @@ abstract interface class ProductRepository {
     String sortDirection,
   });
 
-  Future<Product> getDetail({
-    required String companyId,
-    required String productTypeCode,
-    required String productCode,
-  });
+  Future<Product> getDetail({required String companyId, required String productTypeCode, required String productCode});
 }

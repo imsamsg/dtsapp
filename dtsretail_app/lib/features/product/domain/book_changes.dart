@@ -59,9 +59,7 @@ List<BookChange> bookChanges(
   final changes = <BookChange>[];
   void add(String label, String current, String found, Map<String, dynamic> fields, {bool suggested = true}) {
     if (found.isEmpty || _same(current, found)) return;
-    changes.add(
-      BookChange(label: label, current: current, found: found, fields: fields, suggested: suggested),
-    );
+    changes.add(BookChange(label: label, current: current, found: found, fields: fields, suggested: suggested));
   }
 
   add('Title', product.productTitle, book.title, {
@@ -127,17 +125,38 @@ String _plain(String text) => text.toLowerCase().replaceAll(RegExp(r'[\s.,:;-]+'
 /// Names for the language codes the sources use, as the server's list has names.
 String languageName(String language) =>
     const {
-      'en': 'English', 'eng': 'English', 'en_us': 'English', 'en-us': 'English', 'en-gb': 'English',
-      'zh': 'Chinese', 'zh-cn': 'Chinese', 'zh-tw': 'Chinese', 'chi': 'Chinese', 'zho': 'Chinese',
-      'ms': 'Malay', 'may': 'Malay', 'msa': 'Malay',
-      'ta': 'Tamil', 'tam': 'Tamil',
-      'id': 'Indonesian', 'ind': 'Indonesian',
-      'ar': 'Arabic', 'ara': 'Arabic',
-      'hi': 'Hindi', 'hin': 'Hindi',
-      'ja': 'Japanese', 'jpn': 'Japanese',
-      'ko': 'Korean', 'kor': 'Korean',
-      'fr': 'French', 'fre': 'French', 'fra': 'French',
-      'de': 'German', 'ger': 'German', 'deu': 'German',
-      'es': 'Spanish', 'spa': 'Spanish',
+      'en': 'English',
+      'eng': 'English',
+      'en_us': 'English',
+      'en-us': 'English',
+      'en-gb': 'English',
+      'zh': 'Chinese',
+      'zh-cn': 'Chinese',
+      'zh-tw': 'Chinese',
+      'chi': 'Chinese',
+      'zho': 'Chinese',
+      'ms': 'Malay',
+      'may': 'Malay',
+      'msa': 'Malay',
+      'ta': 'Tamil',
+      'tam': 'Tamil',
+      'id': 'Indonesian',
+      'ind': 'Indonesian',
+      'ar': 'Arabic',
+      'ara': 'Arabic',
+      'hi': 'Hindi',
+      'hin': 'Hindi',
+      'ja': 'Japanese',
+      'jpn': 'Japanese',
+      'ko': 'Korean',
+      'kor': 'Korean',
+      'fr': 'French',
+      'fre': 'French',
+      'fra': 'French',
+      'de': 'German',
+      'ger': 'German',
+      'deu': 'German',
+      'es': 'Spanish',
+      'spa': 'Spanish',
     }[language.trim().toLowerCase()] ??
     language.trim();

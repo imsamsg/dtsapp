@@ -24,18 +24,17 @@ import '../../../search/global_search_page.dart';
 typedef _Branch = ({String companyId, String branchId});
 
 /// Number of shifts that logged on today for the branch.
-final _todayShiftsProvider = FutureProvider.autoDispose
-    .family<int, _Branch>((ref, branch) async {
-      final now = DateTime.now();
-      final today = DateTime(now.year, now.month, now.day);
-      final shifts = await ref.watch(searchPosShiftsUsecaseProvider)(
-        companyId: branch.companyId,
-        branchId: branch.branchId,
-        fromDate: today,
-        toDate: today,
-      );
-      return shifts.length;
-    });
+final _todayShiftsProvider = FutureProvider.autoDispose.family<int, _Branch>((ref, branch) async {
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final shifts = await ref.watch(searchPosShiftsUsecaseProvider)(
+    companyId: branch.companyId,
+    branchId: branch.branchId,
+    fromDate: today,
+    toDate: today,
+  );
+  return shifts.length;
+});
 
 // Month is the 30 days ending today, so it is never empty on the 1st. A server without
 // Rolling periods ending today. A server without them falls back to another
@@ -59,16 +58,20 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     final session = authState.session;
     final branch = (companyId: session.companyId, branchId: session.branchId);
 
-    final overview = ref.watch(dashboardOverviewProvider(
-      (companyId: session.companyId, branchId: session.branchId, period: _period),
-    ));
+    final overview = ref.watch(
+      dashboardOverviewProvider((companyId: session.companyId, branchId: session.branchId, period: _period)),
+    );
     final summary = ref.watch(inventorySummaryProvider(branch));
-    final countsOpen = ref.watch(stockCountSearchProvider(
-      StockCountSearchQuery(companyId: session.companyId, branchId: session.branchId, status: 'OPEN'),
-    ));
-    final picksOpen = ref.watch(stockPickSearchProvider(
-      StockPickSearchQuery(companyId: session.companyId, branchId: session.branchId, status: 'OPEN'),
-    ));
+    final countsOpen = ref.watch(
+      stockCountSearchProvider(
+        StockCountSearchQuery(companyId: session.companyId, branchId: session.branchId, status: 'OPEN'),
+      ),
+    );
+    final picksOpen = ref.watch(
+      stockPickSearchProvider(
+        StockPickSearchQuery(companyId: session.companyId, branchId: session.branchId, status: 'OPEN'),
+      ),
+    );
     final shiftsToday = ref.watch(_todayShiftsProvider(branch));
 
     // A figure that is loading, refused or missing shows as a dash, never zero.
@@ -185,9 +188,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
       label: 'Stock value',
       place: (first: true, last: true, wide: false),
       icon: Icons.account_balance_wallet_outlined,
-      value: summary.hasValue
-          ? '${figure(summary, 'totalValue')} · ${figure(summary, 'productCount')} products'
-          : '—',
+      value: summary.hasValue ? '${figure(summary, 'totalValue')} · ${figure(summary, 'productCount')} products' : '—',
     );
     final stockAlerts = [
       if (alerts.isNotEmpty)
@@ -205,9 +206,8 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
                     tone: ((alert['qty'] as num?) ?? 0) < 0 ? AppTone.danger : AppTone.warning,
                   ),
                 ),
-                onTap: () => context.push(
-                  Uri(path: '/products', queryParameters: {'barcode': '${alert['code']}'}).toString(),
-                ),
+                onTap: () =>
+                    context.push(Uri(path: '/products', queryParameters: {'barcode': '${alert['code']}'}).toString()),
               ),
           ],
         ),
@@ -220,6 +220,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         title: '$_salutation, ${session.firstName}',
         trailing: [alertsAction(context, ref)],
         floatingActionButton: const QuickAddDocButton(),
+        floatingActionButtonLocation: quickAddTabLocation,
         body: RefreshIndicator(
           onRefresh: () async {
             ref.invalidate(dashboardOverviewProvider);
@@ -231,7 +232,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
           },
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(12, 10, 12, 20 + quickAddClearance(ref)),
+            padding: EdgeInsets.fromLTRB(12, 10, 12, 20),
             children: [
               const GlobalSearchBar(),
               const SizedBox(height: 10),
@@ -262,8 +263,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
       companyId: session.companyId,
       branchId: session.branchId,
       confirmLabel: confirmLabel,
-      onWarehouseSelected: (code) =>
-          context.push(Uri(path: path, queryParameters: {'whseCode': code}).toString()),
+      onWarehouseSelected: (code) => context.push(Uri(path: path, queryParameters: {'whseCode': code}).toString()),
     ),
   );
 }
@@ -321,17 +321,17 @@ class _SalesCard extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-      decoration: BoxDecoration(
-        gradient: AppColors.brandGradient,
-        borderRadius: BorderRadius.circular(AppRadii.card),
-      ),
+      decoration: BoxDecoration(gradient: AppColors.brandGradient, borderRadius: BorderRadius.circular(AppRadii.card)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
               const Expanded(
-                child: Text('POS sales', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+                child: Text(
+                  'POS sales',
+                  style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                ),
               ),
               // Shrinks on narrow phones instead of running off the card.
               Flexible(
@@ -373,10 +373,7 @@ class _SalesCard extends StatelessWidget {
                   style: small,
                 ),
               ),
-              Text(
-                orders == null ? '—' : money.format(orders),
-                style: small.copyWith(fontWeight: FontWeight.w700),
-              ),
+              Text(orders == null ? '—' : money.format(orders), style: small.copyWith(fontWeight: FontWeight.w700)),
             ],
           ),
         ],
