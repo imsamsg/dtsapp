@@ -19,7 +19,7 @@ import '../../stock_balance/presentation/stock_item_view.dart';
 import '../domain/quick_add.dart';
 import 'quick_add_flow.dart';
 
-/// Balances and transactions over the page, three quarters of the screen wide.
+/// Balances and transactions over the page, 80% of the screen wide.
 Future<void> showStockPanel(BuildContext context, Product product, {bool onProductPage = false}) {
   final host = Navigator.of(context, rootNavigator: true).context;
   return showGeneralDialog<void>(
@@ -27,20 +27,23 @@ Future<void> showStockPanel(BuildContext context, Product product, {bool onProdu
     barrierDismissible: true,
     barrierLabel: 'Close stock panel',
     barrierColor: Colors.black45,
-    transitionDuration: const Duration(milliseconds: 220),
+    transitionDuration: const Duration(milliseconds: 320),
     pageBuilder: (_, _, _) => Align(
       alignment: Alignment.centerRight,
       child: StockPanel(product: product, host: host, onProductPage: onProductPage),
     ),
-    transitionBuilder: (_, animation, _, child) => SlideTransition(
-      position: Tween(
-        begin: const Offset(.75, 0),
-        end: Offset.zero,
-      ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
-      child: child,
-    ),
+    transitionBuilder: (_, animation, _, child) {
+      final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+      return SlideTransition(
+        position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(curved),
+        child: FadeTransition(opacity: Tween(begin: .4, end: 1.0).animate(curved), child: child),
+      );
+    },
   );
 }
+
+/// Share of the screen width the panel takes.
+const stockPanelWidthFactor = .8;
 
 class StockPanel extends ConsumerStatefulWidget {
   const StockPanel({super.key, required this.product, required this.host, this.onProductPage = false});
@@ -61,7 +64,8 @@ class _StockPanelState extends ConsumerState<StockPanel> {
   int _tab = 0;
   StockPeriod _period = StockPeriod.month;
 
-  /// Null for all warehouses. Of this panel only.
+  /// The warehouse whose transactions show. Null picks the current one, else
+  /// the one with the most stock. Of this panel only.
   late String? _warehouse = ref.read(currentWarehouseProvider);
   StockEntryGroup? _group;
   int _shown = _page;
@@ -69,13 +73,18 @@ class _StockPanelState extends ConsumerState<StockPanel> {
 
   Product get _product => widget.product;
 
-  ProductKey get _key => (
-    companyId: _product.companyId,
-    productTypeCode: _product.productTypeCode,
-    productCode: _product.productCode,
-  );
+  ProductKey get _key =>
+      (companyId: _product.companyId, productTypeCode: _product.productTypeCode, productCode: _product.productCode);
 
   void _close() => Navigator.of(context).pop();
+
+  /// The chosen warehouse while it is active, else the one with the most stock.
+  String? _shownWarehouse(StockItem item, List<Warehouse> warehouses) {
+    if (warehouses.any((w) => w.code == _warehouse)) return _warehouse;
+    if (warehouses.isEmpty) return null;
+    final busiest = [...warehouses]..sort((a, b) => item.figures(b.code).onHand.compareTo(item.figures(a.code).onHand));
+    return busiest.first.code;
+  }
 
   void _openProduct() {
     final router = GoRouter.of(widget.host);
@@ -93,8 +102,6 @@ class _StockPanelState extends ConsumerState<StockPanel> {
     final t = context.tokens;
     final item = ref.watch(stockItemProvider(_key));
     final warehouses = activeWarehouses(ref.watch(warehousesProvider(_product.companyId)).valueOrNull ?? const []);
-    // A switched-off warehouse cannot be the filter.
-    final warehouse = warehouses.any((w) => w.code == _warehouse) ? _warehouse : null;
     return GestureDetector(
       onHorizontalDragUpdate: (d) => setState(() => _drag = (_drag + d.delta.dx).clamp(0, double.infinity)),
       onHorizontalDragEnd: (d) {
@@ -108,7 +115,7 @@ class _StockPanelState extends ConsumerState<StockPanel> {
         offset: Offset(_drag, 0),
         child: SizedBox(
           key: const Key('stock_panel'),
-          width: MediaQuery.sizeOf(context).width * .75,
+          width: MediaQuery.sizeOf(context).width * stockPanelWidthFactor,
           height: double.infinity,
           child: Material(
             color: t.surface,
@@ -130,7 +137,7 @@ class _StockPanelState extends ConsumerState<StockPanel> {
                   ),
                   Expanded(
                     child: item.when(
-                      data: (item) => _body(item, warehouses, warehouse),
+                      data: (item) => _body(item, warehouses, _shownWarehouse(item, warehouses)),
                       loading: () => const Center(child: CircularProgressIndicator()),
                       error: (error, _) => AppErrorView(
                         title: "Couldn't load stock",
@@ -212,7 +219,11 @@ class _StockPanelState extends ConsumerState<StockPanel> {
             ],
           ),
         ),
-        IconButton(tooltip: 'Close', onPressed: _close, icon: Icon(Icons.close_rounded, color: t.muted)),
+        IconButton(
+          tooltip: 'Close',
+          onPressed: _close,
+          icon: Icon(Icons.close_rounded, color: t.muted),
+        ),
       ],
     ),
   );
@@ -236,12 +247,24 @@ class _StockPanelState extends ConsumerState<StockPanel> {
       ),
     );
     final today = ref.watch(stockTodayProvider);
-    return ListView(
-      key: ValueKey(_tab),
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
-      children: _tab == 0
-          ? _balance(item, warehouses, warehouse, mine, waiting, today)
-          : _transactions(item, warehouse, mine, waiting, today),
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 240),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: SlideTransition(
+          position: Tween(begin: const Offset(0, .03), end: Offset.zero).animate(animation),
+          child: child,
+        ),
+      ),
+      child: ListView(
+        key: ValueKey('$_tab-$warehouse'),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
+        children: _tab == 0
+            ? _balance(item, warehouses, warehouse, mine, waiting, today)
+            : _transactions(item, warehouses, warehouse, mine, waiting, today),
+      ),
     );
   }
 
@@ -285,7 +308,10 @@ class _StockPanelState extends ConsumerState<StockPanel> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(_period.label, style: TextStyle(color: t.primary, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                  Text(
+                    _period.label,
+                    style: TextStyle(color: t.primary, fontSize: 12.5, fontWeight: FontWeight.w700),
+                  ),
                   Icon(Icons.arrow_drop_down_rounded, size: 18, color: t.primary),
                 ],
               ),
@@ -300,11 +326,14 @@ class _StockPanelState extends ConsumerState<StockPanel> {
           return GroupedRow(
             first: place.first,
             last: place.last,
-            color: code == warehouse ? t.tint : null,
-            onTap: () => setState(() {
-              _warehouse = code;
-              _shown = _page;
-            }),
+            color: code != null && code == warehouse ? t.tint : null,
+            // All warehouses is the total; transactions always show one warehouse.
+            onTap: code == null
+                ? null
+                : () => setState(() {
+                    _warehouse = code;
+                    _shown = _page;
+                  }),
             child: Semantics(
               selected: code == warehouse,
               child: Row(
@@ -322,7 +351,7 @@ class _StockPanelState extends ConsumerState<StockPanel> {
         children: [
           Expanded(
             child: Text(
-              'Recent transactions',
+              warehouse == null ? 'Recent transactions' : 'Recent transactions · $warehouse',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.titleSmall,
@@ -346,6 +375,7 @@ class _StockPanelState extends ConsumerState<StockPanel> {
 
   List<Widget> _transactions(
     StockItem item,
+    List<Warehouse> warehouses,
     String? warehouse,
     List<StockEntry> mine,
     Widget? waiting,
@@ -353,6 +383,30 @@ class _StockPanelState extends ConsumerState<StockPanel> {
   ) {
     final listed = _group == null ? mine : mine.where((e) => _group!.types.contains(e.line.type)).toList();
     return [
+      if (warehouses.length > 1) ...[
+        SingleChildScrollView(
+          key: const Key('stock_panel_warehouses'),
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final w in warehouses)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(
+                    avatar: const Icon(Icons.warehouse_outlined, size: 16),
+                    label: Text('${w.code} · ${item.figures(w.code).onHand}'),
+                    selected: w.code == warehouse,
+                    onSelected: (_) => setState(() {
+                      _warehouse = w.code;
+                      _shown = _page;
+                    }),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+      ],
       StockGroupChips(
         selected: _group,
         onSelected: (group) => setState(() {
