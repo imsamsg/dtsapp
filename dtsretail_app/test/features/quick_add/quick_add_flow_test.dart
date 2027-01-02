@@ -39,7 +39,7 @@ void main() {
     expect(find.byIcon(Icons.visibility_outlined), findsNothing);
   });
 
-  testWidgets('the stock panel is three quarters of the screen and lists active warehouses only', (tester) async {
+  testWidgets('the stock panel is 80% of the screen and lists active warehouses only', (tester) async {
     _prefs();
     await phone(tester);
     await tester.pumpWidget(
@@ -56,10 +56,11 @@ void main() {
     await tester.pumpAndSettle();
 
     final panel = tester.getRect(find.byKey(const Key('stock_panel')));
-    expect(panel.width, 300);
+    expect(panel.width, 320);
     expect(panel.right, 400);
     expect(find.text('All warehouses'), findsOneWidget);
     expect(find.text('ORCH · Orchard'), findsOneWidget);
+    expect(find.textContaining('Recent transactions · '), findsOneWidget);
     expect(find.textContaining('Closed Store'), findsNothing);
     expect(tester.takeException(), isNull);
 
@@ -102,6 +103,21 @@ void main() {
 
     expect(find.text('IPX is no longer open. Choose a document.'), findsOneWidget);
     expect((await SharedPreferences.getInstance()).getString(_pinKey), isNull);
+  });
+
+  testWidgets('with open picks, New pick starts a new one in the chosen warehouse', (tester) async {
+    _prefs();
+    final server = FakeServer()..picks['IP2'] = [pickLine(1, 'OTHER', 2)];
+    await _open(tester, server);
+
+    expect(find.text('Add to IP2'), findsOneWidget);
+    await tapAndSettle(tester, find.text('New pick'));
+    expect(find.byKey(const Key('quick_add_new_warehouse')), findsOneWidget);
+    await tapAndSettle(tester, find.text('Create pick and add'));
+
+    final body = server.sent('POST', 'stock-picks').single.body as Map;
+    expect(body['whseCode'], 'MAIN');
+    expect(server.sent('PUT'), isEmpty);
   });
 
   testWidgets('a new pick is created with the one line', (tester) async {

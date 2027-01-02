@@ -24,8 +24,7 @@ typedef _Doc = ({String docNo, String warehouse, int items, String date});
 
 _Doc _ofPick(StockPick p) => (docNo: p.stockPickId, warehouse: p.whseCode, items: p.totalItems, date: p.stockPickDate);
 
-_Doc _ofCount(StockCount c) =>
-    (docNo: c.stockcntId, warehouse: c.whseCode, items: c.totalItems, date: c.stockcntDate);
+_Doc _ofCount(StockCount c) => (docNo: c.stockcntId, warehouse: c.whseCode, items: c.totalItems, date: c.stockcntDate);
 
 /// The pick or count part of the Quick Add sheet.
 class DocumentSection extends ConsumerStatefulWidget {
@@ -60,6 +59,12 @@ class _DocumentSectionState extends ConsumerState<DocumentSection> {
   StockPick? _pick;
   StockCount? _count;
   String? _newWarehouse;
+
+  /// The open document shown last, to go back to from New.
+  String? _lastExisting;
+
+  /// The user chose to start a new document.
+  bool _wantNew = false;
   String? _shelf;
 
   /// Typed for this add and not yet in the count.
@@ -113,8 +118,12 @@ class _DocumentSectionState extends ConsumerState<DocumentSection> {
     try {
       final docs = await _search();
       if (!mounted) return;
-      setState(() => _docs = docs);
-      await _select(_pin?.docNo ?? docs.firstOrNull?.docNo);
+      final first = _pin?.docNo ?? docs.firstOrNull?.docNo;
+      setState(() {
+        _docs = docs;
+        _wantNew = first == null;
+      });
+      await _select(first);
     } catch (error) {
       if (mounted) setState(() => _error = quickAddError(error));
     }
@@ -124,6 +133,7 @@ class _DocumentSectionState extends ConsumerState<DocumentSection> {
   Future<void> _select(String? docNo) async {
     setState(() {
       _docNo = docNo;
+      if (docNo != null) _wantNew = false;
       _pick = null;
       _count = null;
       _shelf = null;
@@ -132,6 +142,7 @@ class _DocumentSectionState extends ConsumerState<DocumentSection> {
       _error = null;
     });
     if (docNo == null) return;
+    _lastExisting = docNo;
     try {
       if (_isPick) {
         final pick = await _service.openPick(docNo);
@@ -247,13 +258,10 @@ class _DocumentSectionState extends ConsumerState<DocumentSection> {
     final all = ref.watch(warehousesProvider(widget.session.companyId));
     final offered = activeWarehouses(all.valueOrNull ?? const []);
     final newWarehouse =
-        _newWarehouse ??
-        defaultWarehouse(offered, [ref.watch(currentWarehouseProvider)], widget.session.branchId);
+        _newWarehouse ?? defaultWarehouse(offered, [ref.watch(currentWarehouseProvider)], widget.session.branchId);
     final docs = _docs;
     final listed = docs?.where((d) => d.docNo == _docNo).firstOrNull;
-    final warehouse = _docNo == null
-        ? newWarehouse
-        : _pick?.whseCode ?? _count?.whseCode ?? listed?.warehouse;
+    final warehouse = _docNo == null ? newWarehouse : _pick?.whseCode ?? _count?.whseCode ?? listed?.warehouse;
     widget.onWarehouse(warehouse);
     if (docs == null) {
       return Padding(
@@ -271,7 +279,9 @@ class _DocumentSectionState extends ConsumerState<DocumentSection> {
 
     final loaded = _docNo == null || _pick != null || _count != null;
     final needsShelf = !_isPick && _shelf == null;
-    final label = needsShelf
+    final label = !_wantNew && _docNo == null
+        ? 'Choose a $_noun'
+        : needsShelf
         ? 'Choose a shelf'
         : _docNo == null
         ? 'Create $_noun and add'
@@ -283,19 +293,59 @@ class _DocumentSectionState extends ConsumerState<DocumentSection> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const QuickAddLabel('Document'),
-        InkWell(
-          key: const Key('quick_add_document'),
-          borderRadius: BorderRadius.circular(AppRadii.control),
-          onTap: _busy ? null : () => setState(() => _listOpen = !_listOpen),
-          child: QuickAddField(
-            icon: _isPick ? Icons.description_outlined : Icons.fact_check_outlined,
-            title: _docNo ?? 'New $_noun',
-            subtitle: _describe(offered, warehouse, listed),
-            open: _listOpen,
-            trailing: _docNo == null ? null : const StatusPill(label: 'Open', tone: AppTone.success),
-          ),
+        SegmentedTabs(
+          key: const Key('quick_add_mode'),
+          labels: ['Existing $_noun', 'New $_noun'],
+          icons: const [Icons.description_outlined, Icons.add_circle_outline_rounded],
+          selected: _wantNew ? 1 : 0,
+          onChanged: (i) {
+            if (_busy) return;
+            if (i == 1) {
+              setState(() => _wantNew = true);
+              _select(null);
+            } else {
+              setState(() => _wantNew = false);
+              final back = _lastExisting ?? docs.firstOrNull?.docNo;
+              if (back != null) {
+                _select(back);
+              } else {
+                setState(() => _listOpen = true);
+              }
+            }
+          },
         ),
-        if (_listOpen) _list(docs, offered, newWarehouse),
+        const SizedBox(height: 8),
+        if (_wantNew)
+          DropdownButtonFormField<String>(
+            key: const Key('quick_add_new_warehouse'),
+            initialValue: newWarehouse,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'Warehouse for the new document',
+              prefixIcon: Icon(Icons.warehouse_outlined),
+            ),
+            items: [
+              for (final w in offered) DropdownMenuItem(value: w.code, child: Text('${w.code} · ${w.description}')),
+            ],
+            onChanged: _busy ? null : (code) => setState(() => _newWarehouse = code),
+          )
+        else ...[
+          InkWell(
+            key: const Key('quick_add_document'),
+            borderRadius: BorderRadius.circular(AppRadii.control),
+            onTap: _busy ? null : () => setState(() => _listOpen = !_listOpen),
+            child: QuickAddField(
+              icon: _isPick ? Icons.description_outlined : Icons.fact_check_outlined,
+              title: _docNo ?? 'Choose an open $_noun',
+              subtitle: _docNo == null
+                  ? (docs.isEmpty ? 'No open ${_noun}s. Use New $_noun.' : '${docs.length} open')
+                  : _describe(offered, warehouse, listed),
+              open: _listOpen,
+              trailing: _docNo == null ? null : const StatusPill(label: 'Open', tone: AppTone.success),
+            ),
+          ),
+          if (_listOpen) _list(docs, offered, newWarehouse),
+        ],
         if (!_isPick) ..._shelfChips(),
         const QuickAddLabel('Quantity'),
         Row(
@@ -342,7 +392,9 @@ class _DocumentSectionState extends ConsumerState<DocumentSection> {
           height: 50,
           child: FilledButton.icon(
             key: const Key('quick_add_submit'),
-            onPressed: _busy || !loaded || needsShelf || warehouse == null ? null : () => _add(warehouse),
+            onPressed: _busy || !loaded || needsShelf || warehouse == null || (!_wantNew && _docNo == null)
+                ? null
+                : () => _add(warehouse),
             icon: _busy && !_asking
                 ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.add_box_outlined, size: 20),
@@ -443,7 +495,10 @@ class _DocumentSectionState extends ConsumerState<DocumentSection> {
                   [doc.warehouse, '${doc.items} ${doc.items == 1 ? 'item' : 'items'}', shortDay(doc.date)].join(' · '),
                 ),
                 trailing: const StatusPill(label: 'Open', tone: AppTone.success),
-                onTap: () => _select(doc.docNo),
+                onTap: () {
+                  setState(() => _wantNew = false);
+                  _select(doc.docNo);
+                },
               ),
             ListTile(
               dense: true,
@@ -453,26 +508,6 @@ class _DocumentSectionState extends ConsumerState<DocumentSection> {
                 style: TextStyle(color: t.primary, fontWeight: FontWeight.w600),
               ),
               onTap: _searchOlder,
-            ),
-            const Divider(),
-            heading('START A NEW ${_noun.toUpperCase()}'),
-            ListTile(
-              key: const Key('quick_add_new'),
-              dense: true,
-              selected: _docNo == null,
-              leading: Icon(Icons.add_circle_outline_rounded, color: t.primary),
-              title: Text('New $_noun in warehouse', style: const TextStyle(fontWeight: FontWeight.w700)),
-              trailing: DropdownButton<String>(
-                key: const Key('quick_add_new_warehouse'),
-                value: newWarehouse,
-                underline: const SizedBox.shrink(),
-                items: [for (final w in offered) DropdownMenuItem(value: w.code, child: Text(w.code))],
-                onChanged: (code) {
-                  setState(() => _newWarehouse = code);
-                  _select(null);
-                },
-              ),
-              onTap: () => _select(null),
             ),
           ],
         ),
@@ -537,11 +572,7 @@ class _OlderDialogState extends State<_OlderDialog> {
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
                 hintText: 'Document number',
-                suffixIcon: IconButton(
-                  tooltip: 'Search',
-                  icon: const Icon(Icons.search_rounded),
-                  onPressed: _find,
-                ),
+                suffixIcon: IconButton(tooltip: 'Search', icon: const Icon(Icons.search_rounded), onPressed: _find),
               ),
               onSubmitted: (_) => _find(),
             ),
