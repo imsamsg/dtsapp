@@ -40,29 +40,40 @@ Product _product({
   publishedOn: publishedOn,
 );
 
-BookInfo _book(String title, {String source = 'GOOGLE', String image = '', String date = '2014-05'}) => BookInfo(
+BookInfo _book(
+  String title, {
+  String source = 'GOOGLE',
+  String image = '',
+  String date = '2014-05',
+  String isbn13 = '9780306406157',
+}) => BookInfo(
   source: source,
   title: title,
   authors: const ['A. Tan', 'B. Lee'],
   publisher: 'Nature Press',
   publishedDate: date,
-  isbn13: '9780306406157',
-  isbn10: '0306406152',
+  isbn13: isbn13,
+  isbn10: isbn13 == '9780306406157' ? '0306406152' : '',
   pageCount: 840,
   language: 'en',
   imageUrl: image,
 );
 
 class _Lookup extends Fake implements BookLookup {
-  _Lookup(this.answers, {this.switchedOn = const ['ISBNDB', 'GOOGLE']});
+  _Lookup(this.answers, {this.switchedOn = const ['ISBNDB', 'GOOGLE'], this.isbndbOff});
 
   /// Source -> books, or null when it cannot be reached.
   final Map<String, List<BookInfo>?> answers;
   final List<String> switchedOn;
   final asked = <(String, String)>[];
 
+  final String? isbndbOff;
+
   @override
   Future<List<String>> order(String companyId) async => switchedOn;
+
+  @override
+  Future<BookSources> sources(String companyId) async => (order: switchedOn, isbndbOff: isbndbOff);
 
   @override
   Future<List<BookInfo>> searchAll(String companyId, String source, String query, {int max = 10}) async {
@@ -178,8 +189,8 @@ void main() {
   testWidgets('one match on Google Books goes to the review and saves what is ticked', (tester) async {
     final lookup = _Lookup({'GOOGLE': [_book('Garden Plants', image: 'https://books/cover.jpg')]});
     await open(tester, lookup);
-    // Google Books first, whatever order the company has.
-    expect(lookup.asked, [('GOOGLE', '9780306406157')]);
+    // Google Books and ISBNdb both asked, whatever order the company has.
+    expect(lookup.asked, [('GOOGLE', '9780306406157'), ('ISBNDB', '9780306406157')]);
     expect(find.text('Use these details?'), findsOneWidget);
     expect(find.text('Now: GARDEN PLANTS 2ND EDITION'), findsOneWidget);
 
@@ -210,6 +221,7 @@ void main() {
     await open(tester, lookup);
     expect([for (final (source, _) in lookup.asked) source], ['GOOGLE', 'ISBNDB']);
     expect(find.text('2 books found'), findsOneWidget);
+    expect(find.text('ISBNdb'), findsNWidgets(2));
     await tester.tap(find.text('Second'));
     await tester.pumpAndSettle();
     expect(find.text('Found on ISBNdb'), findsOneWidget);
@@ -228,6 +240,30 @@ void main() {
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
     expect(find.text('Use these details?'), findsNothing);
+  });
+
+  testWidgets('ISBNdb is asked even when Google Books has the book, and the same ISBN is one choice', (tester) async {
+    final lookup = _Lookup({
+      'GOOGLE': [_book('Garden Plants'), _book('Other Book', isbn13: '9781111111111')],
+      'ISBNDB': [_book('Garden Plants', source: 'ISBNDB', image: 'https://isbndb/cover.jpg')],
+    });
+    await open(tester, lookup);
+    expect([for (final (source, _) in lookup.asked) source], ['GOOGLE', 'ISBNDB']);
+    expect(find.text('2 books found'), findsOneWidget);
+    expect(find.text('Google Books + ISBNdb'), findsOneWidget);
+    expect(find.text('Google Books'), findsOneWidget);
+  });
+
+  testWidgets('says why ISBNdb was not asked', (tester) async {
+    final lookup = _Lookup(
+      {'GOOGLE': []},
+      switchedOn: const ['GOOGLE'],
+      isbndbOff: 'Switched off. Turn it on in Settings › Book Lookup.',
+    );
+    await open(tester, lookup);
+    expect([for (final (source, _) in lookup.asked) source], ['GOOGLE']);
+    expect(find.text('Not asked'), findsOneWidget);
+    expect(find.text('Switched off. Turn it on in Settings › Book Lookup.'), findsOneWidget);
   });
 
   testWidgets('says when the lookup is switched off', (tester) async {
