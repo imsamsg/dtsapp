@@ -122,47 +122,28 @@ class ProductCard extends StatelessWidget {
           alignment: Alignment.topCenter,
         ),
         Positioned(
-          left: 7,
-          right: 7,
-          top: 7,
-          child: Row(
-            children: [
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: FittedBox(fit: BoxFit.scaleDown, child: _typePill()),
-                ),
-              ),
-              if (product.isNettPrice) const Padding(padding: EdgeInsets.only(left: 4), child: NettPill()),
-            ],
-          ),
+          left: 7, right: 7, top: 7,
+          child: Row(children: [
+            Expanded(child: Align(alignment: Alignment.centerLeft,
+                child: FittedBox(fit: BoxFit.scaleDown, child: _typePill()))),
+            if (product.isNettPrice) const Padding(padding: EdgeInsets.only(left: 4), child: NettPill()),
+          ]),
         ),
         Positioned(
-          left: 7,
-          right: 7,
-          bottom: 7,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (product.status != ProductStatus.active)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: ProductBadge(product: product, kind: ProductBadgeKind.status),
-                  ),
-                ),
-              Row(
-                children: [
-                  if (product.isOnPromo) const PromoBadge(),
-                  Expanded(
-                    child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: _stockPill(t)),
-                  ),
-                ],
+          left: 7, right: 7, bottom: 7,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (product.status != ProductStatus.active)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
+                    child: ProductBadge(product: product, kind: ProductBadgeKind.status)),
               ),
-            ],
-          ),
+            Row(children: [
+              if (product.isOnPromo) const PromoBadge(),
+              Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight,
+                  child: _stockPill(t))),
+            ]),
+          ]),
         ),
       ],
     ),
@@ -180,22 +161,13 @@ class ProductCard extends StatelessWidget {
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-        gradient: AppColors.brandGradient,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: _shadow,
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: Colors.white, size: 14),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white),
-          ),
-        ],
-      ),
+      decoration: BoxDecoration(gradient: AppColors.brandGradient,
+          borderRadius: BorderRadius.circular(24), boxShadow: _shadow),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, color: Colors.white, size: 14),
+        const SizedBox(width: 5),
+        Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white)),
+      ]),
     );
   }
 
@@ -207,34 +179,22 @@ class ProductCard extends StatelessWidget {
     final number = qty == qty.truncateToDouble() ? qty.toStringAsFixed(0) : qty.toString();
     return Container(
       padding: EdgeInsets.fromLTRB(9, 4, available ? 4 : 9, 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: fg.withValues(alpha: .2)),
-        boxShadow: _shadow,
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.circle, size: 7, color: fg),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: fg.withValues(alpha: .2)), boxShadow: _shadow),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.circle, size: 7, color: fg),
+        const SizedBox(width: 5),
+        Text(available ? 'In Stock' : 'No Stock',
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: fg)),
+        if (available) ...[
           const SizedBox(width: 5),
-          Text(
-            available ? 'In Stock' : 'No Stock',
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: fg),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(color: AppColors.success, borderRadius: BorderRadius.circular(20)),
+            child: Text(number, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
           ),
-          if (available) ...[
-            const SizedBox(width: 5),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(color: AppColors.success, borderRadius: BorderRadius.circular(20)),
-              child: Text(
-                number,
-                style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
-              ),
-            ),
-          ],
         ],
-      ),
+      ]),
     );
   }
 }
@@ -331,13 +291,7 @@ class _CostBox extends ConsumerWidget {
             children: [
               Text(
                 'COST',
-                style: TextStyle(
-                  color: t.muted,
-                  fontSize: 9,
-                  height: 1.15,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: .6,
-                ),
+                style: TextStyle(color: t.muted, fontSize: 9, height: 1.15, fontWeight: FontWeight.w600, letterSpacing: .6),
               ),
               if (visible)
                 Text(_money(cost), style: const TextStyle(fontSize: 12, height: 1.25, fontWeight: FontWeight.w600))
@@ -423,10 +377,7 @@ class ProductCardSkeleton extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AspectRatio(
-          aspectRatio: 1 / (1.5 * .7),
-          child: SkeletonBox(height: double.infinity, radius: 0),
-        ),
+        AspectRatio(aspectRatio: 1 / (1.5 * .7), child: SkeletonBox(height: double.infinity, radius: 0)),
         Padding(
           padding: EdgeInsets.all(10),
           child: Column(

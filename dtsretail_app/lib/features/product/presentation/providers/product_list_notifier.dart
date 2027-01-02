@@ -39,8 +39,7 @@ class ProductListQuery {
       other.sortDirection == sortDirection;
 
   @override
-  int get hashCode =>
-      Object.hash(companyId, searchString, searchKey, productType, inStock, filter, sortBy, sortDirection);
+  int get hashCode => Object.hash(companyId, searchString, searchKey, productType, inStock, filter, sortBy, sortDirection);
 }
 
 class ProductListState {
@@ -65,7 +64,13 @@ class ProductListState {
   /// Note: does not carry [error] through — [error] is only ever set via a
   /// fresh [ProductListState] construction in [ProductListNotifier.refresh],
   /// so any successful copyWith implicitly clears a stale error.
-  ProductListState copyWith({List<Product>? items, bool? isLoading, bool? isLoadingMore, bool? hasMore, int? page}) {
+  ProductListState copyWith({
+    List<Product>? items,
+    bool? isLoading,
+    bool? isLoadingMore,
+    bool? hasMore,
+    int? page,
+  }) {
     return ProductListState(
       items: items ?? this.items,
       isLoading: isLoading ?? this.isLoading,
@@ -90,11 +95,7 @@ class ProductListNotifier extends StateNotifier<ProductListState> {
     state = const ProductListState(isLoading: true);
     try {
       final result = await _search(page: 0);
-      state = ProductListState(
-        items: result.items,
-        hasMore: 1 < result.totalPages,
-        totalElements: result.totalElements,
-      );
+      state = ProductListState(items: result.items, hasMore: 1 < result.totalPages, totalElements: result.totalElements);
     } catch (error) {
       state = ProductListState(error: error);
     }
@@ -124,19 +125,17 @@ class ProductListNotifier extends StateNotifier<ProductListState> {
 
   Future<ProductSearchResult> _search({required int page}) {
     if (query.filter != null || query.productType != null || query.inStock != null) {
-      return _ref
-          .read(productFilterDatasourceProvider)
-          .search(
-            companyId: query.companyId,
-            filter: query.filter ?? const ProductFilter(),
-            keyword: query.searchString,
-            productType: query.productType,
-            inStock: query.inStock,
-            page: page,
-            size: _pageSize,
-            sortBy: query.sortBy,
-            sortDirection: query.sortDirection,
-          );
+      return _ref.read(productFilterDatasourceProvider).search(
+        companyId: query.companyId,
+        filter: query.filter ?? const ProductFilter(),
+        keyword: query.searchString,
+        productType: query.productType,
+        inStock: query.inStock,
+        page: page,
+        size: _pageSize,
+        sortBy: query.sortBy,
+        sortDirection: query.sortDirection,
+      );
     }
     return _ref.read(searchProductsUsecaseProvider)(
       companyId: query.companyId,

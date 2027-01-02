@@ -145,10 +145,7 @@ class ProductRow extends StatelessWidget {
             ],
             if (stockButton) ...[
               const SizedBox(width: 8),
-              SizedBox.square(
-                dimension: _buttonSize,
-                child: StockMenuButton(product: product),
-              ),
+              SizedBox.square(dimension: _buttonSize, child: StockMenuButton(product: product)),
             ],
           ],
         ),

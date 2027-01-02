@@ -36,11 +36,7 @@ class ProductRepositoryImpl implements ProductRepository {
     required String productTypeCode,
     required String productCode,
   }) async {
-    final dto = await _remote.getDetail(
-      companyId: companyId,
-      productTypeCode: productTypeCode,
-      productCode: productCode,
-    );
+    final dto = await _remote.getDetail(companyId: companyId, productTypeCode: productTypeCode, productCode: productCode);
     return dto.toDomain();
   }
 }

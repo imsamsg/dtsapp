@@ -77,7 +77,10 @@ class _BookLookupDialogState extends ConsumerState<_BookLookupDialog> {
     if (!mounted) return;
     // Google Books, then ISBNdb, then any other source the company uses.
     const first = ['GOOGLE', 'ISBNDB'];
-    final sources = [...first.where(switchedOn.contains), ...switchedOn.where((source) => !first.contains(source))];
+    final sources = [
+      ...first.where(switchedOn.contains),
+      ...switchedOn.where((source) => !first.contains(source)),
+    ];
     _sources = sources;
     setState(() => _steps = {for (final source in sources) source: _Step.waiting});
     for (final source in sources) {
@@ -254,10 +257,7 @@ class _SourceStep extends StatelessWidget {
           Expanded(
             child: Text(bookSourceNames[source] ?? source, style: const TextStyle(fontWeight: FontWeight.w600)),
           ),
-          Text(
-            text,
-            style: TextStyle(color: color, fontSize: 12.5, fontWeight: FontWeight.w600),
-          ),
+          Text(text, style: TextStyle(color: color, fontSize: 12.5, fontWeight: FontWeight.w600)),
         ],
       ),
     );

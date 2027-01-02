@@ -195,38 +195,23 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
     Widget field(String name, String value) => Container(
       constraints: const BoxConstraints(minHeight: 42),
       padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: BoxDecoration(
-        color: t.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: t.border),
-      ),
-      child: Row(
-        children: [
-          Text(name, style: TextStyle(fontSize: 12, color: t.muted)),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: t.primary, fontWeight: FontWeight.w600, fontSize: 13),
-            ),
-          ),
-          Icon(Icons.expand_more_rounded, size: 17, color: t.primary),
-        ],
-      ),
+      decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: t.border)),
+      child: Row(children: [
+        Text(name, style: TextStyle(fontSize: 12, color: t.muted)),
+        const SizedBox(width: 6),
+        Expanded(child: Text(value, textAlign: TextAlign.end, maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: t.primary, fontWeight: FontWeight.w600, fontSize: 13))),
+        Icon(Icons.expand_more_rounded, size: 17, color: t.primary),
+      ]),
     );
     final type = InkWell(
       key: const Key('search-type'),
       onTap: () async {
         FocusScope.of(context).unfocus();
-        final choice = await showProductFilterOptions(
-          context,
-          companyId: companyId,
-          field: ProductFilterField.productType,
-          selected: _type,
-        );
+        final choice = await showProductFilterOptions(context, companyId: companyId,
+            field: ProductFilterField.productType, selected: _type);
         if (mounted && choice != null && _companyId() == companyId) {
           _changeSearch(() => _type = choice.option);
         }
@@ -234,11 +219,7 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
       child: field('Type', _type?.label ?? 'All'),
     );
     const labels = ['All', 'In Stock', 'No Stock'];
-    final index = _inStock == null
-        ? 0
-        : _inStock!
-        ? 1
-        : 2;
+    final index = _inStock == null ? 0 : _inStock! ? 1 : 2;
     final stock = PopupMenuButton<int>(
       key: const Key('search-stock'),
       tooltip: 'Stock availability',
@@ -252,20 +233,12 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
     );
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-      child: LayoutBuilder(
-        builder: (context, size) {
-          if (size.maxWidth < 290 || MediaQuery.textScalerOf(context).scale(13) > 16) {
-            return Column(children: [type, const SizedBox(height: 6), stock]);
-          }
-          return Row(
-            children: [
-              Expanded(child: type),
-              const SizedBox(width: 8),
-              Expanded(child: stock),
-            ],
-          );
-        },
-      ),
+      child: LayoutBuilder(builder: (context, size) {
+        if (size.maxWidth < 290 || MediaQuery.textScalerOf(context).scale(13) > 16) {
+          return Column(children: [type, const SizedBox(height: 6), stock]);
+        }
+        return Row(children: [Expanded(child: type), const SizedBox(width: 8), Expanded(child: stock)]);
+      }),
     );
   }
 
@@ -300,41 +273,41 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 6, 12, 6),
       child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              state.isLoading || state.error != null ? 'Results' : '$total ${_filter == null ? 'found' : 'filtered'}',
-              style: Theme.of(context).textTheme.titleMedium,
+      children: [
+        Expanded(
+          child: Text(
+            state.isLoading || state.error != null ? 'Results' : '$total ${_filter == null ? 'found' : 'filtered'}',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+        PopupMenuButton<_SortOption>(
+          tooltip: 'Sort',
+          initialValue: sort,
+          onSelected: (option) => setState(() {
+            _sortBy = option.sortBy;
+            _sortDirection = option.sortDirection;
+          }),
+          itemBuilder: (context) => [
+            for (final option in _sortOptions) PopupMenuItem(value: option, child: Text(option.label)),
+          ],
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.swap_vert_rounded, size: 18, color: t.primary),
+                const SizedBox(width: 4),
+                Text(
+                  sort.label,
+                  style: TextStyle(color: t.primary, fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+              ],
             ),
           ),
-          PopupMenuButton<_SortOption>(
-            tooltip: 'Sort',
-            initialValue: sort,
-            onSelected: (option) => setState(() {
-              _sortBy = option.sortBy;
-              _sortDirection = option.sortDirection;
-            }),
-            itemBuilder: (context) => [
-              for (final option in _sortOptions) PopupMenuItem(value: option, child: Text(option.label)),
-            ],
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.swap_vert_rounded, size: 18, color: t.primary),
-                  const SizedBox(width: 4),
-                  Text(
-                    sort.label,
-                    style: TextStyle(color: t.primary, fontSize: 13, fontWeight: FontWeight.w600),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          const _ViewSwitch(),
-        ],
+        ),
+        const SizedBox(width: 10),
+        const _ViewSwitch(),
+      ],
       ),
     );
   }
@@ -497,9 +470,7 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
     // The open product shows the same cover beside the results.
     String? tag(Product product) => split ? '${product.heroTag}-result' : null;
     final footer = state.isLoadingMore
-        ? const Center(
-            child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()),
-          )
+        ? const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
         : null;
     return RefreshIndicator(
       onRefresh: () => ref.read(productListProvider(query).notifier).refresh(),
@@ -523,20 +494,15 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
           },
           footer: footer,
         ),
-        ProductView.cards => _grid(
-          state.items.length,
-          (_, index) {
-            final product = state.items[index];
-            return ProductCard(
-              product: product,
-              selected: identical(product, open),
-              heroTag: tag(product),
-              onTap: () => show(product),
-            );
-          },
-          controller: _scrollController,
-          footer: footer,
-        ),
+        ProductView.cards => _grid(state.items.length, (_, index) {
+          final product = state.items[index];
+          return ProductCard(
+            product: product,
+            selected: identical(product, open),
+            heroTag: tag(product),
+            onTap: () => show(product),
+          );
+        }, controller: _scrollController, footer: footer),
       },
     );
   }

@@ -365,7 +365,6 @@ class _EditFormState extends ConsumerState<_EditForm> {
       final auth = ref.read(authStateProvider);
       return auth is AuthAuthenticated && auth.session.companyId == _product.companyId;
     }
-
     if (!ready()) return 'Product is not editable.';
     if (command.intent == VoiceIntent.save) {
       if (!await confirmVoiceAction(context, 'Save product changes?', _product.productTitle) || !ready()) {
@@ -387,8 +386,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
     }
     final text = value.toStringAsFixed(2);
     if (!await confirmVoiceAction(context, 'Change selling price?', '${_product.productTitle} · $text including GST') ||
-        !ready())
-      return 'Price change cancelled.';
+        !ready()) return 'Price change cancelled.';
     setState(() => _fields['productPriceWgst']!.$2.text = text);
     return 'Selling price populated. Save to apply the change.';
   }

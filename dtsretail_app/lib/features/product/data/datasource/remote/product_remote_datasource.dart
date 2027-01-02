@@ -18,18 +18,15 @@ class ProductRemoteDatasource {
     String sortDirection = 'asc',
   }) {
     return guardApiCall(() async {
-      final response = await _dio.get(
-        '/inventory/products/search',
-        queryParameters: {
-          'companyId': companyId,
-          if (searchString != null && searchString.isNotEmpty) 'searchString': searchString,
-          'searchKey': searchKey,
-          'page': page,
-          'size': size,
-          'sortBy': sortBy,
-          'sortDirection': sortDirection,
-        },
-      );
+      final response = await _dio.get('/inventory/products/search', queryParameters: {
+        'companyId': companyId,
+        if (searchString != null && searchString.isNotEmpty) 'searchString': searchString,
+        'searchKey': searchKey,
+        'page': page,
+        'size': size,
+        'sortBy': sortBy,
+        'sortDirection': sortDirection,
+      });
       return ProductSearchResponseDto.fromJson(response.data as Map<String, dynamic>);
     });
   }
@@ -64,7 +61,11 @@ class ProductRemoteDatasource {
 
   /// Stores a photo and returns its address. The product does not use it until
   /// the address is saved as `prodImage`.
-  Future<String> uploadImage({required Product product, required List<int> bytes, required String fileName}) {
+  Future<String> uploadImage({
+    required Product product,
+    required List<int> bytes,
+    required String fileName,
+  }) {
     return guardApiCall(() async {
       final file = MultipartFile.fromBytes(
         bytes,
