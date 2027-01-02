@@ -220,6 +220,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         title: '$_salutation, ${session.firstName}',
         trailing: [alertsAction(context, ref)],
         floatingActionButton: const QuickAddDocButton(),
+        floatingActionButtonLocation: quickAddTabLocation,
         body: RefreshIndicator(
           onRefresh: () async {
             ref.invalidate(dashboardOverviewProvider);
@@ -231,7 +232,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
           },
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(12, 10, 12, 20 + quickAddClearance(ref)),
+            padding: EdgeInsets.fromLTRB(12, 10, 12, 20),
             children: [
               const GlobalSearchBar(),
               const SizedBox(height: 10),

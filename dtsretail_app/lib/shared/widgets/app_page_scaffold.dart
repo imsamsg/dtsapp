@@ -55,6 +55,7 @@ class AppPageScaffold extends ConsumerWidget {
     this.showBack = false,
     this.trailing = const [],
     this.floatingActionButton,
+    this.floatingActionButtonLocation,
     this.showBottomNav = true,
     this.bottomBar,
   });
@@ -72,6 +73,7 @@ class AppPageScaffold extends ConsumerWidget {
   final bool showBack;
   final List<AppHeaderAction> trailing;
   final Widget? floatingActionButton;
+  final FloatingActionButtonLocation? floatingActionButtonLocation;
 
   /// Off while a document is edited, to leave the room to its items.
   final bool showBottomNav;
@@ -90,6 +92,7 @@ class AppPageScaffold extends ConsumerWidget {
       child: Scaffold(
         drawer: docked ? null : AppDrawer(currentPath: currentPath),
         floatingActionButton: floatingActionButton,
+        floatingActionButtonLocation: floatingActionButtonLocation,
         body: Column(
           children: [
             Material(

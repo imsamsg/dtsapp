@@ -43,6 +43,7 @@ class ProductDetailPage extends ConsumerWidget {
         ],
       ],
       floatingActionButton: const QuickAddDocButton(),
+      floatingActionButtonLocation: quickAddTabLocation,
       body: ProductDetailView(productKey: args),
     );
   }

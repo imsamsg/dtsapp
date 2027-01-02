@@ -19,7 +19,11 @@ void main() {
       routes: [
         GoRoute(
           path: '/',
-          builder: (_, _) => const Scaffold(floatingActionButton: QuickAddDocButton()),
+          builder: (_, _) => const Scaffold(
+            body: SizedBox.expand(),
+            floatingActionButton: QuickAddDocButton(),
+            floatingActionButtonLocation: quickAddTabLocation,
+          ),
         ),
         GoRoute(path: '/stock-picks/:c/:b/:id', builder: (_, s) => Text('pick ${s.pathParameters['id']}')),
       ],
@@ -29,10 +33,23 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // Small at first: a tab on the right edge with the item count.
+    final tab = find.byKey(const Key('quick_add_fab_tab'));
+    expect(tab, findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+    expect(find.text('IP1'), findsNothing);
+    final rect = tester.getRect(tab);
+    expect(rect.right, 800);
+    expect(rect.width, 44);
+    expect(rect.center.dy, greaterThan(150));
+    expect(rect.center.dy, lessThan(450));
+
+    // Touch opens it to its full width.
+    await tapAndSettle(tester, tab);
     expect(find.text('IP1'), findsOneWidget);
     expect(find.text('Pick · MAIN'), findsOneWidget);
-    expect(find.text('3'), findsOneWidget);
     expect(find.byIcon(Icons.push_pin), findsOneWidget);
+    expect(tester.getRect(find.byKey(const Key('quick_add_fab'))).width, greaterThan(150));
 
     await tester.tap(find.text('IP1'));
     await tester.pumpAndSettle();
@@ -40,8 +57,11 @@ void main() {
 
     router.pop();
     await tester.pumpAndSettle();
+    expect(find.text('IP1'), findsNothing);
+    await tapAndSettle(tester, find.byKey(const Key('quick_add_fab_tab')));
     await tapAndSettle(tester, find.byTooltip('Recent documents'));
     await tapAndSettle(tester, find.text('Hide until next Quick Add'));
+    expect(find.byKey(const Key('quick_add_fab_tab')), findsNothing);
     expect(find.text('IP1'), findsNothing);
   });
 }

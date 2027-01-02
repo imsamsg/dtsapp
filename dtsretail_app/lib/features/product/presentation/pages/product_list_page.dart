@@ -138,6 +138,7 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
       title: 'Products',
       trailing: [alertsAction(context, ref)],
       floatingActionButton: const QuickAddDocButton(),
+      floatingActionButtonLocation: quickAddTabLocation,
       body: Column(
         children: [
           Padding(
@@ -477,7 +478,7 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
         ProductView.list => GroupedListView(
           controller: _scrollController,
           wideFrom: 540,
-          padding: EdgeInsets.fromLTRB(12, 4, 12, 20 + quickAddClearance(ref)),
+          padding: EdgeInsets.fromLTRB(12, 4, 12, 20),
           heading: ProductRow.headingWithStock,
           itemCount: state.items.length,
           itemBuilder: (_, index, place) {
@@ -512,7 +513,7 @@ class _ProductListPageState extends ConsumerState<ProductListPage> {
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(12, 4, 12, 20 + quickAddClearance(ref)),
+            padding: EdgeInsets.fromLTRB(12, 4, 12, 20),
             sliver: SliverLayoutBuilder(
               builder: (context, constraints) {
                 // Same columns as the grid works out, so each card knows its width.
