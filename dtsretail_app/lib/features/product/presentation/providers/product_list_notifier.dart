@@ -85,6 +85,8 @@ class ProductListState {
 class ProductListNotifier extends StateNotifier<ProductListState> {
   ProductListNotifier(this._ref, this.query) : super(const ProductListState()) {
     refresh();
+    // A product was saved elsewhere: fetch the same pages again in place.
+    _ref.listen(productSavedProvider, (_, _) => _reload());
   }
 
   final Ref _ref;
@@ -98,6 +100,28 @@ class ProductListNotifier extends StateNotifier<ProductListState> {
       state = ProductListState(items: result.items, hasMore: 1 < result.totalPages, totalElements: result.totalElements);
     } catch (error) {
       state = ProductListState(error: error);
+    }
+  }
+
+  /// Fetches the pages already shown again, keeping the list on screen (and
+  /// where it is scrolled to) until they arrive. A failure keeps the old list.
+  Future<void> _reload() async {
+    if (state.isLoading || state.error != null) return refresh();
+    final pages = state.page;
+    try {
+      final items = <Product>[];
+      var totalPages = 0;
+      var total = 0;
+      for (var page = 0; page <= pages; page++) {
+        final result = await _search(page: page);
+        items.addAll(result.items);
+        totalPages = result.totalPages;
+        total = result.totalElements;
+      }
+      if (!mounted) return;
+      state = ProductListState(items: items, hasMore: pages + 1 < totalPages, page: pages, totalElements: total);
+    } catch (_) {
+      // The old list stays; the next pull to refresh tries again.
     }
   }
 

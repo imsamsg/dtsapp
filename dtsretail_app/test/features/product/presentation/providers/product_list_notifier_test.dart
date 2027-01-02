@@ -142,4 +142,29 @@ void main() {
     expect(state.items.map((p) => p.productCode), ['A']);
     expect(state.isLoadingMore, isFalse);
   });
+
+  test('a product save fetches the shown pages again without blanking the list', () async {
+    final repo = _FakeProductRepository([
+      [_product('A')],
+      [_product('B')],
+    ]);
+    final container = ProviderContainer(overrides: [productRepositoryProvider.overrideWithValue(repo)]);
+    addTearDown(container.dispose);
+
+    final notifier = container.read(productListProvider(query).notifier);
+    await _flush();
+    await notifier.loadMore();
+    repo._pages[0] = [_product('A2')];
+    final states = <ProductListState>[];
+    container.listen(productListProvider(query), (_, next) => states.add(next));
+
+    container.read(productSavedProvider.notifier).state++;
+    await _flush();
+    await _flush();
+
+    expect(states.any((s) => s.isLoading || s.items.isEmpty), isFalse);
+    final state = container.read(productListProvider(query));
+    expect(state.items.map((p) => p.productCode), ['A2', 'B']);
+    expect(state.hasMore, isFalse);
+  });
 }

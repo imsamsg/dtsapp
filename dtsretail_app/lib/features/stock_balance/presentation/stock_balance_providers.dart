@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../product/presentation/providers/product_providers.dart';
 import '../../../core/api/dio_client.dart';
 import '../../product/presentation/providers/product_insights_providers.dart' show ProductKey;
 import '../data/stock_balance_api.dart';
@@ -89,5 +90,9 @@ class StockListNotifier extends StateNotifier<StockListState> {
 }
 
 final stockListProvider = StateNotifierProvider.autoDispose.family<StockListNotifier, StockListState, StockQuery>(
-  (ref, query) => StockListNotifier(ref.watch(stockBalanceApiProvider), query),
+  (ref, query) {
+    // Reload after a product is saved, so titles and covers are current.
+    ref.watch(productSavedProvider);
+    return StockListNotifier(ref.watch(stockBalanceApiProvider), query);
+  },
 );

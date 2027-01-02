@@ -31,7 +31,11 @@ const _pageSize = 20;
 const _previewSize = 3;
 
 final globalProductSearchProvider = FutureProvider.autoDispose.family<ProductSearchResult, GlobalSearchQuery>(
-  (ref, q) => ref.watch(searchProductsUsecaseProvider)(companyId: q.companyId, searchString: q.text, size: _pageSize),
+  (ref, q) {
+    // Fetch again after a product is saved, so the results show its new details.
+    ref.watch(productSavedProvider);
+    return ref.watch(searchProductsUsecaseProvider)(companyId: q.companyId, searchString: q.text, size: _pageSize);
+  },
 );
 
 final globalPickSearchProvider = FutureProvider.autoDispose.family<StockPickSearchResult, GlobalSearchQuery>(
